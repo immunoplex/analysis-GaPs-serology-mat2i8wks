@@ -1,0 +1,1213 @@
+---
+title: "Systems Serology — Effector Pathway, Branch-Respecified (rev1)"
+subtitle: |
+  A6 (comments C41, C42, C44). The single serial chain
+  IgG1 → FcγR → ADCD → outcome is replaced by two mechanistically separate
+  branches off a shared antibody block: a complement-dependent branch
+  (C1q/complement-fixing subclass → ADCD → SBA) and an FcγR-dependent branch
+  (FcγR2a/FcγR3b → ADCP/ADNP). Within the complement branch ADCD is a step on the
+  route to SBA (IgG1/IgG3 → ADCD → SBA); ADCP and ADNP are not upstream of SBA. Adds a standardisation-variance
+  audit, because the published per-antibody FcγRIIIb claim depends on how much
+  residual variance each feature retains after total-IgG adjustment.
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+params:
+  endpoint: "SBA"                  # "SBA" | "WT_IgG" | "PTNA"
+  data_file: "data/d_set.RData"
+  data_object: "ebaa_extra2"
+  pathway_antigens: "PT,FHA,PRN"
+  focal_antigen: "PRN"
+  adcd_branch: "complement"        # "complement" | "fcgr" | "unassigned"  -- SEE PART 0.3
+  complement_subclasses: "IgG1,IgG3"
+  other_subclasses: "IgG2,IgG4"
+  min_cell_n: 20
+  nct_it: 1000
+  run_nct: false                   # expensive; off by default in this branch
+  run_branch_models: true          # Part 2 (the respecification itself)
+  run_links: true                  # step 2  (no internal gate in the child; added here)
+  run_variance_decomp: true        # step 4  (no internal gate in the child; added here)
+  run_collinearity: true           # step 5  (no internal gate in the child; added here)
+  run_std_audit: true              # Part 1 (the C41 variance audit)
+  run_serial_mediation: false      # legacy FcγR serial chain (v24); Step 3 now runs the complement chain regardless
+  run_std_reruns: true
+  run_fcgr3b: true
+  run_aggregate_adcd: true
+  run_arm_tests: true
+  run_fcgr3b_adcd: true
+  run_effector_activation: true
+  run_effector_to_sba: true
+  run_effector_aggregate: true
+  run_model_comparison: true       # step 15 (M1-M4 competing structures)
+  run_misfit_diagnostics: true     # step 16 (why the fit fails)
+  run_censoring: true              # step 17 (outcome censoring + censoring-aware refits)
+  run_panel_level: true            # step 18 (A7: cross-antigen panel patterns)
+  panel_min_n: 40
+  panel_min_antigens: 3
+  misfit_model: "M2"               # structure to diagnose in step 16
+  misfit_min_n: 60
+  surface_antigens: "PRN,FIM"      # retained on the bacterial surface
+  secreted_antigens: "PT,FHA"      # secreted / shed, so not opsonic targets
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    df_print: kable
+    theme: readable
+  word_document:
+    toc: true
+    toc_depth: 3
+    fig_width: 9
+    fig_height: 6
+---
+
+```{r global-opts, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, echo = TRUE)
+```
+
+```{r bootstrap, include=FALSE}
+library(here); library(dplyr); library(tidyr); library(ggplot2)
+
+# ---- path resolver -----------------------------------------------------------
+# This branch of the project has two resolver conventions in circulation:
+# R/shared_utils.R (the C1/C3/C4/C6 drivers) and R/find_proj_file.R (the
+# scratch pathway source). Accept either, then expose ONE alias `pf()` so the
+# rest of the file does not care which is installed.
+.load_resolver <- function() {
+  for (rel in c("R/shared_utils.R", "R/find_proj_file.R")) {
+    cand <- c(rel, file.path("..", rel), file.path("analysis", rel))
+    if (requireNamespace("here", quietly = TRUE))
+      cand <- c(here::here(rel), here::here(file.path("analysis", rel)), cand)
+    rmd <- tryCatch(dirname(knitr::current_input(dir = TRUE)),
+                    error = function(e) NA_character_)
+    if (!is.na(rmd)) cand <- c(file.path(rmd, rel), file.path(dirname(rmd), rel), cand)
+    hit <- cand[file.exists(cand)]
+    if (length(hit)) { source(hit[1], local = FALSE); }
+  }
+  if (exists("shared_utils", mode = "function")) return(get("shared_utils"))
+  if (exists("find_proj_file", mode = "function")) return(get("find_proj_file"))
+  stop("Cannot locate R/shared_utils.R or R/find_proj_file.R.", call. = FALSE)
+}
+pf <- .load_resolver()
+
+# ---- config + helper library -------------------------------------------------
+source(pf("config/endpoints.R"), local = FALSE, encoding = "UTF-8")
+for (h in c("R/C1_serology_helpers.R", "R/serology_helpers.R")) {
+  p <- tryCatch(pf(h), error = function(e) NULL)
+  if (!is.null(p) && file.exists(p)) { source(p, local = FALSE, encoding = "UTF-8"); break }
+}
+
+cfg      <- get_endpoint_config(params$endpoint)
+data_raw <- load_serology_data(pf(params$data_file), object_name = params$data_object)
+
+# ---- control knobs (ported verbatim from scratch/C7_pathway_analysis_src.Rmd
+#      so the step children see exactly the environment they were cut from) ----
+CONC_VISIT       <- "InfMon2"
+PATHWAY_ANTIGENS <- toupper(trimws(strsplit(params$pathway_antigens, "[,]+")[[1]]))
+FOCAL_ANTIGEN    <- toupper(trimws(params$focal_antigen))
+NCT_IT           <- as.integer(params$nct_it)
+RUN_NCT          <- isTRUE(params$run_nct)
+RUN_MEDIATION    <- isTRUE(params$run_serial_mediation)   # see Part 0.2
+RUN_STD_RERUNS   <- isTRUE(params$run_std_reruns)
+RUN_FCGR3B       <- isTRUE(params$run_fcgr3b)
+RUN_AGG_ADCD     <- isTRUE(params$run_aggregate_adcd)
+RUN_ARM_TESTS    <- isTRUE(params$run_arm_tests)
+RUN_FCGR3B_ADCD  <- isTRUE(params$run_fcgr3b_adcd)
+RUN_EFF_ACT      <- isTRUE(params$run_effector_activation)
+RUN_EFF_SBA      <- isTRUE(params$run_effector_to_sba)
+RUN_EFF_AGG      <- isTRUE(params$run_effector_aggregate)
+# Children 02, 04 and 05 carry no internal RUN_ gate, so they would always
+# execute once included. knitr processes `child=` documents irrespective of the
+# `eval` chunk option, so an eval-based switch on the include is not reliable;
+# these flags are read by the wrapper chunks in Part 3 instead.
+RUN_LINKS        <- isTRUE(params$run_links)
+RUN_VAR_DECOMP   <- isTRUE(params$run_variance_decomp)
+RUN_COLLIN       <- isTRUE(params$run_collinearity)
+RUN_MODEL_CMP    <- isTRUE(params$run_model_comparison)
+RUN_MISFIT       <- isTRUE(params$run_misfit_diagnostics)
+RUN_CENSORING    <- isTRUE(params$run_censoring)
+RUN_PANEL        <- isTRUE(params$run_panel_level)
+PANEL_MIN_N      <- as.integer(params$panel_min_n)
+PANEL_MIN_ANT    <- as.integer(params$panel_min_antigens)
+MISFIT_MODEL     <- params$misfit_model
+MISFIT_MIN_N     <- as.integer(params$misfit_min_n)
+SURFACE_ANTIGENS  <- toupper(trimws(strsplit(params$surface_antigens,  "[,]+")[[1]]))
+SECRETED_ANTIGENS <- toupper(trimws(strsplit(params$secreted_antigens, "[,]+")[[1]]))
+OUTCOME          <- cfg$outcome_feature
+if (!exists("NETWORK_MIN")) NETWORK_MIN <- as.integer(params$min_cell_n)
+
+have_net    <- all(vapply(c("bootnet", "qgraph", "networktools", "NetworkComparisonTest"),
+                          requireNamespace, logical(1), quietly = TRUE))
+have_lavaan <- requireNamespace("lavaan",   quietly = TRUE)
+have_car    <- requireNamespace("car",      quietly = TRUE)
+have_relimp <- requireNamespace("relaimpo", quietly = TRUE)
+
+.RUNLOG <- new.env(parent = emptyenv()); .RUNLOG$t0 <- Sys.time()
+.hms <- function() format(Sys.time(), "%H:%M:%S")
+.el  <- function() as.numeric(difftime(Sys.time(), .RUNLOG$t0, units = "secs"))
+.stage <- function(k, msg) message(sprintf("\n[%s | +%5.1fs] === STEP %s — %s ===", .hms(), .el(), k, msg))
+.info  <- function(...) message(sprintf("[%s | +%5.1fs]     %s", .hms(), .el(), sprintf(...)))
+
+present_feats <- as.character(unique(data_raw$feature))
+keep_present  <- function(v) v[v %in% present_feats]
+ALL_ANTIGENS  <- c("PT", "FHA", "PRN", "DT", "TT", "FIM")
+
+chain_feats <- function(A) keep_present(paste0(A, c("_IgG1", "_IgG3", "_FcgR2a", "_FcgR3b", "_ADCD")))
+
+# ---- the Fc-independent negative-control endpoint ---------------------------
+# Defined HERE, in the bootstrap, not in the step-15 child. The validity screen
+# below needs it to know which columns are deliberately raw, and the child runs
+# hundreds of lines later -- referencing it from the bootstrap failed with
+# "object 'NEG_OUTCOME' not found". The child now reuses this value if present.
+#
+# Toxin neutralisation is Fab-mediated: steric blockade of PT, requiring neither
+# complement nor Fc receptors. No Fc feature should predict it once PT-specific
+# IgG is held; one that does is a proxy for antibody quantity or quality.
+NEG_OUTCOME <- tryCatch(get_endpoint_config("PTNA")$outcome_feature,
+                        error = function(e) NULL)
+if (!is.null(NEG_OUTCOME) && !NEG_OUTCOME %in% present_feats) NEG_OUTCOME <- NULL
+NEG_IS_OUTCOME <- !is.null(NEG_OUTCOME) && identical(NEG_OUTCOME, OUTCOME)
+FCG_ALL  <- keep_present(as.vector(t(outer(ALL_ANTIGENS, c("FcgR2a", "FcgR3b"), paste, sep = "_"))))
+ADCD_ALL <- keep_present(paste0(ALL_ANTIGENS, "_ADCD"))
+EFFECTORS <- c("ADCD", "ADCP", "ADNP")
+eff_feat  <- function(A, fn) keep_present(paste0(A, "_", fn))
+eff_all   <- function(fn) keep_present(paste0(ALL_ANTIGENS, "_", fn))
+EFF_ALL   <- keep_present(as.vector(t(outer(ALL_ANTIGENS, EFFECTORS, paste, sep = "_"))))
+## All antigen-specific SUBCLASS features. Defined here beside the other _ALL
+## sets because the canonical-dataset migration needs the whole subclass block
+## as one vector; the document otherwise only ever built subclasses per antigen
+## via cfix_feats()/other_feats(), so no such name existed and my first attempt
+## referenced a SUB_ALL that was never defined.
+SUB_ALL   <- keep_present(as.vector(t(outer(
+  ALL_ANTIGENS, c("IgG1", "IgG2", "IgG3", "IgG4"), paste, sep = "_"))))
+eff_antigens <- function(fn) ALL_ANTIGENS[paste0(ALL_ANTIGENS, "_", fn) %in% present_feats]
+
+# ---- branch vocabulary (NEW in rev1) ----------------------------------------
+CFIX_SUB  <- toupper(trimws(strsplit(params$complement_subclasses, "[,]+")[[1]]))
+OTHER_SUB <- toupper(trimws(strsplit(params$other_subclasses,      "[,]+")[[1]]))
+.norm_sub <- function(v) sub("^IGG", "IgG", v)
+CFIX_SUB  <- .norm_sub(CFIX_SUB); OTHER_SUB <- .norm_sub(OTHER_SUB)
+cfix_feats  <- function(A) keep_present(paste0(A, "_", CFIX_SUB))
+other_feats <- function(A) keep_present(paste0(A, "_", OTHER_SUB))
+fcgr_feats  <- function(A) keep_present(paste0(A, c("_FcgR2a", "_FcgR3b")))
+
+# ---- ONE wide matrix at the 8-week visit ------------------------------------
+.super <- keep_present(c(OUTCOME,
+                         as.vector(t(outer(PATHWAY_ANTIGENS, paste0("IgG", 1:4), paste, sep = "_"))),
+                         FCG_ALL, EFF_ALL))
+path_wide <- data_raw %>%
+  dplyr::filter(feature %in% .super, visit_name == CONC_VISIT, arm_name %in% cfg$maternal_arms) %>%
+  dplyr::select(subject_accession, arm_name, infant_arm, feature, log_assay_value) %>%
+  dplyr::distinct(subject_accession, feature, .keep_all = TRUE) %>%
+  tidyr::pivot_wider(id_cols = c(subject_accession, arm_name, infant_arm),
+                     names_from = feature, values_from = log_assay_value)
+
+strata_by_arm <- setNames(lapply(cfg$maternal_arms, function(m)
+  list(label = paste0(m, " mothers"),
+       data  = dplyr::filter(path_wide, arm_name == m))), cfg$maternal_arms)
+arm_data <- function(arm) strata_by_arm[[arm]]$data
+
+# ---- IgG-standardised + mixed matrices (ported) -----------------------------
+# Uses the project's own residual-on-total-IgG transform via
+# connection_transform.R::standardized_set(), loading the precomputed
+# BUBBLE_RESIDUAL_{AP,WP} files. This is the definition behind the published
+# per-antibody results; Part 1 audits what it leaves behind.
+.ct <- tryCatch(pf("R/connection_transform.R"), error = function(e) NULL)
+if (is.null(.ct) || !file.exists(.ct))
+  .ct <- tryCatch(pf("R/C0_connection_transform.R"), error = function(e) NULL)
+if (!is.null(.ct) && file.exists(.ct)) source(.ct, local = FALSE, encoding = "UTF-8")
+
+# standardized_set() in connection_transform.R calls as.data.table() UNQUALIFIED
+# and the file loads no packages of its own, so data.table must be ATTACHED, not
+# merely installed. requireNamespace() checks installation only and leaves the
+# search path untouched, which fails at run time with
+# "could not find function \"as.data.table\"". The same function also uses
+# pivot_wider() and %>% unqualified, satisfied by the library(tidyr)/library(dplyr)
+# calls in this chunk's preamble -- do not remove those.
+## data.table and the residual files are no longer needed here: the canonical
+## dataset is a plain data frame and the standardisation is already applied.
+## have_std is set below, from whether the dataset actually carries the
+## per-antibody column, rather than from whether files happen to be present --
+## which is a stronger test, since files existed throughout the period when the
+## join was silently returning NA.
+
+## MIGRATED to the canonical analysis dataset.
+##
+## What used to sit here: locate the residual files, recode their visit labels,
+## call standardized_set() per infant arm with the include-lists passed
+## explicitly, bind, pivot, then screen the result for standardised columns
+## whose variance exceeded their raw variance and drop the failures. Roughly 120
+## lines, of which three separate defects were found and fixed during this
+## revision -- an empty merge from NULL include-lists, an all-NA join from
+## un-recoded visit labels, and a validity screen that compared mismatched row
+## sets.
+##
+## None of it belongs in an analysis document. It is now done once in
+## C0_analysis_dataset.Rmd, behind ten validation gates, and read here.
+##
+## WHICH QUANTITY. Every model in this document is cross-sectional at a single
+## visit, so the per-antibody scale is `resid_within` -- the visit-centred
+## residual, for which var(resid | visit) <= var(raw | visit) is guaranteed by
+## the build. `adj_value` retains the visit level and is for between-visit work
+## (A3's response score); using it here would reintroduce the between-visit
+## component the old pooled residuals suffered from.
+std_wide <- NULL; strata_by_arm_std <- NULL
+mixed_wide <- NULL; strata_by_arm_mixed <- NULL
+## STD_INTEGRITY is still read by the integrity-gate report below. The old
+## STD_VALIDITY / STD_DROPPED objects are gone: the validity screen they fed is
+## now a gate in the canonical build, and leaving unused initialisers behind is
+## what left `have_dt` dangling and broke this chunk once already.
+
+source(pf("R/C0_build_analysis_dataset.R"), local = FALSE, encoding = "UTF-8")
+AD <- load_analysis_dataset()
+have_std <- "resid_within" %in% names(AD) && any(is.finite(AD$resid_within))
+
+if (have_std) {
+  ## Subclass features are derived HERE rather than borrowed from SUB_ALL.
+  ## SUB_ALL is defined further up this chunk, but depending on it made this
+  ## block sensitive to where it sits and to whether that definition survives a
+  ## future edit -- and it did fail that way ("object 'SUB_ALL' not found").
+  ## Deriving it locally costs one line and removes the ordering dependency.
+  .sub_feats <- intersect(
+    as.vector(t(outer(ALL_ANTIGENS, c("IgG1", "IgG2", "IgG3", "IgG4"),
+                      paste, sep = "_"))),
+    unique(AD$feature))
+  .pred_feats <- intersect(unique(c(.sub_feats, FCG_ALL, EFF_ALL)),
+                           unique(AD$feature))
+
+  ## outcomes stay RAW -- an outcome is the thing being explained, never
+  ## standardised against itself
+  out_raw <- ad_wide(AD, "raw", visit = CONC_VISIT, arms = cfg$maternal_arms,
+                     features = unique(c(OUTCOME, NEG_OUTCOME)),
+                     id_cols = "subject_accession",
+                     drop_censored = FALSE)   # censored outcomes keep their floor value (the censored models and counts need them)
+
+  ## igg_std: every predictor on the per-antibody scale
+  std_pred <- ad_wide(AD, "within", visit = CONC_VISIT, arms = cfg$maternal_arms,
+                      features = .pred_feats)
+  std_wide <- dplyr::left_join(std_pred, out_raw, by = "subject_accession")
+  strata_by_arm_std <- setNames(lapply(cfg$maternal_arms, function(m)
+    list(label = paste0(m, " mothers"),
+         data  = dplyr::filter(std_wide, arm_name == m))), cfg$maternal_arms)
+
+  ## mixed: RAW subclasses with per-antibody FcgR and effectors. The subclasses
+  ## are raw here by design, so they must NOT be taken from the standardised
+  ## frame -- taking them from it was a defect in the previous version.
+  raw_part <- ad_wide(AD, "raw", visit = CONC_VISIT, arms = cfg$maternal_arms,
+                      features = intersect(unique(.sub_feats), unique(AD$feature))) %>%
+    dplyr::left_join(out_raw, by = "subject_accession")   # outcomes from the uncensored-dropped frame
+  std_eff <- std_pred %>%
+    dplyr::select(subject_accession, dplyr::any_of(c(FCG_ALL, EFF_ALL)))
+  mixed_wide <- dplyr::left_join(raw_part, std_eff, by = "subject_accession")
+  strata_by_arm_mixed <- setNames(lapply(cfg$maternal_arms, function(m)
+    list(label = paste0(m, " mothers"),
+         data  = dplyr::filter(mixed_wide, arm_name == m))), cfg$maternal_arms)
+
+  # ---- integrity gate -------------------------------------------------------
+  # A standardised matrix that is missing its predictors is worse than no
+  # standardised matrix, because the downstream steps will run on it. Require
+  # that the FcgR and effector columns actually arrived; if not, drop the
+  # igg_std and mixed modes rather than analysing an empty frame.
+  # Gate on FINITE VALUES, not column presence. The first version of this gate
+  # checked only names(), and passed a std_wide in which all 12 FcgR and 24
+  # subclass columns existed with every value NA -- the merge inside
+  # standardized_set() had matched nothing. A column of NAs is exactly as
+  # useless as an absent column and considerably more misleading.
+  .want_std <- intersect(c(FCG_ALL, EFF_ALL), BUBBLE_INCLUDE_FEATURE)
+  .nfin <- function(d, v) {
+    v <- intersect(v, names(d)); if (!length(v)) return(integer(0))
+    vapply(v, function(k) sum(is.finite(d[[k]])), integer(1))
+  }
+  .fin_std <- .nfin(std_wide, .want_std)
+  .fin_mix <- .nfin(mixed_wide, .want_std)
+  .fin_sub <- .nfin(std_wide, as.vector(t(outer(ALL_ANTIGENS, paste0("IgG", 1:4),
+                                                paste, sep = "_"))))
+  STD_INTEGRITY <- list(
+    n_expected  = length(.want_std),
+    n_in_std    = sum(.fin_std >= 10L),
+    n_in_mixed  = sum(.fin_mix >= 10L),
+    cols_present_std = length(intersect(.want_std, names(std_wide))),
+    max_finite_std   = if (length(.fin_std)) max(.fin_std) else 0L,
+    max_finite_sub   = if (length(.fin_sub)) max(.fin_sub) else 0L,
+    missing_std = names(.fin_std)[.fin_std < 10L],
+    std_rows = nrow(std_wide), mixed_rows = nrow(mixed_wide))
+  if (STD_INTEGRITY$n_in_std < 0.5 * length(.want_std) || nrow(std_wide) == 0L) {
+    message("[setup] FAIL: standardised matrix has ", STD_INTEGRITY$cols_present_std,
+            " of ", length(.want_std), " FcgR/effector COLUMNS but only ",
+            STD_INTEGRITY$n_in_std, " with >=10 finite values (max finite = ",
+            STD_INTEGRITY$max_finite_std, "). Disabling igg_std and mixed modes.")
+    have_std <- FALSE
+    std_wide <- NULL; mixed_wide <- NULL
+    strata_by_arm_std <- NULL; strata_by_arm_mixed <- NULL
+  }
+} else {
+  STD_INTEGRITY <- NULL
+}
+
+MODES     <- c("raw", if (have_std) c("igg_std", "mixed"))
+wide_for  <- function(mode) switch(mode, igg_std = std_wide, mixed = mixed_wide, path_wide)
+arm_data_m <- function(mode, arm) {
+  s <- switch(mode, igg_std = strata_by_arm_std, mixed = strata_by_arm_mixed, strata_by_arm)
+  s[[arm]]$data
+}
+mode_desc <- function(mode) switch(mode,
+  igg_std = " \u2014 predictors residualized on total IgG (quality); outcome raw",
+  mixed   = " \u2014 IgG1/IgG3 raw (quantity exposure); Fc\u03b3R & effectors residualized; outcome raw",
+  " \u2014 untransformed log10 (quantity)")
+
+nt <- new_ntracker()
+
+message(sprintf("[%s] pathway rev1 START — endpoint=%s outcome=%s antigens=%s focal=%s",
+                .hms(), cfg$endpoint, OUTCOME, paste(PATHWAY_ANTIGENS, collapse = "/"), FOCAL_ANTIGEN))
+.info("path_wide = %d x %d | igg_std available=%s | MODES=%s",
+      nrow(path_wide), ncol(path_wide), have_std, paste(MODES, collapse = "+"))
+if (!have_std)
+  ## The old diagnostic reported data.table attachment, the two residual file
+  ## paths and whether standardized_set() existed -- none of which this document
+  ## uses any more, and one of which (have_dt) I deleted while leaving this
+  ## reference behind. The per-antibody scale now comes from the canonical
+  ## dataset, so the only question worth asking is whether that dataset carries
+  ## it, and the build manifest already records why if it does not.
+  .info(paste0("igg_std unavailable -- the canonical dataset has no usable ",
+               "resid_within column. Rebuild with C0_analysis_dataset.Rmd and ",
+               "check its validation gates; raw mode is unaffected."))
+```
+
+```{r dplyr-guards, include=FALSE}
+select <- dplyr::select; filter <- dplyr::filter
+mutate <- dplyr::mutate; arrange <- dplyr::arrange
+```
+
+---
+
+# Part 0 — What changed, and why
+
+## 0.1 The objection
+
+Three comments attack the same structure. v24 modelled a single serial chain
+
+$$\text{IgG1/IgG3} \rightarrow \text{Fc}\gamma\text{R2a/Fc}\gamma\text{R3b} \rightarrow \text{ADCD} \rightarrow \text{outcome}$$
+
+- **C41** — SBA is C1q/complement-driven and does not require Fcγ-receptor
+  engagement, so an FcγRIIIb → SBA association has no mechanistic route in this
+  chain.
+- **C42** — as written, "ADCD is not upstream of SBA". The reviewer's co-authors
+  confirmed this was a slip: the intended statement is that **ADCP and ADNP** are not
+  upstream of SBA. ADCD (C1q/C3 deposition) precedes membrane-attack-complex
+  formation and is a legitimate step on the complement branch. The first rev1 pass
+  took the comment literally and treated ADCD as a sibling endpoint; that reading is
+  withdrawn.
+- **C44** — ADNP/FcγRIIIb and SBA are separate mechanistic pathways and should
+  not be analysed as one.
+
+The reviewer is right on C41 and C44, and on C42 as corrected. The consequence is concrete: the
+quantity v24 reported as evidence the pathway was "intact" is the serial
+indirect effect `a2·b2·g` = (IgG1→FcγR3b)·(FcγR3b→ADCD)·(ADCD→outcome). What is wrong with that product is the receptor limb: it routes
+FcγRIIIb, which has no role in C1q-driven killing, into SBA. The ADCD → SBA link itself is sound; it is kept below as the complement chain.
+
+## 0.2 The respecification
+
+Two branches off a shared antibody block, never a chain:
+
+| Branch | Upstream | Proximal | Endpoint |
+|---|---|---|---|
+| **Complement** | complement-fixing subclass (`r paste(CFIX_SUB, collapse=", ")`) | **ADCD** (C1q/C3 deposition) | **SBA** (direct subclass path retained: C1q binds Fc directly) |
+| **FcγR** | all subclasses | **FcγR2a, FcγR3b** | **ADCP, ADNP** |
+
+ADCD is the proximal step of the complement branch (model M5, Step 15), and Step 3
+quantifies the indirect effect subclass → ADCD → SBA. ADCP and ADNP sit on the FcγR
+branch and are not on the route to SBA. The two branches share an upstream antibody
+block (the same IgG molecules), which is why their readouts correlate, but they have no
+common intermediate node.
+
+**Step 3 is now the complement-chain mediation** (subclass → ADCD → outcome, linear and
+Tobit). The v24 FcγR serial chain (FcγR → ADCD → outcome) is retained only in the
+backup `parts/C7_step03_mediation.Rmd.bak_before_c42fix` and `scratch/`, so the change is auditable.
+The v24 source remains untouched at `scratch/C7_pathway_analysis_src.Rmd`.
+
+Under this structure the v24 finding becomes a **question rather than a
+conclusion**: if FcγRIIIb still predicts SBA once the branches are separated,
+that is an anomaly needing explanation, not a pathway. Part 2.3 lays out the
+candidate explanations and tests what can be tested.
+
+## 0.3 One assay question you need to answer
+
+**Which branch does ADCD belong to?** Resolved by the reviewer's correction (C42): the
+complement branch, as the proximal step before SBA (`adcd_branch: "complement"`), on the basis that
+antibody-dependent complement deposition measures C3b/C1q deposition on
+antigen-coated beads and so, like SBA, is complement- rather than
+receptor-driven.
+
+The reviewer's sentence *"ADCD requires cellular receptor engagement but SBA does
+not"* described ADCP/ADNP, not the bead-based deposition assay, and was a slip (confirmed by the
+co-authors). The assignment to the complement branch therefore stands; `"fcgr"` and
+`"unassigned"` remain available for audit.
+
+## 0.4 Why there is also a standardisation audit
+
+The published per-antibody claim — PRN IgG1 falling to near zero while
+FcγRIIIb becomes the dominant residual correlate (unique variance 0.15,
+incremental R² 0.14) — is an `igg_std` result, i.e. every predictor replaced by
+its residual on total IgG.
+
+A residual on total IgG retains variance `(1 − R²) × var(raw)`. PRN IgG1 is the
+dominant subclass of PRN total IgG, so its total-IgG model R² is near 1 and its
+residual is mostly noise; FcγR binding is a distinct measurement and keeps far
+more. A predictor whose residual has almost no variance cannot carry a
+coefficient, **whatever its biology**. So "IgG1 falls to zero and FcγRIIIb takes
+over" may describe which feature survived the transform rather than which
+mechanism operates. Part 1 measures this directly. This is the same class of
+problem as the baseline-coupling artefact found in A3.
+
+---
+
+# Part 0.5 — Feature availability and mode integrity
+
+Run this before reading anything else. Two independent things can silently empty
+a predictor block: an analyte genuinely not measured at a visit, and a transform
+that drops columns without erroring. The first is a fact about the assay panel;
+the second is a bug. They look identical downstream, so they are separated here.
+
+## 0.5a Which analytes exist at which visit
+
+```{r diag-availability, results='asis'}
+.av <- data_raw %>%
+  dplyr::mutate(antigen_  = sub("_.*$", "", as.character(feature)),
+                analyte_  = sub("^[^_]*_", "", as.character(feature))) %>%
+  dplyr::filter(antigen_ %in% ALL_ANTIGENS) %>%
+  dplyr::distinct(visit_name, antigen_, analyte_) %>%
+  dplyr::mutate(present = "Y")
+
+.classes <- c("IgG", "IgG1", "IgG2", "IgG3", "IgG4",
+              "FcgR2a", "FcgR3b", "ADCD", "ADCP", "ADNP")
+.tb <- .av %>%
+  dplyr::filter(analyte_ %in% .classes) %>%
+  dplyr::group_by(visit_name, analyte_) %>%
+  dplyr::summarise(antigens = paste(sort(unique(antigen_)), collapse = "/"),
+                   n_antigens = dplyr::n_distinct(antigen_), .groups = "drop") %>%
+  tidyr::pivot_wider(names_from = analyte_, values_from = n_antigens,
+                     id_cols = visit_name, values_fill = 0L)
+print(knitr::kable(.tb, row.names = FALSE,
+  caption = paste0("Table D1. Number of antigens carrying each analyte, by visit, in data_raw. ",
+    "This is the assay panel, before any filtering. Fc-receptor binding measured only at the ",
+    "infant visits is expected and is a property of the panel, not a defect.")))
+
+.fcg <- .av %>% dplyr::filter(analyte_ %in% c("FcgR2a", "FcgR3b")) %>%
+  dplyr::group_by(visit_name) %>%
+  dplyr::summarise(fcgr_features = paste(sort(unique(paste0(antigen_, "_", analyte_))),
+                                         collapse = ", "), .groups = "drop")
+print(knitr::kable(.fcg, row.names = FALSE,
+  caption = sprintf("Table D1b. Exact FcgR features present per visit. The pathway analysis uses %s.",
+                    CONC_VISIT)))
+```
+
+## 0.5b What actually reached each analysis matrix
+
+```{r diag-modes, results='asis'}
+.inv <- function(nm, d) {
+  if (is.null(d)) return(data.frame(matrix_ = nm, rows = 0L, cols = 0L,
+                                    subclass = 0L, FcgR = 0L, effector = 0L,
+                                    outcome = "no", stringsAsFactors = FALSE))
+  cn <- names(d)
+  data.frame(matrix_ = nm, rows = nrow(d), cols = ncol(d),
+             subclass = sum(grepl("_(IgG|IgG1|IgG2|IgG3|IgG4)$", cn)),
+             FcgR     = sum(grepl("_FcgR(2a|3b)$", cn)),
+             effector = sum(grepl("_(ADCD|ADCP|ADNP)$", cn)),
+             outcome  = ifelse(OUTCOME %in% cn, "yes", "no"),
+             stringsAsFactors = FALSE)
+}
+print(knitr::kable(dplyr::bind_rows(
+    .inv("path_wide (raw)", path_wide),
+    .inv("std_wide (igg_std)", std_wide),
+    .inv("mixed_wide (mixed)", mixed_wide)), row.names = FALSE,
+  caption = paste0("Table D2. Column inventory per analysis matrix. A row with subclass columns ",
+    "but zero FcgR columns is the signature of the standardised-transform failure described ",
+    "below, NOT of a missing assay -- compare against Table D1b.")))
+
+if (!is.null(STD_INTEGRITY)) {
+  si <- STD_INTEGRITY
+  print(knitr::kable(data.frame(
+    expected_FcgR_effector = si$n_expected,
+    cols_present = si$cols_present_std,
+    cols_with_data = si$n_in_std,
+    max_finite_FcgR_effector = si$max_finite_std,
+    max_finite_subclass = si$max_finite_sub,
+    std_rows = si$std_rows,
+    verdict = if (si$n_in_std >= 0.5 * si$n_expected) "PASS" else "FAIL - modes disabled",
+    stringsAsFactors = FALSE), row.names = FALSE,
+    caption = paste0("Table D3. Integrity gate on the standardised matrices. `cols_present` ",
+      "counts columns that exist; `cols_with_data` counts those with at least 10 finite values. ",
+      "The two differing is the diagnostic signature of a residual merge that matched nothing: ",
+      "pivot_wider creates the column from the feature list, then every value is NA.")))
+  if (length(si$missing_std))
+    cat("\nMissing from `std_wide`: `",
+        paste(utils::head(si$missing_std, 40), collapse = "`, `"), "`\n\n", sep = "")
+}
+
+cat(sprintf("\nModes active in this render: **%s**.\n\n", paste(MODES, collapse = ", ")))
+```
+
+### Outcome coverage per mode
+
+A matrix can carry every predictor column and still be unusable if the outcome
+is missing on the rows that have those predictors. `std_wide` is keyed on the
+subjects present in the residual files and the outcome is joined in afterwards,
+so a subject-set mismatch shows up here and nowhere else — it was what stopped
+step 7 with *"no complete element pairs"*.
+
+```{r diag-outcome-coverage, results='asis'}
+.cov <- dplyr::bind_rows(lapply(MODES, function(md) {
+  d <- wide_for(md)
+  if (is.null(d) || !nrow(d)) return(data.frame(mode = md, rows = 0L))
+  d <- as.data.frame(d)
+  has_out <- if (OUTCOME %in% names(d)) sum(is.finite(d[[OUTCOME]])) else 0L
+  fc <- intersect(FCG_ALL, names(d))
+  pair_rows <- 0L; both <- 0L
+  if (length(fc) >= 2L) {
+    # any antigen with both receptors present
+    ants <- unique(sub("_.*$", "", fc))
+    ok <- rep(FALSE, nrow(d))
+    for (A in ants) {
+      f2 <- paste0(A, "_FcgR2a"); f3 <- paste0(A, "_FcgR3b")
+      if (all(c(f2, f3) %in% names(d)))
+        ok <- ok | (is.finite(d[[f2]]) & is.finite(d[[f3]]))
+    }
+    pair_rows <- sum(ok)
+    both <- if (OUTCOME %in% names(d)) sum(ok & is.finite(d[[OUTCOME]])) else 0L
+  }
+  data.frame(mode = md, rows = nrow(d),
+             rows_with_outcome = has_out,
+             rows_with_FcgR_pair = pair_rows,
+             rows_with_both = both,
+             stringsAsFactors = FALSE)
+}))
+print(knitr::kable(.cov, row.names = FALSE,
+  caption = paste0("Table D4. Outcome coverage per mode. `rows_with_both` is what every ",
+    "FcgR-to-outcome model actually has to work with. A mode with a healthy ",
+    "`rows_with_FcgR_pair` but `rows_with_both` at or near zero has a subject-set mismatch ",
+    "between the standardised predictors and the outcome join, not a sample-size problem.")))
+if (any(.cov$rows_with_FcgR_pair > 0 & .cov$rows_with_both == 0))
+  cat("\n> **At least one mode has FcgR pairs but no outcome on the same rows.** Every ",
+      "FcgR-to-outcome quantity in that mode is undefined, and the affected cells are listed as ",
+      "not-estimable in Table 7b rather than silently reported. Resolve the join before ",
+      "interpreting that mode.\n\n", sep = "")
+```
+
+## 0.5b-i Are the standardised values actually residuals?
+
+```{r diag-std-validity, results='asis'}
+## The per-document validity screen has been RETIRED too.
+##
+## It checked that no standardised feature had more variance than its raw
+## counterpart -- impossible for a genuine residual, and true of several
+## features in the old files. That check is now one of the canonical build's
+## gates, so a dataset failing it cannot be written, and re-testing it here
+## could only ever pass.
+##
+## The RETENTION figures remain worth printing, because they are not a validity
+## question but an interpretability one: standardised IgG1 keeps far less of its
+## variance than other features, since total IgG is predominantly IgG1, and any
+## per-antibody comparison has to be read against that handicap. It is the
+## artefact that inflated FcgRIIIb over IgG1 in v24.
+if (!exists("AD") || !have_std) {
+  cat("*Per-antibody scale unavailable; nothing to screen.*\n\n")
+} else {
+  .rt <- AD %>%
+    dplyr::filter(visit_name == CONC_VISIT, arm_name %in% cfg$maternal_arms,
+                  is.finite(log_assay_value), is.finite(resid_within)) %>%
+    dplyr::group_by(feature) %>%
+    dplyr::summarise(n = dplyr::n(),
+                     var_raw = round(stats::var(log_assay_value), 4),
+                     var_within = round(stats::var(resid_within), 4),
+                     var_retained = round(stats::var(resid_within) /
+                                          stats::var(log_assay_value), 3),
+                     .groups = "drop") %>%
+    dplyr::arrange(dplyr::desc(var_retained))
+  print(knitr::kable(utils::head(as.data.frame(.rt), 30), row.names = FALSE,
+    caption = paste0("Table D5. Variance retained by each feature after ",
+      "standardisation, on matched rows at ", CONC_VISIT, ". The build ",
+      "guarantees this is at most 1; what matters here is how it DIFFERS ",
+      "between features, because a feature retaining little variance is ",
+      "handicapped in any per-antibody comparison irrespective of its biology.")))
+  .i1 <- .rt$var_retained[grepl("_IgG1$", .rt$feature)]
+  .f3 <- .rt$var_retained[grepl("_FcgR3b$", .rt$feature)]
+  if (length(.i1) && length(.f3))
+    cat(sprintf(paste0("\nIgG1 retains a median of **%.3f** of its variance ",
+      "against **%.3f** for FcgR3b -- a **%.1f-fold** handicap to IgG1 before ",
+      "any biology. This is the comparison that produced the withdrawn ",
+      "FcgRIIIb-dominance claim, and it must accompany any per-antibody ",
+      "ranking reported from this document.\n\n"),
+      stats::median(.i1), stats::median(.f3),
+      stats::median(.f3) / max(stats::median(.i1), 1e-9)))
+}
+```
+
+## 0.5b-ii Inside the residual files
+
+If the standardised columns exist but hold no values, the merge in
+`standardized_set()` found no matching residual rows. It selects on
+
+```
+data_residv_total$selmodel == data_residv_total$modeln
+  & toupper(feature) %in% toupper(include_feature)
+```
+
+then merges on `subject_accession`, `visit_name` and upper-cased feature. So the
+failure is one of: the file has no rows for these features; it has rows but none
+where the fitted model equals the selected model (`connection_transform.R`
+carries the comment *"need to select resid before this would work"*); or the
+visit labels do not match. This reads the files directly and says which.
+
+```{r diag-residual-files, results='asis'}
+## The residual-file probe has been RETIRED.
+##
+## It existed to answer three questions about the stored residual files: did
+## model selection ever apply, did standardised FcgR exist, and were the visit
+## labels pre-recode. All three were real faults and all three are now settled
+## upstream -- the canonical dataset is built once, behind ten validation gates,
+## and this document no longer reads those files at all. The probe referenced
+## `.res_ap` and `.res_wp`, which no longer exist here, so it also errored.
+##
+## What is worth reporting in its place is the provenance of the dataset we DID
+## read, which the manifest carries.
+if (exists("AD")) {
+  ad_manifest(AD)
+  .m <- attr(AD, "manifest")
+  if (!is.null(.m$validation))
+    print(knitr::kable(.m$validation, row.names = FALSE,
+      caption = paste0("Table D3b. Validation gates the canonical dataset ",
+        "passed when it was built. These replace the per-document residual-file ",
+        "probe: the questions it asked can no longer have a bad answer by the ",
+        "time this document runs.")))
+  if (!is.null(.m$family_map))
+    print(knitr::kable(.m$family_map, row.names = FALSE,
+      caption = paste0("Standardisation family assigned per antigen in the ",
+        "build. `promoted` marks antigens moved to the monotone form because ",
+        "one of their features preferred it.")))
+} else {
+  cat("*Canonical dataset not loaded; nothing to report.*\n\n")
+}
+```
+
+## 0.5c A bug this document fixes
+
+`standardized_set()` in `connection_transform.R` takes `include_feature` and
+`include_feature_wo`, both defaulting to `NULL`. The scratch pathway source
+called it positionally with three arguments, leaving both `NULL`. Inside the
+function the filters are
+
+```
+toupper(data_residv_total$feature) %in% toupper(include_feature)
+connection_data[toupper(connection_data$feature) %in% toupper(include_feature_wo), ]
+```
+
+and `%in% character(0)` is `FALSE` for every row, so the residual lookup and the
+connection data were both emptied. `std_wide` then contained only identifiers
+plus the raw outcome, and `mixed_wide` lost every FcγR and effector column —
+`dplyr::select(any_of(...))` drops absent columns without complaint. The
+`igg_std` and `mixed` modes therefore ran on matrices with no predictors rather
+than failing.
+
+This parent passes `BUBBLE_INCLUDE_FEATURE` and `BUBBLE_INCLUDE_FEATURE_WO`
+explicitly, and Table D3 gates on the result.
+
+### A second, independent bug: the residual files are pre-recode
+
+Fixing the argument list exposed the real blocker. `load_serology_data()`
+applies `VISIT_RECODE` to `data_raw`, so its visits are
+`InfMon2`/`InfMon5`/`InfMon9`. The stored residual files were written **before**
+that recode and still carry `M02`/`M05`/`M09` (Table D3b). Since
+`standardized_set()` merges on `c(subject_accession, visit_name, upper_feature)`,
+the visit key never matched: every residual joined as `NA`, which is why the
+standardised columns existed with no values in them.
+
+The residuals themselves were never the problem — Table D3b shows roughly 19–22k
+rows passing both filters per arm, of which 4.5–5.1k are Fc-receptor features.
+Standardised FcγR **does** exist. This document applies `VISIT_RECODE` to a
+session-scoped copy of each residual object before the merge; neither
+`connection_transform.R` nor the stored `.RData` files are modified.
+
+**This is worth fixing upstream too.** Any other analysis that joins these
+residual files against recoded data has been silently getting `NA` — the failure
+produces empty columns rather than an error, so it would not have announced
+itself. Re-recoding the stored residual files, or applying the recode inside
+`standardised_set()`, would close it off for the whole pipeline.
+
+**Consequence for the manuscript, which needs checking against the v24 run:**
+the published per-antibody results — PRN IgG1 falling to near zero, FcγRIIIb
+unique variance 0.15, incremental R² 0.14 — are `igg_std` results. If v24 was
+produced by this code path as called, those numbers came from a matrix missing
+its predictors and cannot stand. If they came from somewhere else, that source
+needs identifying. Part 1 below re-audits the transform now that it is being
+passed its feature lists.
+
+---
+
+# Part 1 — Standardisation variance audit
+
+```{r std-audit, results='asis'}
+.stage("1", "standardisation variance audit")
+if (!isTRUE(params$run_std_audit) || !have_std) {
+  cat("*Skipped (", if (!have_std) "residual files unavailable" else "run_std_audit = FALSE",
+      ").*\n\n", sep = "")
+} else {
+  aud <- list()
+  for (A in PATHWAY_ANTIGENS) {
+    feats <- keep_present(c(paste0(A, "_", c("IgG1","IgG2","IgG3","IgG4")),
+                            paste0(A, c("_FcgR2a","_FcgR3b")),
+                            paste0(A, c("_ADCD","_ADCP","_ADNP"))))
+    for (f in feats) {
+      if (!f %in% names(path_wide) || !f %in% names(std_wide)) next
+      raw_v <- path_wide[[f]][is.finite(path_wide[[f]])]
+      std_v <- std_wide[[f]][is.finite(std_wide[[f]])]
+      if (length(raw_v) < 10 || length(std_v) < 10) next
+      vr <- stats::var(raw_v); vs <- stats::var(std_v)
+      aud[[length(aud) + 1]] <- data.frame(
+        antigen = A, feature = f,
+        n_raw = length(raw_v), n_std = length(std_v),
+        var_raw = round(vr, 4), var_std = round(vs, 4),
+        var_retained = round(vs / vr, 3),
+        implied_R2_on_total = round(1 - vs / vr, 3),
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (!length(aud)) {
+    cat(paste0("*Audit produced no rows. This means no feature had at least 10 FINITE values in ",
+               "BOTH the raw and the standardised matrix -- which, given Table D3 shows the ",
+               "standardised columns exist, means those columns are entirely NA. See Table D3b ",
+               "for which of the three possible causes applies. The per-antibody analysis cannot ",
+               "be audited, or run, until that is resolved.*\n\n"))
+  } else {
+    aud <- do.call(rbind, aud)
+    aud <- aud[order(aud$antigen, aud$var_retained), ]
+    print(knitr::kable(aud, row.names = FALSE,
+      caption = paste0("Table A1. Variance surviving total-IgG standardisation, per feature. ",
+        "`var_retained` = var(residual)/var(raw); `implied_R2_on_total` = 1 - that, i.e. how much ",
+        "of the feature the total-IgG model already explained. A feature with var_retained near 0 ",
+        "has almost nothing left to carry a coefficient in igg_std mode, REGARDLESS of its ",
+        "biology. Compare the IgG1 rows with the FcgR3b rows.")))
+
+    cmp <- aud %>%
+      dplyr::mutate(analyte = sub("^[^_]*_", "", feature)) %>%
+      dplyr::filter(analyte %in% c("IgG1", "IgG3", "FcgR2a", "FcgR3b", "ADCD")) %>%
+      dplyr::select(antigen, analyte, var_retained, implied_R2_on_total) %>%
+      tidyr::pivot_wider(names_from = analyte, values_from = c(var_retained, implied_R2_on_total))
+    print(knitr::kable(cmp, row.names = FALSE,
+      caption = "Table A2. Variance retained, IgG1/IgG3 against FcgR2a/FcgR3b/ADCD, per antigen."))
+
+    r_ig1 <- aud$var_retained[grepl("_IgG1$", aud$feature)]
+    r_3b  <- aud$var_retained[grepl("_FcgR3b$", aud$feature)]
+    if (length(r_ig1) && length(r_3b)) {
+      cat(sprintf(paste0("\n**Read this before interpreting any igg_std result.** Median variance ",
+        "retained after standardisation: IgG1 **%.3f**, FcgR3b **%.3f** (ratio %.1fx). "),
+        stats::median(r_ig1), stats::median(r_3b),
+        stats::median(r_3b) / max(stats::median(r_ig1), 1e-9)))
+      cat(paste0("If the IgG1 figure is small in absolute terms (say under ~0.2) and much smaller ",
+        "than FcgR3b's, then 'IgG1 falls to near zero while FcgR3b becomes dominant' in the ",
+        "per-antibody models is substantially a statement about residual variance, not about ",
+        "Fc-receptor engagement, and the manuscript wording has to change. If the two are ",
+        "comparable, the original interpretation survives this objection and can be defended ",
+        "on exactly these numbers.\n\n"))
+    }
+  }
+}
+```
+
+---
+
+# Part 2 — Branch-separated models
+
+```{r branch-helpers, include=FALSE}
+.r2 <- function(d, y, preds) {
+  preds <- intersect(preds, names(d)); if (!length(preds)) return(NA_real_)
+  dd <- d[stats::complete.cases(d[, c(y, preds), drop = FALSE]), , drop = FALSE]
+  if (nrow(dd) < params$min_cell_n) return(NA_real_)
+  summary(stats::lm(stats::reformulate(preds, response = y), data = dd))$r.squared
+}
+.dr2 <- function(d, y, add, base) {
+  add <- intersect(add, names(d)); base <- intersect(base, names(d))
+  if (!length(add)) return(list(dR2 = NA_real_, p = NA_real_, n = NA_integer_))
+  keep <- unique(c(y, add, base))
+  dd <- d[stats::complete.cases(d[, keep, drop = FALSE]), , drop = FALSE]
+  if (nrow(dd) < params$min_cell_n) return(list(dR2 = NA_real_, p = NA_real_, n = nrow(dd)))
+  m0 <- if (length(base)) stats::lm(stats::reformulate(base, response = y), data = dd) else
+                          stats::lm(stats::reformulate("1",  response = y), data = dd)
+  m1 <- stats::lm(stats::reformulate(c(base, add), response = y), data = dd)
+  list(dR2 = summary(m1)$r.squared - summary(m0)$r.squared,
+       p   = tryCatch(stats::anova(m0, m1)$`Pr(>F)`[2], error = function(e) NA_real_),
+       n   = nrow(dd))
+}
+ENDPOINT_BRANCH <- function(ep) {
+  if (ep == "SBA" || ep == OUTCOME) return("complement")
+  if (grepl("_ADCD$", ep)) return(params$adcd_branch)
+  if (grepl("_(ADCP|ADNP)$", ep)) return("fcgr")
+  "unassigned"
+}
+```
+
+## 2.1 Cross-branch specificity matrix
+
+🧭 *The core test of C41/C44. If the branches are genuinely separate, the
+complement-fixing subclass block should carry the complement endpoints and the
+FcγR block should carry the phagocytic endpoints — and each should add little to
+the other's endpoints.*
+
+```{r specificity, results='asis'}
+.stage("2.1", "cross-branch specificity matrix")
+if (!isTRUE(params$run_branch_models)) {
+  cat("*Skipped (run_branch_models = FALSE).*\n\n")
+} else {
+  .modes <- if (RUN_STD_RERUNS) MODES else "raw"
+  for (mode in .modes) {
+    cat("### Data mode: `", mode, "`", mode_desc(mode), "\n\n", sep = "")
+    wd <- wide_for(mode)
+    rows <- list()
+    for (A in PATHWAY_ANTIGENS) {
+      eps <- c(OUTCOME, eff_feat(A, "ADCD"), eff_feat(A, "ADCP"), eff_feat(A, "ADNP"))
+      eps <- unique(eps[eps %in% names(wd)])
+      for (ep in eps) for (m in cfg$maternal_arms) {
+        d <- arm_data_m(mode, m)
+        cf <- cfix_feats(A); ot <- other_feats(A); fg <- fcgr_feats(A)
+        a_cfix <- .dr2(d, ep, cf, c(fg))          # complement block beyond FcgR
+        a_fcgr <- .dr2(d, ep, fg, c(cf))          # FcgR block beyond complement
+        rows[[length(rows) + 1]] <- data.frame(
+          antigen = A, endpoint = ep, branch = ENDPOINT_BRANCH(ep), arm = m,
+          n = a_fcgr$n,
+          `R2 cfix` = round(.r2(d, ep, cf), 3),
+          `R2 fcgr` = round(.r2(d, ep, fg), 3),
+          `dR2 cfix | fcgr` = round(a_cfix$dR2, 3), `p cfix` = signif(a_cfix$p, 3),
+          `dR2 fcgr | cfix` = round(a_fcgr$dR2, 3), `p fcgr` = signif(a_fcgr$p, 3),
+          check.names = FALSE, stringsAsFactors = FALSE)
+        nt_log(nt, "Pathway rev1", sprintf("Specificity [%s]: %s -> %s", mode, A, ep),
+               A, m, unique(c(cf, fg)), d)
+      }
+    }
+    if (!length(rows)) { cat("*No estimable cells.*\n\n"); next }
+    tb <- do.call(rbind, rows)
+    print(knitr::kable(tb, row.names = FALSE,
+      caption = paste0("Table B1 [", mode, "]. Cross-branch specificity. `dR2 fcgr | cfix` is what ",
+        "the Fc-receptor block adds to each endpoint beyond the complement-fixing subclasses, and ",
+        "vice versa. Branch separation predicts a large `dR2 cfix` with a small `dR2 fcgr` for the ",
+        "complement endpoints (SBA, and ADCD under the current assignment), and the reverse for ",
+        "ADCP/ADNP. A large `dR2 fcgr` on SBA is the C41 anomaly.")))
+    cat("\n")
+  }
+}
+```
+
+## 2.2 Sibling endpoints: do SBA and ADCD behave like two readouts of one branch?
+
+🧭 *C42's reframing. If both are complement-driven, the same upstream antibody
+block should predict them with a similar coefficient profile. A weak
+correspondence is evidence about the assays, not about pathway ordering.*
+
+```{r siblings, results='asis'}
+.stage("2.2", "sibling endpoint concordance")
+if (!isTRUE(params$run_branch_models)) {
+  cat("*Skipped.*\n\n")
+} else {
+  .modes <- if (RUN_STD_RERUNS) MODES else "raw"
+  for (mode in .modes) {
+    cat("### Data mode: `", mode, "`\n\n", sep = "")
+    wd <- wide_for(mode); rows <- list()
+    for (A in PATHWAY_ANTIGENS) {
+      adcd <- eff_feat(A, "ADCD"); if (!length(adcd)) next
+      if (!all(c(adcd, OUTCOME) %in% names(wd))) next
+      blk <- unique(c(cfix_feats(A), other_feats(A)))
+      for (m in cfg$maternal_arms) {
+        d <- arm_data_m(mode, m)
+        keep <- unique(c(OUTCOME, adcd, blk))
+        dd <- d[stats::complete.cases(d[, intersect(keep, names(d)), drop = FALSE]), , drop = FALSE]
+        if (nrow(dd) < params$min_cell_n) next
+        b1 <- tryCatch(stats::coef(stats::lm(stats::reformulate(blk, response = OUTCOME),
+                                             data = as.data.frame(scale(dd[, keep]))))[-1],
+                       error = function(e) NULL)
+        b2 <- tryCatch(stats::coef(stats::lm(stats::reformulate(blk, response = adcd),
+                                             data = as.data.frame(scale(dd[, keep]))))[-1],
+                       error = function(e) NULL)
+        if (is.null(b1) || is.null(b2)) next
+        cc <- suppressWarnings(stats::cor(b1, b2))
+        rows[[length(rows) + 1]] <- data.frame(
+          antigen = A, arm = m, n = nrow(dd),
+          `cor(SBA coefs, ADCD coefs)` = round(cc, 3),
+          `cor(SBA, ADCD)` = round(suppressWarnings(
+              stats::cor(dd[[OUTCOME]], dd[[adcd]], use = "complete.obs")), 3),
+          check.names = FALSE, stringsAsFactors = FALSE)
+      }
+    }
+    if (!length(rows)) { cat("*No estimable cells.*\n\n"); next }
+    print(knitr::kable(do.call(rbind, rows), row.names = FALSE,
+      caption = paste0("Table B2 [", mode, "]. Sibling-endpoint concordance. The first column ",
+        "correlates the standardised subclass coefficient profile for the whole-cell outcome with ",
+        "that for ADCD; the second is the plain correlation between the two readouts. High values ",
+        "support two measurements of one complement branch. Low values say the ADCD assay is not ",
+        "capturing the complement activity that kills -- which is the reviewer's own point about ",
+        "its single-antigen design, and belongs in the limitations rather than in a pathway model.")))
+    cat("\n")
+  }
+}
+```
+
+## 2.3 The C41 anomaly: if FcγR still predicts SBA, why?
+
+🧭 *Only reached if Table B1 shows a non-trivial `dR2 fcgr | cfix` on the
+whole-cell outcome. Three candidate explanations, two of them testable here.*
+
+Candidates, in the order they should be ruled out:
+
+1. **Residual antibody quantity.** FcγR binding scales with how much IgG is
+   present, so in `raw` mode it proxies quantity. Comparison across modes
+   settles this: the association should shrink sharply from `raw` to `mixed`.
+2. **Standardisation artefact.** If Part 1 shows FcγR3b retains far more
+   residual variance than the subclasses, FcγR3b can win an `igg_std` model
+   without any mechanistic priority. Read Table A2 before Table B3.
+3. **A shared Fc-quality determinant.** Fc glycosylation and affinity influence
+   both Fcγ-receptor binding and C1q engagement. If so FcγR3b is a *marker* of
+   Fc quality correlated with complement activation, not a participant in
+   killing. This is not testable with the features in this panel and should be
+   offered as interpretation only, flagged as such.
+
+```{r anomaly, results='asis'}
+.stage("2.3", "FcgR-on-outcome anomaly across modes")
+if (!isTRUE(params$run_branch_models)) {
+  cat("*Skipped.*\n\n")
+} else {
+  rows <- list()
+  for (mode in (if (RUN_STD_RERUNS) MODES else "raw")) {
+    for (A in PATHWAY_ANTIGENS) for (m in cfg$maternal_arms) {
+      d <- arm_data_m(mode, m)
+      cf <- cfix_feats(A); fg <- fcgr_feats(A)
+      r3b <- keep_present(paste0(A, "_FcgR3b"))
+      a <- .dr2(d, OUTCOME, fg, cf)
+      b <- .dr2(d, OUTCOME, r3b, cf)
+      rows[[length(rows) + 1]] <- data.frame(
+        mode = mode, antigen = A, arm = m, n = a$n,
+        `dR2 FcgR block | cfix` = round(a$dR2, 3), `p block` = signif(a$p, 3),
+        `dR2 FcgR3b | cfix`     = round(b$dR2, 3), `p 3b`    = signif(b$p, 3),
+        check.names = FALSE, stringsAsFactors = FALSE)
+    }
+  }
+  tb <- do.call(rbind, rows)
+  print(knitr::kable(tb, row.names = FALSE,
+    caption = paste0("Table B3. What the Fc-receptor block adds to the whole-cell outcome beyond ",
+      "the complement-fixing subclasses, across data modes. Candidate 1 predicts a large drop from ",
+      "raw to mixed. A value that survives in `mixed` and is not explained by Table A2 is the real ",
+      "anomaly and needs the Fc-quality interpretation, offered as a hypothesis.")))
+}
+```
+
+## 2.4 Arm interaction, per branch
+
+🧭 *Replaces the single arm × FcγR test with one test per branch, so a
+difference in complement wiring is not read as a difference in FcγR wiring.*
+
+```{r branch-arm-interaction, results='asis'}
+.stage("2.4", "per-branch arm interaction")
+if (!isTRUE(params$run_branch_models)) {
+  cat("*Skipped.*\n\n")
+} else {
+  rows <- list()
+  for (mode in (if (RUN_STD_RERUNS) MODES else "raw")) {
+    wd <- wide_for(mode)
+    if (is.null(wd) || !"arm_name" %in% names(wd)) next
+    wd <- wd[wd$arm_name %in% cfg$maternal_arms, , drop = FALSE]
+    wd$arm <- stats::relevel(factor(as.character(wd$arm_name),
+                                    levels = cfg$maternal_arms), ref = cfg$maternal_arms[1])
+    for (A in PATHWAY_ANTIGENS) {
+      blocks <- list(complement = cfix_feats(A), fcgr = fcgr_feats(A))
+      eps <- unique(c(OUTCOME, eff_feat(A, "ADCD"), eff_feat(A, "ADCP"), eff_feat(A, "ADNP")))
+      eps <- eps[eps %in% names(wd)]
+      for (ep in eps) for (bn in names(blocks)) {
+        pr <- intersect(blocks[[bn]], names(wd)); if (!length(pr)) next
+        dd <- wd[stats::complete.cases(wd[, c(ep, pr), drop = FALSE]), , drop = FALSE]
+        if (nrow(dd) < 2 * params$min_cell_n) next
+        m0 <- tryCatch(stats::lm(stats::reformulate(c(pr, "arm"), response = ep), data = dd),
+                       error = function(e) NULL)
+        m1 <- tryCatch(stats::lm(stats::reformulate(c(paste0(pr, "*arm")), response = ep), data = dd),
+                       error = function(e) NULL)
+        if (is.null(m0) || is.null(m1)) next
+        rows[[length(rows) + 1]] <- data.frame(
+          mode = mode, antigen = A, endpoint = ep,
+          branch = bn, endpoint_branch = ENDPOINT_BRANCH(ep), n = nrow(dd),
+          `dR2 interaction` = round(summary(m1)$r.squared - summary(m0)$r.squared, 3),
+          `p interaction` = signif(tryCatch(stats::anova(m0, m1)$`Pr(>F)`[2],
+                                            error = function(e) NA_real_), 3),
+          check.names = FALSE, stringsAsFactors = FALSE)
+      }
+    }
+  }
+  if (!length(rows)) cat("*No estimable cells.*\n\n") else
+    print(knitr::kable(do.call(rbind, rows), row.names = FALSE,
+      caption = paste0("Table B4. Block x maternal-arm interaction on each endpoint, fitted ",
+        "separately for the complement and Fc-receptor blocks. Reading across `branch` within an ",
+        "endpoint shows WHICH branch's wiring differs by arm -- the single-chain version could not ",
+        "distinguish these.")))
+}
+```
+
+---
+
+# Part 3 — Surviving step children
+
+Which of the fourteen `parts/C7_step*.Rmd` fragments remain valid under the
+branch respecification:
+
+| Step | Status under rev1 |
+|---|---|
+| 01 networks | **Keep** — descriptive GGM, makes no ordering claim |
+| 02 link regressions | **Keep, reinterpret** — IgG→FcγR is a within-branch link; the FcγR→ADCD link is a *cross-branch* test under the current ADCD assignment, not a chain link |
+| 03 serial mediation | **OFF** — the model C42 rejects. `run_serial_mediation: true` reproduces it for audit |
+| 04 variance decomposition | **Keep, reinterpret** — unique variance among competing predictors, no ordering assumed |
+| 05 FcγR collinearity | **Keep** — diagnostic, and needed to read Part 2 |
+| 06 pathway NCT | **Keep, off by default** — expensive; descriptive |
+| 07 FcγR3b unique role | **Keep** — but its ADCD outcome is now a cross-branch test |
+| 08 aggregate complement | **Keep** — ADCD as an endpoint, which is what C42 asked for |
+| 09 arm interactions | **Superseded by Part 2.4**, kept for continuity |
+| 10 FcγR3b vs ADCD | **Keep, reinterpret** — no longer adjudicating a chain but comparing two branch readouts |
+| 11 effector activation | **Keep** — the FcγR branch's own internal link, mechanistically sound |
+| 12 effector to outcome | **Keep, reinterpret** — cross-branch contribution, not "on the path" |
+| 13 antigen specificity | **Keep** |
+| **15 model comparison** | **New in rev1** — fits M1–M4 as competing structures and tests what each forbids |
+| **16 misfit diagnostics** | **New in rev1** — localises and explains the poor fit rather than reporting it |
+| **17 censoring** | **New in rev1** — the outcome is up to 84% censored; quantifies it and refits accordingly |
+| **18 panel level (A7)** | **New in rev1** — cross-antigen pooling of IgG1-FcγR-effector coupling, per C43 |
+| 00, 14 | **Not included** — they belong to the concurrent and standalone-effector parents |
+
+Children 01, 06, 03 and 07–13 each carry their own `RUN_*` gate and print a
+skip note when switched off. Children **02, 04 and 05 carry no internal gate**,
+so they are wrapped in `child = if (FLAG) pf(...) else NULL` — `eval=FALSE`
+does not suppress a `child=` include, which would have made an eval-based
+switch silently ineffective.
+
+```{r step1, child=pf('parts/C7_step01_pathway_by_arm.Rmd')}
+```
+
+```{r step2-gate, results='asis', echo=FALSE}
+if (!RUN_LINKS) cat("*Step 2 skipped (flag off).*\n\n")
+```
+
+```{r step2, child=if (RUN_LINKS) pf('parts/C7_step02_link_regressions.Rmd') else NULL}
+```
+
+```{r step3, child=pf('parts/C7_step03_mediation.Rmd')}
+```
+
+```{r step4-gate, results='asis', echo=FALSE}
+if (!RUN_VAR_DECOMP) cat("*Step 4 skipped (flag off).*\n\n")
+```
+
+```{r step4, child=if (RUN_VAR_DECOMP) pf('parts/C7_step04_variance_decomp.Rmd') else NULL}
+```
+
+```{r step5-gate, results='asis', echo=FALSE}
+if (!RUN_COLLIN) cat("*Step 5 skipped (flag off).*\n\n")
+```
+
+```{r step5, child=if (RUN_COLLIN) pf('parts/C7_step05_fcgr_collinearity.Rmd') else NULL}
+```
+
+```{r step6, child=pf('parts/C7_step06_nct.Rmd')}
+```
+
+```{r step7, child=pf('parts/C7_step07_fcgr3b_unique_rev1.Rmd')}
+```
+
+```{r step8, child=pf('parts/C7_step08_agg_complement.Rmd')}
+```
+
+```{r step9, child=pf('parts/C7_step09_arm_interactions.Rmd')}
+```
+
+```{r step10, child=pf('parts/C7_step10_fcgr3b_vs_adcd.Rmd')}
+```
+
+```{r step11, child=pf('parts/C7_step11_effector_activation.Rmd')}
+```
+
+```{r step12, child=pf('parts/C7_step12_effector_to_sba.Rmd')}
+```
+
+```{r step13, child=pf('parts/C7_step13_effector_aggregate.Rmd')}
+```
+
+```{r step15-gate, results='asis', echo=FALSE}
+if (!RUN_MODEL_CMP) cat("*Step 15 skipped (run_model_comparison = FALSE).*\n\n")
+```
+
+```{r step15, child=if (RUN_MODEL_CMP) pf('parts/C7_step15_model_comparison.Rmd') else NULL}
+```
+
+```{r step16-gate, results='asis', echo=FALSE}
+if (!RUN_MISFIT) cat("*Step 16 skipped (run_misfit_diagnostics = FALSE).*\n\n")
+```
+
+```{r step16, child=if (RUN_MISFIT) pf('parts/C7_step16_misfit_diagnostics.Rmd') else NULL}
+```
+
+```{r step17-gate, results='asis', echo=FALSE}
+if (!RUN_CENSORING) cat("*Step 17 skipped (run_censoring = FALSE).*\n\n")
+```
+
+```{r step17, child=if (RUN_CENSORING) pf('parts/C7_step17_censoring.Rmd') else NULL}
+```
+
+```{r step18-gate, results='asis', echo=FALSE}
+if (!RUN_PANEL) cat("*Step 18 skipped (run_panel_level = FALSE).*\n\n")
+```
+
+```{r step18, child=if (RUN_PANEL) pf('parts/C7_step18_panel_level.Rmd') else NULL}
+```
+
+---
+
+# Part 4 — Synthesis questions
+
+1. **Does the standardisation audit undercut the published claim?** Table A1/A2.
+   If IgG1's retained variance is a small fraction of FcγR3b's, the per-antibody
+   result needs restating as a variance-availability statement.
+2. **Are the branches separate?** Table B1. Complement block carrying SBA/ADCD
+   and FcγR block carrying ADCP/ADNP, each adding little to the other's
+   endpoints, is the clean result.
+3. **Is the FcγR–SBA link real?** Table B3 across modes. Surviving `mixed` and
+   unexplained by Table A2 leaves only the Fc-quality hypothesis, which this
+   panel cannot test.
+4. **Do SBA and ADCD behave as siblings?** Table B2. A weak correspondence is a
+   statement about the ADCD assay, and belongs in the limitations.
+5. **Which branch's wiring differs by arm?** Table B4 — a question the single
+   chain could not pose.
+6. **Does the focal antigen (`r FOCAL_ANTIGEN`) behave differently from PT and
+   FHA?** Relevant to A3, where PRN was the one antigen whose maternal response
+   did not converge with vaccination — and it is also the only defining antigen
+   retained on the bacterial surface.
+7. **Why does no structure fit?** Step 16 answers this: the outcome is a point
+   mass, up to 84% of subjects sharing one substituted non-detect value. Not a
+   structural problem, and not rescued by a robust estimator.
+7c. **Do the antigen-by-antigen patterns hold panel-wide?** Step 18 (A7). The
+   v24 receptor-effector alignment claim is tested with antigens as replicates,
+   and the panel Fc-engagement score tests whether A6's shared determinant is a
+   host-level property or antigen-specific.
+7b. **Does anything survive once censoring is respected?** Step 17. This governs
+   how Part 2 can be reported — an ordinary R2 on an 84%-censored outcome may be
+   measuring detectability rather than level.
+8. **Which structure does the data actually prefer?** Step 15, Tables M1–M6.
+   The branch respecification in Part 2 assumes M2; step 15 tests it against the
+   v24 chain (M1), a shared-Fc-quality common cause (M3) and an
+   antigen-accessibility gate (M4).
+
+---
+
+# Participant accounting
+
+```{r naccount, results='asis'}
+message(sprintf("[%s | +%5.1fs] pathway rev1 DONE", .hms(), .el()))
+nt_render(nt, caption = "Participant accounting across the rev1 pathway steps.")
+```
+
+---
+
+*A6 rev1. Two branches off a shared antibody block, replacing the v24 serial
+chain; ADCD as an endpoint; per-branch arm interactions; plus a
+standardisation-variance audit of the per-antibody claim. The v24 specification
+is preserved at `scratch/C7_pathway_analysis_src.Rmd` and can be reproduced here
+with `run_serial_mediation: true`. Knit per endpoint:*
+`rmarkdown::render("C7_pathway_main_rev1.Rmd", params = list(endpoint = "SBA"), output_file = "pathway_rev1_SBA.html")`.

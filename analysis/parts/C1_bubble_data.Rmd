@@ -1,0 +1,311 @@
+```{r bubdata-setup, include=FALSE}
+## =============================================================================
+## parts/C1_bubble_data.Rmd — THE SINGLE SOURCE of bubble/contrast input data
+## -----------------------------------------------------------------------------
+## Included by:
+##   analysis/C1_arm_contrast.Rmd
+##   analysis/C1_arm_contrast_forest.Rmd
+##   analysis/parts/C1_response_bubbles.Rmd
+##
+## WHY THIS EXISTS
+##
+## Three documents had their own copy of this preparation, and they had already
+## diverged in two ways that produced different answers to the same question:
+##
+##   * FEATURE PANEL. config's BUBBLE_INCLUDE_FEATURE carried TT_Bmem, PT_Bmem
+##     and FHA_Bmem; C1_arm_contrast's local list carried FIM_ADNP, FIM_ADCP and
+##     PT_PTNA instead. 58 features shared, 3 different on each side -- so the
+##     two documents were analysing different panels.
+##   * STANDARDISATION. C1_response_bubbles called standardized_set() with three
+##     positional arguments, leaving the include-lists NULL and emptying the
+##     merge. C1_arm_contrast passed them correctly but read the residual files
+##     directly, and those carry pre-VISIT_RECODE visit labels, so its merge key
+##     never matched. Two different faults, both silent, both producing a
+##     "standardized" panel with no standardised data in it.
+##
+## Everything here now comes from config, and the standardised values come from
+## the canonical analysis dataset. There is one definition of the panel, one of
+## the visit set, one of the remap, and one of the scales.
+##
+## PROVIDES (to the including parent):
+##   data_all   long, both scales, `standstat` in {untransformed, standardized}
+##   dxdata     data_all de-duplicated on (standstat, subject, visit, feature)
+##   scales     character vector of the scales actually available
+##   have_std   whether the standardised scale is populated
+##   bubble_cfg a list recording exactly what was used, for printing
+##
+## IDEMPOTENT: if a parent includes this twice (directly and via
+## C1_response_bubbles), the second inclusion is a no-op.
+## =============================================================================
+
+if (exists("bubble_cfg") && isTRUE(bubble_cfg$built)) {
+  message("[bubble_data] already built; skipping")
+} else {
+
+  source(shared_utils("R/C0_build_analysis_dataset.R"), local = FALSE,
+         encoding = "UTF-8")
+
+  ## ---- configuration, from ONE place -------------------------------------
+  ## A parent may override any of these BEFORE including this child, but the
+  ## override is reported so a divergence cannot be silent again.
+  .cfg_features <- if (exists("BUBBLE_INCLUDE_FEATURE")) BUBBLE_INCLUDE_FEATURE
+                   else stop("BUBBLE_INCLUDE_FEATURE not found; source config/endpoints.R")
+  .cfg_visits   <- if (exists("BUBBLE_VISITS")) BUBBLE_VISITS
+                   else stop("BUBBLE_VISITS not found")
+  .cfg_igglist  <- if (exists("BUBBLE_IGGLIST")) BUBBLE_IGGLIST else character()
+  ## The panel for the STANDARDIZED scale. BUBBLE_INCLUDE_FEATURE_WO exists for
+  ## exactly this: the features that CAN be expressed per antibody, i.e. without
+  ## total IgG and without whole-bacterium readouts.
+  .cfg_features_wo <- if (exists("BUBBLE_INCLUDE_FEATURE_WO"))
+    BUBBLE_INCLUDE_FEATURE_WO else setdiff(.cfg_features, .cfg_igglist)
+  .cfg_remap    <- if (exists("BUBBLE_FUNCTIONAL_REMAP")) BUBBLE_FUNCTIONAL_REMAP else
+    data.frame(source_feature = "WHOLE_PTNA", display_antigen = "PT",
+               display_analyte = "PTNA", stringsAsFactors = FALSE)
+  .cfg_arms     <- if (exists("MATERNAL_ARMS")) MATERNAL_ARMS else c("TdaP", "TT")
+  .cfg_ref      <- "TT"
+
+  ## Record any parent-supplied local list, and report the difference rather
+  ## than silently preferring one. This is the check that would have caught the
+  ## Bmem / FIM / PTNA divergence when it was introduced.
+  .local_features <- if (exists("include_feature")) as.character(include_feature) else NULL
+  .local_visits   <- if (exists("visit_list")) as.character(visit_list) else NULL
+
+  ## ---- load the canonical dataset ----------------------------------------
+  ad <- load_analysis_dataset()
+
+  ## ---- functional remap ---------------------------------------------------
+  ## Whole-bacterium readouts are displayed under a representative antigen
+  ## (WHOLE_PTNA as PT_PTNA). The remap is applied AFTER the standardised value
+  ## is looked up, so the lookup uses the original feature name.
+  .remap <- as.data.frame(.cfg_remap, stringsAsFactors = FALSE)
+  .remap$display_feature <- paste(.remap$display_antigen, .remap$display_analyte,
+                                  sep = "_")
+  .want_source <- .remap$source_feature[.remap$display_feature %in% .cfg_features |
+                                        .remap$source_feature %in% .cfg_features]
+  .pull_features <- unique(c(.cfg_features, .remap$source_feature))
+
+  ## ---- both scales, in one pass ------------------------------------------
+  .base <- ad %>%
+    dplyr::filter(feature %in% .pull_features,
+                  arm_name %in% .cfg_arms,
+                  visit_name %in% .cfg_visits) %>%
+    dplyr::distinct(subject_accession, visit_name, feature, .keep_all = TRUE)
+
+  .apply_remap <- function(df) {
+    if (!nrow(.remap)) return(df)
+    m <- match(as.character(df$feature), .remap$source_feature)
+    hit <- !is.na(m)
+    if (any(hit)) {
+      df$antigen[hit] <- .remap$display_antigen[m[hit]]
+      df$analyte[hit] <- .remap$display_analyte[m[hit]]
+      df$feature[hit] <- .remap$display_feature[m[hit]]
+    }
+    df
+  }
+
+  .cols <- c("subject_accession", "visit_name", "arm_name", "infant_arm",
+             "antigen", "analyte", "feature", "value_reported", "log_assay_value")
+
+  untransformed_data <- .base %>%
+    dplyr::mutate(antigen = as.character(antigen),
+                  analyte = as.character(analyte),
+                  feature = as.character(feature)) %>%
+    .apply_remap() %>%
+    dplyr::filter(feature %in% .cfg_features)
+  untransformed_data <- as.data.frame(untransformed_data)[, .cols, drop = FALSE]
+  untransformed_data$standstat <- "untransformed"
+
+  ## Standardised scale. Total IgG keeps raw values (it is the denominator of
+  ## the adjustment). Anything else lacking a standardised value also keeps raw
+  ## and is REPORTED, because a panel that quietly mixes scales is how both of
+  ## the original faults stayed invisible.
+  have_std <- "resid_within" %in% names(ad) && any(is.finite(ad$resid_within))
+  carried_raw <- character()
+  if (have_std) {
+    ## TOTAL IgG IS EXCLUDED FROM THE STANDARDIZED SCALE.
+    ##
+    ## It cannot be standardised against itself, so the previous behaviour --
+    ## inherited from the old code's bind_rows(std_not, total_igg) -- was to
+    ## carry it RAW onto the per-antibody panel. That mixes two scales in one
+    ## figure, and it has a concrete consequence: plot_arm_effect maps bubble
+    ## size to abs(effect_size) with scale_size_continuous(range = c(3, 10)),
+    ## so the raw total-IgG differences (~1.2-1.8 in log10 MFI) set the top of
+    ## the size scale while the per-antibody residual differences (~0.08) all
+    ## collapse onto the bottom of it. The total-IgG columns were then the only
+    ## ones with visible bubbles -- not because the other data was missing (the
+    ## panel audit confirms 295 of 295 finite effects) but because a raw column
+    ## was setting the scale for residual columns.
+    ##
+    ## Nobody had seen this before because the standardized panel was EMPTY in
+    ## both previous implementations, for two different reasons.
+    .std <- .base %>%
+      dplyr::filter(feature %in% .cfg_features_wo) %>%
+      dplyr::mutate(antigen = as.character(antigen),
+                    analyte = as.character(analyte),
+                    feature = as.character(feature),
+                    .std_val = resid_within)
+    ## Record the fallback PER FEATURE WITH ITS EXTENT, not as a name list.
+    ##
+    ## The previous version listed any feature with a single non-finite row,
+    ## which made a feature 99% standardised look identical to one 0%
+    ## standardised -- 51 of 59 features "carried raw" when most were almost
+    ## fully populated. A percentage distinguishes "a few missing rows" from
+    ## "this feature was never standardised", and only the second matters.
+    .raw_tab <- .std %>%
+      dplyr::filter(!feature %in% .cfg_igglist) %>%
+      dplyr::group_by(feature) %>%
+      dplyr::summarise(n_rows = dplyr::n(),
+                       n_raw = sum(!is.finite(.std_val)),
+                       pct_raw = round(100 * mean(!is.finite(.std_val)), 1),
+                       .groups = "drop") %>%
+      dplyr::filter(n_raw > 0) %>%
+      dplyr::arrange(dplyr::desc(pct_raw))
+    carried_raw <- as.data.frame(.raw_tab)
+    .std$.std_val[!is.finite(.std$.std_val)] <-
+      .std$log_assay_value[!is.finite(.std$.std_val)]
+    ## overall extent, at row level -- the number that actually matters
+    .n_std_rows <- nrow(.std)
+    .n_raw_rows <- sum(.raw_tab$n_raw)
+    .std <- .apply_remap(as.data.frame(.std))
+    .std <- .std[.std$feature %in% .cfg_features_wo, , drop = FALSE]
+    .std$log_assay_value <- .std$.std_val
+    standardized_data <- .std[, .cols, drop = FALSE]
+    standardized_data$standstat <- "standardized"
+    data_all <- dplyr::bind_rows(untransformed_data, standardized_data)
+  } else {
+    data_all <- untransformed_data
+  }
+
+  ## ---- factors and derived frames ----------------------------------------
+  data_all$arm_name   <- relevel(factor(as.character(data_all$arm_name)),
+                                 ref = .cfg_ref)
+  data_all$visit_name <- factor(as.character(data_all$visit_name),
+                                levels = .cfg_visits)
+  data_all <- as.data.frame(data_all)
+  dxdata <- dplyr::distinct(data_all, standstat, subject_accession, visit_name,
+                            feature, .keep_all = TRUE)
+  scales <- if (have_std) c("untransformed", "standardized") else "untransformed"
+
+  bubble_cfg <- list(
+    built = TRUE,
+    features = .cfg_features, n_features = length(.cfg_features),
+    visits = .cfg_visits, arms = .cfg_arms, ref_arm = .cfg_ref,
+    igglist = .cfg_igglist, remap = .remap,
+    features_wo = .cfg_features_wo, n_features_wo = length(.cfg_features_wo),
+    have_std = have_std, carried_raw = carried_raw,
+    n_std_rows = if (exists(".n_std_rows")) .n_std_rows else NA_integer_,
+    n_raw_rows = if (exists(".n_raw_rows")) .n_raw_rows else NA_integer_,
+    local_features_override = .local_features,
+    local_visits_override = .local_visits,
+    manifest = attr(ad, "manifest"))
+
+  ## keep the old names working for any parent that still uses them
+  unstandardized_data <- untransformed_data
+  include_feature    <- .cfg_features
+  include_feature_wo <- setdiff(.cfg_features, .cfg_igglist)
+  visit_list <- .cfg_visits
+  igglist    <- .cfg_igglist
+}
+```
+
+## Input data (shared preparation)
+
+```{r bubdata-report, results='asis'}
+ad_manifest(ad)
+
+cat(sprintf(paste0("\nPanel: **%d features**, %d antigens x %d analytes, at ",
+  "**%s**, arms %s (referent %s).\n\n"),
+  bubble_cfg$n_features,
+  dplyr::n_distinct(data_all$antigen), dplyr::n_distinct(data_all$analyte),
+  paste(bubble_cfg$visits, collapse = ", "),
+  paste(bubble_cfg$arms, collapse = "/"), bubble_cfg$ref_arm))
+
+## Divergence check: did a parent supply its own panel or visit set?
+if (!is.null(bubble_cfg$local_features_override)) {
+  extra <- setdiff(bubble_cfg$local_features_override, bubble_cfg$features)
+  missing <- setdiff(bubble_cfg$features, bubble_cfg$local_features_override)
+  if (length(extra) || length(missing)) {
+    cat("> **A parent-supplied feature list differs from config.** ",
+        "config is authoritative here; the difference is shown so it can be ",
+        "reconciled rather than left to drift:\n\n", sep = "")
+    if (length(extra))
+      cat(sprintf("> - only in the parent's list: `%s`\n",
+                  paste(extra, collapse = "`, `")))
+    if (length(missing))
+      cat(sprintf("> - only in config: `%s`\n", paste(missing, collapse = "`, `")))
+    cat("\n")
+  }
+}
+if (!is.null(bubble_cfg$local_visits_override) &&
+    !identical(sort(bubble_cfg$local_visits_override), sort(bubble_cfg$visits)))
+  cat(sprintf(paste0("> **Visit sets differ.** parent: `%s`; config: `%s`. ",
+    "config is used.\n\n"),
+    paste(bubble_cfg$local_visits_override, collapse = "`, `"),
+    paste(bubble_cfg$visits, collapse = "`, `")))
+
+## Rows and features per scale -- the direct test that standardisation arrived.
+ft <- data_all %>%
+  dplyr::group_by(standstat) %>%
+  dplyr::summarise(n_rows = dplyr::n(),
+                   n_features = dplyr::n_distinct(feature),
+                   n_subjects = dplyr::n_distinct(subject_accession),
+                   .groups = "drop")
+print(knitr::kable(ft, row.names = FALSE,
+  caption = paste0("Rows, features and subjects per scale. The two scales ",
+    "should be comparable. A standardized row carrying only a handful of ",
+    "features means the standardisation did not arrive -- the failure mode in ",
+    "both previous implementations.")))
+
+if (!bubble_cfg$have_std) {
+  cat("\n> **The standardised scale is EMPTY.** `resid_within` is absent or all ",
+      "non-finite in the canonical dataset. Rebuild it with ",
+      "`analysis/C0_analysis_dataset.Rmd` and confirm all gates pass before ",
+      "reading anything below as per-antibody.\n\n", sep = "")
+} else {
+  cat(sprintf(paste0("\nThe standardized scale covers **%d of %d features** — ",
+    "total IgG and whole-bacterium readouts are excluded because neither can be ",
+    "expressed net of itself. Excluded: `%s`.\n\n"),
+    bubble_cfg$n_features_wo, bubble_cfg$n_features,
+    paste(setdiff(bubble_cfg$features, bubble_cfg$features_wo), collapse = "`, `")))
+  cat(paste0("> Carrying those features onto the per-antibody panel as RAW ",
+    "values, which earlier versions did, makes the bubble-size scale span both ",
+    "raw and residual differences. The raw columns then take the top of the ",
+    "scale and every residual column collapses onto the bottom of it, so only ",
+    "the total-IgG columns appear. Excluding them lets the size scale be set by ",
+    "the per-antibody effects it is meant to display.\n\n"))
+}
+if (is.data.frame(bubble_cfg$carried_raw) && nrow(bubble_cfg$carried_raw)) {
+  cr <- bubble_cfg$carried_raw
+  pct_overall <- if (is.finite(bubble_cfg$n_raw_rows) && bubble_cfg$n_std_rows > 0)
+    100 * bubble_cfg$n_raw_rows / bubble_cfg$n_std_rows else NA_real_
+  cat(sprintf(paste0("\n**Fallback to raw values on the standardized scale: ",
+    "%.1f%% of rows** (%d of %d), affecting %d feature(s) to some degree. Total-IgG ",
+    "features are excluded from this count -- they carry raw by design, being the ",
+    "denominator of the adjustment.\n\n"),
+    pct_overall, bubble_cfg$n_raw_rows, bubble_cfg$n_std_rows, nrow(cr)))
+  print(knitr::kable(utils::head(cr, 30), row.names = FALSE,
+    caption = paste0("Extent of the raw fallback per feature. `pct_raw` is what ",
+      "matters: a few percent is unstandardised individual observations, which ",
+      "is unremarkable. A feature at or near 100% was never standardised at ",
+      "all, and its cells on the standardized panels are untransformed.")))
+  .never <- cr$feature[cr$pct_raw >= 99]
+  if (length(.never))
+    cat(sprintf(paste0("\n> **Never standardised (%d feature(s), >=99%% raw):** `%s`. ",
+      "These are the only ones whose standardized panels carry no per-antibody ",
+      "information. Check `manifest$fit_failures` and the unadjusted share in ",
+      "the C0 build for why.\n\n"),
+      length(.never), paste(.never, collapse = "`, `")))
+  else
+    cat("\n> No feature is wholly unstandardised: every one carries per-antibody ",
+        "values for the large majority of its rows, with isolated observations ",
+        "falling back to raw.\n\n", sep = "")
+}
+
+## Subject counts, as before
+sc <- data_all %>% dplyr::filter(standstat == "untransformed") %>%
+  dplyr::distinct(subject_accession, visit_name, infant_arm, arm_name) %>%
+  dplyr::count(visit_name, infant_arm, arm_name) %>%
+  tidyr::pivot_wider(names_from = arm_name, values_from = n, values_fill = 0)
+print(knitr::kable(sc, row.names = FALSE,
+  caption = "Unique subjects by visit, infant arm, and maternal arm."))
+```

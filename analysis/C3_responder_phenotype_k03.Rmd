@@ -1,0 +1,646 @@
+---
+title: "C3 k03 — Do the Five Scores Behave the Same When Recast as High vs Low? Binary Models, AUC and Non-Linearity"
+subtitle: |
+  Scores A–E from k02 are converted to binary outcomes in five ways. Block-wise models are
+  refitted with cross-validated AUC, tested against permutation nulls, and compared with
+  explicitly non-linear alternatives (splines, random forest).
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    df_print: kable
+    theme: readable
+    code_folding: hide
+params:
+  cv_repeats: 4
+  cv_outer_k: 5
+  cv_inner_k: 5
+  en_alpha:   0.5
+  min_class:  12          # smallest class allowed (5-fold CV needs a few per fold)
+  n_perm:     100
+  rf_trees:   300
+  tol_frac:   0.16        # a cut is rejected if the tail it can reach differs from its target fraction by more than this
+  seed:       20261014
+  use_cache:  TRUE
+  n_cores:    18
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, echo = TRUE, fig.width = 10, dpi = 110)
+```
+
+```{r bootstrap}
+library(here); library(dplyr); library(tidyr); library(ggplot2); library(patchwork)
+select <- dplyr::select; filter <- dplyr::filter; mutate <- dplyr::mutate
+source(here("R/shared_utils.R"))
+source(shared_utils("config/endpoints.R"),          encoding = "UTF-8")
+source(shared_utils("R/C1_serology_helpers.R"),     encoding = "UTF-8")
+source(shared_utils("R/C4_within_visit_helpers.R"), encoding = "UTF-8")
+source(shared_utils("R/C3_responder_helpers.R"),    encoding = "UTF-8")
+stopifnot(requireNamespace("glmnet", quietly = TRUE), requireNamespace("randomForest", quietly = TRUE))
+
+OUT <- here("output/C3_k03"); FIG <- here("figures"); K2 <- here("output/C3_k02")
+dir.create(file.path(OUT, "cache"), showWarnings = FALSE, recursive = TRUE)
+ARM_COL <- c(TdaP = "#1b5aa0", TT = "#c0297a")
+DEF <- c("PT", "FHA", "PRN"); V_FROM <- "PregEarly"
+
+data_raw <- load_serology_data(shared_utils("data/d_set.RData"))
+.e <- new.env(); load(shared_utils("data/clin_assess.RData"), envir = .e)
+clin <- as.data.frame(.e$clin_assess)
+```
+
+# What this document does
+
+k02 modelled the five continuous scores with elastic-net regression and cross-validated R². The
+concern is that some relationships may not be linear or may act only at the extremes, so a continuous
+model could miss a threshold or tail effect. This document recasts each score as a **binary outcome**
+in several ways, refits the same block models with a **logistic elastic net and cross-validated AUC**,
+and asks whether the answer is the same, and whether anything new appears.
+
+| Step | What | Why |
+|---|---|---|
+| 1 | Five binary definitions per score (median split, extreme tertiles, bottom quartile "poor", top quartile, a natural biological cut where one exists) | A single High/Low cut is arbitrary; consistent answers across cuts are more credible |
+| 2 | Block Shapley decomposition of the cross-validated AUC (above 0.5), per arm and pooled, penalty `lambda.min` with a 1-SE sensitivity | Same blocks as k02, so results are directly comparable |
+| 3 | **Permutation test** of the full-model AUC (100 label shuffles through the same pipeline) | An AUC of 0.60 at n = 130 is not obviously different from 0.50; the null band is needed |
+| 4 | Univariate AUC rankings and clinical screens | The binary analogue of the Spearman rankings |
+| 5 | **Non-linearity checks**: probability curves and AUC profiles across cut points; baseline modelled linearly vs with natural splines; elastic net vs random forest | Directly tests whether a non-linear or threshold model finds what the linear one did not |
+
+```{r data}
+sc <- read.csv(file.path(K2, "step1_scores_per_mother.csv"), stringsAsFactors = FALSE)
+sc$arm_name <- factor(sc$arm_name, levels = c("TdaP", "TT"))
+
+clin2 <- clin
+clin2$parity_chr <- as.character(clin2$parity)
+clin2$parous  <- ifelse(clin2$parity_chr %in% c("NA", ""), NA, as.numeric(clin2$parity_chr != "0"))
+clin2$cesarean <- ifelse(is.na(clin2$delivery_mode), NA,
+                         as.numeric(grepl("aes|esar|section", as.character(clin2$delivery_mode), ignore.case = TRUE)))
+clin2$male    <- ifelse(is.na(clin2$infant_sex), NA, as.numeric(as.character(clin2$infant_sex) == "Male"))
+TIMING_VARS   <- c("vaccine_birth_interval_days", "gestational_age_vaccination")
+CLINICAL_VARS <- c("maternal_age", "maternal_bmi", "maternal_Hb", "parous",
+                   "cesarean", "male", "birth_weight", "gestational_age_birth")
+
+excl <- build_predictor_exclusions(data_raw, strip_antigens = DEF, strip_analytes = c("IgG", "IgG1", "IgG3"),
+                                   include_ipv = TRUE)
+W <- build_maternal_serology_matrix(data_raw, V_FROM, exclude_feats = excl, min_coverage = 0.6, standardize = FALSE)
+sero_cols <- setdiff(names(W), "subject_accession")
+
+dat <- sc %>% left_join(clin2[, c("subject_accession", TIMING_VARS, CLINICAL_VARS)], by = "subject_accession") %>%
+  left_join(W, by = "subject_accession")
+dat$has_clin <- dat$subject_accession %in% clin2$subject_accession
+cat(sprintf("%d scored mothers (Tdap-IPV %d, TT %d); %d with a clinical record; %d pre-vaccination serology features.\n",
+            nrow(dat), sum(dat$arm_name == "TdaP"), sum(dat$arm_name == "TT"), sum(dat$has_clin), length(sero_cols)))
+```
+
+# Part 1 — Five ways to make a score binary
+
+All thresholds are defined **within the modelling scope** (Tdap-IPV, TT, or pooled) on all scored mothers and then carried
+to the clinical-record subset, so the same mother has the same label in every analysis.
+The outcome `1` is the **High** class, except for *poor responder*, where `1` marks the bottom tail.
+
+| Method | Outcome = 1 | Comparison group | Notes |
+|---|---|---|---|
+| **median** | above the median | at or below | Uses everyone; the weakest-contrast version |
+| **tertile** | top third | bottom third (middle third dropped) | Sharper contrast; loses a third of the mothers |
+| **poor_q** | bottom quartile ("poor responder") | everyone else | Targets a possible low-tail effect |
+| **top_q** | top quartile | everyone else | Targets a possible high-tail effect |
+| **natural** | A: all 3 antigens above the reference; B: mean fold-change ≥ 4-fold; D: all 3 antigens ≥ 4-fold (same as a median split for D, so skipped) | the rest | Pre-specified, biological cut. None for C or E |
+
+Scores with ties (A's count, D) cannot always hit the target fraction; a cut is **rejected** when it misses its target by more than
+`r params$tol_frac` or when either class has fewer than `r params$min_class` mothers.
+
+```{r binary-defs}
+SC <- c(A = "score_A", B = "score_B", C = "score_C", D = "score_D", E = "score_E")
+SCOPES <- list(TdaP = "TdaP", TT = "TT", Pooled = c("TdaP", "TT"))
+SETS <- c(clinical_set = TRUE, all_mothers = FALSE)
+METHODS <- c("median", "tertile", "poor_q", "top_q", "natural")
+
+tail_sel <- function(y, frac, upper) {
+  u <- sort(unique(y))
+  fr <- vapply(u, function(c) mean(if (upper) y >= c else y <= c), numeric(1))
+  c0 <- u[which.min(abs(fr - frac))]
+  list(sel = if (upper) y >= c0 else y <= c0, got = mean(if (upper) y >= c0 else y <= c0))
+}
+
+make_binary <- function(d, score_key, method, tol, min_class) {
+  col <- paste0("score_", score_key); y <- d[[col]]; n <- length(y); keep <- rep(TRUE, n)
+  ok <- function(s, f) abs(s$got - f) <= tol
+  if (method == "median") {
+    s <- tail_sel(y, .5, TRUE); if (!ok(s, .5)) return(NULL); y01 <- as.integer(s$sel)
+  } else if (method == "tertile") {
+    hi <- tail_sel(y, 1/3, TRUE); lo <- tail_sel(y, 1/3, FALSE)
+    if (!ok(hi, 1/3) || !ok(lo, 1/3)) return(NULL)
+    l <- lo$sel & !hi$sel; keep <- hi$sel | l; y01 <- as.integer(hi$sel)
+  } else if (method == "poor_q") {
+    s <- tail_sel(y, .25, FALSE); if (!ok(s, .25)) return(NULL); y01 <- as.integer(s$sel)
+  } else if (method == "top_q") {
+    s <- tail_sel(y, .25, TRUE); if (!ok(s, .25)) return(NULL); y01 <- as.integer(s$sel)
+  } else {
+    y01 <- switch(score_key, A = as.integer(d$breadth_count == 3), B = as.integer(y >= 2), NULL)
+    if (is.null(y01)) return(NULL)
+  }
+  if (min(table(factor(y01[keep], 0:1))) < min_class) return(NULL)
+  list(y = y01, keep = keep)
+}
+
+get_job_data <- function(score_key, scope, set, method, tol, min_class) {
+  dall <- dat[dat$arm_name %in% SCOPES[[scope]], ]
+  b <- make_binary(dall, score_key, method, tol, min_class); if (is.null(b)) return(NULL)
+  sel <- b$keep & (if (SETS[[set]]) dall$has_clin else TRUE)
+  d <- dall[sel, ]; y <- b$y[sel]
+  if (min(table(factor(y, 0:1))) < min_class) return(NULL)
+  list(d = d, y = y)
+}
+
+defs <- bind_rows(lapply(names(SC), function(k) bind_rows(lapply(names(SCOPES), function(sp) bind_rows(lapply(METHODS, function(m) {
+  g <- get_job_data(k, sp, "all_mothers", m, params$tol_frac, params$min_class)
+  data.frame(score = k, scope = sp, method = m, n = if (is.null(g)) NA else length(g$y),
+             n_1 = if (is.null(g)) NA else sum(g$y), n_0 = if (is.null(g)) NA else sum(g$y == 0),
+             usable = !is.null(g))
+}))))))
+write.csv(defs, file.path(OUT, "step1_binary_class_sizes.csv"), row.names = FALSE)
+knitr::kable(defs %>% mutate(classes = ifelse(usable, sprintf("%d vs %d", n_1, n_0), "rejected")) %>%
+  select(score, scope, method, n, classes) %>% pivot_wider(names_from = method, values_from = c(n, classes)) %>%
+  select(score, scope, ends_with("median"), ends_with("tertile"), ends_with("poor_q"), ends_with("top_q"), ends_with("natural")) %>%
+  arrange(score, factor(scope, names(SCOPES))),
+  caption = "Table 1. Class sizes (outcome=1 vs 0) for each binary definition on all scored mothers. 'rejected' = the cut could not be made (ties or classes too small). TT scores D and natural-A have too few in one class.")
+```
+
+```{r fig-cuts, fig.width=11, fig.height=7, fig.cap="Figure 1. Where each cut falls on the score distribution within Tdap-IPV (top) and TT (bottom). Dashed = median; dotted = tertiles; solid = bottom / top quartile (pooled-score cuts are in the CSV). D and A's count are discrete, so cuts coincide."}
+cut_df <- bind_rows(lapply(names(SC), function(k) bind_rows(lapply(c("TdaP", "TT"), function(a) {
+  y <- dat[[SC[[k]]]][dat$arm_name == a]
+  data.frame(score = k, arm = a, q = c("q25", "q33", "q50", "q67", "q75"),
+             x = quantile(y, c(.25, 1/3, .5, 2/3, .75)))
+}))))
+dd <- dat %>% pivot_longer(all_of(unname(SC)), names_to = "score", values_to = "value") %>%
+  mutate(score = sub("score_", "", score), arm = as.character(arm_name))
+ggplot(dd, aes(value, fill = arm)) +
+  geom_histogram(bins = 25, alpha = .85, colour = "white", linewidth = .1) +
+  geom_vline(data = cut_df, aes(xintercept = x, linetype = q), colour = "grey25", linewidth = .35) +
+  facet_grid(arm ~ score, scales = "free") + scale_fill_manual(values = ARM_COL, guide = "none") +
+  scale_linetype_manual(values = c(q25 = "solid", q33 = "dotted", q50 = "dashed", q67 = "dotted", q75 = "solid"), name = "quantile") +
+  labs(x = NULL, y = "mothers") + theme_bw(base_size = 9)
+ggsave(file.path(FIG, "C3_k03_fig1_binary_cuts.png"), width = 11, height = 7, dpi = 200)
+```
+
+# Part 2 — Engine: logistic elastic net with cross-validated AUC
+
+Identical principles to k02: median imputation, constant-column removal and scaling are estimated **inside each training fold**; the
+penalty is chosen by an inner 5-fold CV on the training fold; the outer CV is repeated, with **stratified** folds and the same fold ids
+for every predictor subset. The cross-validated AUC pools out-of-fold predictions over the five folds of one repeat; the reported value
+is the mean over repeats. **Shapley values are in AUC units above 0.5** (an empty model scores 0.5), so block values sum to
+(full-model AUC − 0.5).
+
+```{r engine}
+auc_rank <- function(p, y) {
+  r <- rank(p); n1 <- sum(y == 1); n0 <- sum(y == 0)
+  (sum(r[y == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+}
+make_folds <- function(y, R, K, seed) {
+  set.seed(seed)
+  lapply(seq_len(R), function(r) {
+    f <- integer(length(y))
+    for (cl in 0:1) { i <- which(y == cl); f[i] <- sample(rep(seq_len(K), length.out = length(i))) }
+    f
+  })
+}
+prep_fit <- function(Xtr) {
+  Xtr <- as.matrix(Xtr)
+  med <- apply(Xtr, 2, function(v) { m <- median(v, na.rm = TRUE); if (is.finite(m)) m else 0 })
+  for (j in seq_len(ncol(Xtr))) Xtr[!is.finite(Xtr[, j]), j] <- med[j]
+  sdv <- apply(Xtr, 2, sd); keep <- which(sdv > 1e-8)
+  list(Xtr = Xtr, med = med, keep = keep, sdv = sdv)
+}
+en_fit_bin <- function(Xtr, ytr, alpha, inner_k, seed) {
+  if (min(table(factor(ytr, 0:1))) < 4) return(list(const = qlogis(min(max(mean(ytr), .02), .98))))
+  p <- prep_fit(Xtr); if (!length(p$keep)) return(list(const = qlogis(min(max(mean(ytr), .02), .98))))
+  mu <- colMeans(p$Xtr[, p$keep, drop = FALSE]); sg <- p$sdv[p$keep]
+  Z <- sweep(sweep(p$Xtr[, p$keep, drop = FALSE], 2, mu), 2, sg, "/")
+  dup <- ncol(Z) == 1; if (dup) Z <- cbind(Z, Z)
+  set.seed(seed)
+  fit <- tryCatch(glmnet::cv.glmnet(Z, ytr, family = "binomial", alpha = alpha, nfolds = inner_k),
+                  error = function(e) NULL)
+  if (is.null(fit)) return(list(const = qlogis(min(max(mean(ytr), .02), .98))))
+  list(fit = fit, med = p$med, keep = p$keep, mu = mu, sg = sg, dup = dup)
+}
+en_predict_bin <- function(o, Xte, rule) {
+  if (!is.null(o$const)) return(rep(o$const, nrow(Xte)))
+  Xte <- as.matrix(Xte)
+  for (j in seq_len(ncol(Xte))) Xte[!is.finite(Xte[, j]), j] <- o$med[j]
+  Z <- sweep(sweep(Xte[, o$keep, drop = FALSE], 2, o$mu), 2, o$sg, "/")
+  if (o$dup) Z <- cbind(Z, Z)
+  as.numeric(predict(o$fit, Z, s = rule, type = "link"))
+}
+cv_auc <- function(X, y, folds, alpha, inner_k, seed, rule = "lambda.min") {
+  vapply(seq_along(folds), function(r) {
+    f <- folds[[r]]; oof <- numeric(length(y))
+    for (k in sort(unique(f))) {
+      te <- f == k
+      o <- en_fit_bin(X[!te, , drop = FALSE], y[!te], alpha, inner_k, seed + 1000 * r + k)
+      oof[te] <- en_predict_bin(o, X[te, , drop = FALSE], rule)
+    }
+    auc_rank(oof, y)
+  }, numeric(1))
+}
+block_shapley_auc <- function(blocks, y, R, K, alpha, inner_k, seed, rule = "lambda.min") {
+  nb <- length(blocks); folds <- make_folds(y, R, K, seed)
+  M <- 2^nb; v <- matrix(0, M, R)
+  for (m in seq_len(M - 1)) {
+    idx <- which(bitwAnd(m, 2^(seq_len(nb) - 1)) > 0)
+    v[m + 1, ] <- cv_auc(do.call(cbind, blocks[idx]), y, folds, alpha, inner_k, seed, rule) - 0.5
+  }
+  shap <- matrix(0, nb, R)
+  for (i in seq_len(nb)) {
+    bi <- 2^(i - 1)
+    for (m in 0:(M - 1)) {
+      if (bitwAnd(m, bi) > 0) next
+      s <- sum(bitwAnd(m, 2^(seq_len(nb) - 1)) > 0)
+      w <- factorial(s) * factorial(nb - s - 1) / factorial(nb)
+      shap[i, ] <- shap[i, ] + w * (v[m + bi + 1, ] - v[m + 1, ])
+    }
+  }
+  full <- M - 1
+  data.frame(block = names(blocks),
+             shapley = rowMeans(shap), shapley_sd = apply(shap, 1, sd),
+             alone_AUC = 0.5 + sapply(seq_len(nb), function(i) mean(v[2^(i - 1) + 1, ])),
+             unique = sapply(seq_len(nb), function(i) mean(v[full + 1, ] - v[full - 2^(i - 1) + 1, ])),
+             full_AUC = 0.5 + mean(v[full + 1, ]), full_AUC_sd = sd(v[full + 1, ]), stringsAsFactors = FALSE)
+}
+make_blocks <- function(dd, with_clin, with_arm, with_baseline = TRUE) {
+  B <- list()
+  if (with_arm) B$Arm <- matrix(as.numeric(dd$arm_name == "TdaP"), ncol = 1, dimnames = list(NULL, "arm_TdaP"))
+  if (with_clin) { B$Timing <- as.matrix(dd[, TIMING_VARS]); B$Clinical <- as.matrix(dd[, CLINICAL_VARS]) }
+  if (with_baseline) B$Baseline <- as.matrix(dd[, paste0("pre_", DEF)])
+  B$Serology <- as.matrix(dd[, sero_cols])
+  B
+}
+rf_cv_auc <- function(X, y, folds, ntree, seed) {
+  X <- as.matrix(X)
+  vapply(seq_along(folds), function(r) {
+    f <- folds[[r]]; oof <- numeric(length(y))
+    for (k in sort(unique(f))) {
+      te <- f == k; Xtr <- X[!te, , drop = FALSE]; Xte <- X[te, , drop = FALSE]
+      med <- apply(Xtr, 2, function(v) { m <- median(v, na.rm = TRUE); if (is.finite(m)) m else 0 })
+      for (j in seq_len(ncol(Xtr))) { Xtr[!is.finite(Xtr[, j]), j] <- med[j]; Xte[!is.finite(Xte[, j]), j] <- med[j] }
+      kp <- which(apply(Xtr, 2, sd) > 1e-8)
+      set.seed(seed + 1000 * r + k)
+      rf <- randomForest::randomForest(Xtr[, kp, drop = FALSE], factor(y[!te], 0:1), ntree = ntree)
+      oof[te] <- predict(rf, Xte[, kp, drop = FALSE], type = "prob")[, 2]
+    }
+    auc_rank(oof, y)
+  }, numeric(1))
+}
+```
+
+# Part 3 — Run all models
+
+For every score × scope × set × binary definition: the block Shapley decomposition (primary penalty), the full-model AUC under the conservative
+1-SE rule, and, on the all-mothers set, a **permutation null** (`r params$n_perm` label shuffles through the identical pipeline,
+single 5-fold CV each, so the null is *noisier* than the observed 4-repeat mean and the p-value is conservative). Non-linearity
+comparisons (Part 6) are run in the same pass.
+
+```{r run-all}
+cache_f <- file.path(OUT, "cache", "k03_results.rds")
+if (params$use_cache && file.exists(cache_f)) {
+  RES <- readRDS(cache_f)
+} else {
+  library(parallel)
+  jobs <- list(); id <- 0
+  for (k in names(SC)) for (sp in names(SCOPES)) for (m in METHODS) for (st in names(SETS)) {
+    g <- get_job_data(k, sp, st, m, params$tol_frac, params$min_class)
+    if (is.null(g)) next
+    id <- id + 1; jobs[[id]] <- list(id = id, k = k, sp = sp, m = m, st = st)
+  }
+  cat(length(jobs), "jobs\n")
+  worker <- function(j) {
+    g <- get_job_data(j$k, j$sp, j$st, j$m, TOL, MINC)
+    d <- g$d; y <- g$y; wc <- SETS[[j$st]]
+    B <- make_blocks(d, with_clin = wc, with_arm = (j$sp == "Pooled"), with_baseline = (j$k != "E"))
+    seed <- SEED + j$id
+    sh <- block_shapley_auc(B, y, REP, KO, ALPHA, KI, seed, "lambda.min")
+    folds <- make_folds(y, REP, KO, seed)
+    sh$full_AUC_1se <- mean(cv_auc(do.call(cbind, B), y, folds, ALPHA, KI, seed, "lambda.1se"))
+    sh$score <- j$k; sh$scope <- j$sp; sh$method <- j$m; sh$set <- j$st; sh$n <- length(y); sh$n1 <- sum(y)
+    out <- list(shap = sh)
+    if (j$st == "all_mothers") {
+      X <- do.call(cbind, B)
+      set.seed(seed + 7)
+      nulls <- vapply(seq_len(NPERM), function(i) {
+        yp <- sample(y); f1 <- make_folds(yp, 1, KO, seed + 100 * i)
+        cv_auc(X, yp, f1, ALPHA, KI, seed + 100 * i, "lambda.min")
+      }, numeric(1))
+      out$perm <- data.frame(score = j$k, scope = j$sp, method = j$m, obs = sh$full_AUC[1],
+                             null_mean = mean(nulls), null_sd = sd(nulls), null_q95 = unname(quantile(nulls, .95)),
+                             p_perm = (1 + sum(nulls >= sh$full_AUC[1])) / (1 + NPERM))
+      # non-linearity comparison on the same folds
+      Bn <- if (j$k != "E") do.call(cbind, lapply(DEF, function(a) {
+        z <- splines::ns(d[[paste0("pre_", a)]], df = 3); colnames(z) <- paste0(a, "_ns", 1:3); z })) else NULL
+      rf <- rf_cv_auc(X, y, folds, RFT, seed)
+      out$nl <- data.frame(score = j$k, scope = j$sp, method = j$m,
+        en_full = sh$full_AUC[1], rf_full = mean(rf),
+        base_linear = if (j$k != "E") mean(cv_auc(B$Baseline, y, folds, ALPHA, KI, seed, "lambda.min")) else NA,
+        base_spline = if (j$k != "E") mean(cv_auc(Bn, y, folds, ALPHA, KI, seed, "lambda.min")) else NA)
+    }
+    out
+  }
+  cl <- makeCluster(min(params$n_cores, length(jobs), detectCores() - 2))
+  clusterExport(cl, c("dat", "sero_cols", "TIMING_VARS", "CLINICAL_VARS", "DEF", "SCOPES", "SETS", "tail_sel", "make_binary",
+                      "get_job_data", "auc_rank", "make_folds", "prep_fit", "en_fit_bin", "en_predict_bin", "cv_auc",
+                      "block_shapley_auc", "make_blocks", "rf_cv_auc"), envir = environment())
+  cfg <- list(TOL = params$tol_frac, MINC = params$min_class, SEED = params$seed, REP = params$cv_repeats,
+              KO = params$cv_outer_k, KI = params$cv_inner_k, ALPHA = params$en_alpha, NPERM = params$n_perm, RFT = params$rf_trees)
+  clusterExport(cl, "cfg", envir = environment())
+  for (nm in names(cfg)) { val <- cfg[[nm]]; clusterCall(cl, function(n, v) assign(n, v, envir = .GlobalEnv), nm, val) }
+  t0 <- Sys.time()
+  outl <- parLapplyLB(cl, jobs, worker)
+  stopCluster(cl)
+  cat("elapsed", format(Sys.time() - t0), "\n")
+  RES <- list(shap = bind_rows(lapply(outl, `[[`, "shap")),
+              perm = bind_rows(lapply(outl, `[[`, "perm")),
+              nl   = bind_rows(lapply(outl, `[[`, "nl")))
+  saveRDS(RES, cache_f)
+}
+shap <- RES$shap; perm <- RES$perm; nl <- RES$nl
+write.csv(shap, file.path(OUT, "step3_block_shapley_auc.csv"), row.names = FALSE)
+write.csv(perm, file.path(OUT, "step3_permutation_null.csv"), row.names = FALSE)
+write.csv(nl,   file.path(OUT, "step6_nonlinear_comparison.csv"), row.names = FALSE)
+```
+
+# Part 4 — Results
+
+## 4a. Full-model AUC against the permutation null
+
+Each point is the cross-validated AUC of the all-mothers model (Arm [pooled only] + Baseline [not E] + Serology). The open diamond is the
+**95th percentile of the permutation null**; a result is called *above chance* when the permutation p < 0.05.
+
+```{r fig-auc, fig.width=12, fig.height=8, fig.cap="Figure 2. Full-model cross-validated AUC by score, binary definition and scope (all mothers; primary penalty). Bars: SD across CV repeats. Open diamond: 95th percentile of the permutation null. Dashed line: AUC 0.5."}
+pa <- shap %>% filter(set == "all_mothers") %>% distinct(score, scope, method, n, n1, full_AUC, full_AUC_sd, full_AUC_1se) %>%
+  left_join(perm, by = c("score", "scope", "method")) %>%
+  mutate(scope = factor(scope, names(SCOPES)), method = factor(method, METHODS),
+         above = p_perm < 0.05)
+ggplot(pa, aes(method, full_AUC, colour = scope, shape = above)) +
+  geom_hline(yintercept = .5, linetype = 2, colour = "grey50") +
+  geom_pointrange(aes(ymin = full_AUC - full_AUC_sd, ymax = full_AUC + full_AUC_sd), position = position_dodge(.6), size = .4) +
+  geom_point(aes(y = null_q95), shape = 5, position = position_dodge(.6), colour = "grey30", size = 1.6) +
+  facet_wrap(~ score, nrow = 1) +
+  scale_colour_manual(values = c(TdaP = "#1b5aa0", TT = "#c0297a", Pooled = "#4c9f70")) +
+  scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 1), name = "perm. p < 0.05") +
+  labs(x = NULL, y = "cross-validated AUC") + theme_bw(base_size = 10) +
+  theme(axis.text.x = element_text(angle = 40, hjust = 1))
+ggsave(file.path(FIG, "C3_k03_fig2_auc_vs_null.png"), width = 12, height = 8, dpi = 200)
+```
+
+```{r tab-auc}
+ta <- pa %>% transmute(score, scope, method, n, n_1 = n1, AUC = round(full_AUC, 3), sd = round(full_AUC_sd, 3),
+                       AUC_1se = round(full_AUC_1se, 3), null_q95 = round(null_q95, 3), p_perm = signif(p_perm, 2)) %>%
+  arrange(score, scope, method)
+knitr::kable(ta, caption = "Table 2. Full-model cross-validated AUC (all mothers) with the 1-SE sensitivity and the permutation test. p_perm = (1 + #null ≥ observed)/(1 + 100); the smallest possible value is 0.0099.")
+```
+
+## 4b. Which block carries the AUC
+
+```{r fig-shap, fig.width=13, fig.height=9, fig.cap="Figure 3. Block Shapley contribution to the cross-validated AUC (above 0.5), mothers with a clinical record, median split and top-quartile definitions. Bars sum to full-model AUC − 0.5. Error bars: SD across repeats."}
+BLK_COL <- c(Arm = "#7f7f7f", Timing = "#e6a100", Clinical = "#4c9f70", Baseline = "#8c4fa3", Serology = "#1b5aa0")
+ps <- shap %>% filter(set == "clinical_set", method %in% c("median", "top_q", "poor_q")) %>%
+  mutate(block = factor(block, names(BLK_COL)), scope = factor(scope, names(SCOPES)),
+         method = factor(method, c("median", "poor_q", "top_q")))
+lab <- ps %>% distinct(score, scope, method, full_AUC, n)
+ggplot(ps, aes(block, shapley, fill = block)) +
+  geom_hline(yintercept = 0, colour = "grey50") + geom_col() +
+  geom_errorbar(aes(ymin = shapley - shapley_sd, ymax = shapley + shapley_sd), width = .25) +
+  geom_text(data = lab, aes(x = Inf, y = Inf, label = sprintf("AUC %.2f", full_AUC)), inherit.aes = FALSE,
+            hjust = 1.05, vjust = 1.3, size = 2.7) +
+  facet_grid(scope + method ~ score, scales = "free_y") +
+  scale_fill_manual(values = BLK_COL, guide = "none") +
+  labs(x = NULL, y = "Shapley share of AUC above 0.5") + theme_bw(base_size = 8) +
+  theme(axis.text.x = element_text(angle = 40, hjust = 1))
+ggsave(file.path(FIG, "C3_k03_fig3_block_shapley_auc.png"), width = 13, height = 9, dpi = 200)
+```
+
+```{r tab-shap}
+tb <- shap %>% filter(set == "clinical_set") %>%
+  transmute(score, scope, method, n, block, shapley = round(shapley, 3), sd = round(shapley_sd, 3),
+            alone_AUC = round(alone_AUC, 3), full_AUC = round(full_AUC, 3)) %>%
+  arrange(score, factor(scope, names(SCOPES)), factor(method, METHODS), desc(shapley))
+knitr::kable(tb, row.names = FALSE, caption = "Table 3. Block Shapley contributions (AUC units above 0.5), clinical-record sets, primary penalty. All definitions are in step3_block_shapley_auc.csv.")
+tb2 <- shap %>% filter(set == "all_mothers") %>%
+  transmute(score, scope, method, n, block, shapley = round(shapley, 3), alone_AUC = round(alone_AUC, 3), full_AUC = round(full_AUC, 3)) %>%
+  arrange(score, factor(scope, names(SCOPES)), factor(method, METHODS), desc(shapley))
+knitr::kable(tb2, row.names = FALSE, caption = "Table 4. Same on all scored mothers (Arm / Baseline / Serology only).")
+```
+
+## 4c. Is the answer the same as the continuous models?
+
+```{r tab-concord}
+k2 <- read.csv(file.path(K2, "step3_block_shapley_all.csv"), stringsAsFactors = FALSE) %>%
+  filter(set == "all_mothers") %>% distinct(rule, score_key, scope, full_R2) %>%
+  pivot_wider(names_from = rule, values_from = full_R2) %>% rename(score = score_key, R2_min = lambda.min, R2_1se = lambda.1se)
+cmp <- pa %>% filter(method %in% c("median", "tertile")) %>% select(score, scope, method, AUC = full_AUC, p_perm) %>%
+  pivot_wider(names_from = method, values_from = c(AUC, p_perm)) %>%
+  left_join(k2, by = c("score", "scope")) %>%
+  mutate(across(where(is.numeric), ~ round(.x, 3))) %>% arrange(score, factor(scope, names(SCOPES)))
+knitr::kable(cmp, caption = "Table 5. Continuous (k02 CV-R², lambda.min and 1-SE) against binary (median split and extreme tertiles) results on all mothers. The binary AUC columns include p_perm.")
+```
+
+```{r fig-concord, fig.width=7, fig.height=5, fig.cap="Figure 4. Agreement between the continuous and binary analyses: k02 cross-validated R² (x) against the binary full-model AUC (y), one point per score × scope × binary definition. Filled = permutation p < 0.05."}
+cc <- pa %>% left_join(k2, by = c("score", "scope"))
+ggplot(cc, aes(R2_min, full_AUC, colour = score, shape = above)) +
+  geom_hline(yintercept = .5, linetype = 2, colour = "grey60") + geom_vline(xintercept = 0, linetype = 2, colour = "grey60") +
+  geom_point(size = 2, alpha = .85) + scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 1), name = "perm. p < 0.05") +
+  labs(x = "continuous model: cross-validated R² (k02)", y = "binary model: cross-validated AUC") + theme_bw(base_size = 10)
+ggsave(file.path(FIG, "C3_k03_fig4_continuous_vs_binary.png"), width = 7, height = 5, dpi = 200)
+```
+
+# Part 5 — Univariate AUC rankings and clinical screens
+
+Each predictor is scored by the **univariate AUC** for the binary outcome (orientation: AUC > 0.5 means a higher value goes with outcome = 1),
+with the Wilcoxon p-value and BH q within each model.
+
+```{r univ}
+uni_auc <- function(M, y) {
+  bind_rows(lapply(colnames(M), function(v) {
+    ok <- is.finite(M[, v]); if (sum(ok) < 15 || sd(M[ok, v]) == 0 || length(unique(y[ok])) < 2) return(NULL)
+    p <- suppressWarnings(wilcox.test(M[ok, v] ~ factor(y[ok]))$p.value)
+    data.frame(predictor = v, n = sum(ok), AUC = auc_rank(M[ok, v], y[ok]), p = p)
+  }))
+}
+univ_f <- file.path(OUT, "cache", "univ.rds")
+if (file.exists(univ_f) && params$use_cache) univ <- readRDS(univ_f) else {
+  univ <- list()
+  for (k in names(SC)) for (sp in names(SCOPES)) for (m in c("median", "tertile")) {
+    g <- get_job_data(k, sp, "clinical_set", m, params$tol_frac, params$min_class); if (is.null(g)) next
+    B <- make_blocks(g$d, TRUE, sp == "Pooled", k != "E")
+    r <- bind_rows(lapply(names(B), function(b) { u <- uni_auc(B[[b]], g$y); if (nrow(u)) u$block <- b; u }))
+    r$q_BH <- p.adjust(r$p, "BH"); r$score <- k; r$scope <- sp; r$method <- m
+    univ[[paste(k, sp, m)]] <- r
+  }
+  univ <- bind_rows(univ); saveRDS(univ, univ_f)
+}
+write.csv(univ, file.path(OUT, "step5_univariate_auc.csv"), row.names = FALSE)
+top <- univ %>% filter(method == "median", scope %in% c("TdaP", "TT")) %>%
+  group_by(score, scope) %>% slice_min(p, n = 5, with_ties = FALSE) %>% ungroup() %>%
+  transmute(score, scope, block, predictor, n, AUC = round(AUC, 2), p = signif(p, 2), q_BH = signif(q_BH, 2)) %>%
+  arrange(score, scope, p)
+knitr::kable(top, row.names = FALSE, caption = "Table 6. Five strongest univariate predictors of the median-split outcome within each arm (clinical-record set, so n is smaller than in Part 4a). Compare with the Spearman rankings in k02.")
+```
+
+```{r tab-clin}
+cl <- univ %>% filter(block %in% c("Clinical", "Timing"), scope %in% c("TdaP", "TT")) %>%
+  group_by(score, scope, method) %>%
+  summarise(covariates = n(), best = predictor[which.min(p)], best_AUC = round(AUC[which.min(p)], 2),
+            min_p = signif(min(p), 2), min_q_BH = signif(min(q_BH), 2), .groups = "drop")
+knitr::kable(cl, caption = "Table 7. Clinical and timing covariates (10 variables per model): the strongest association with each binary outcome. q_BH across the 10 covariates (note: q here is computed over all predictors in the model, so it is more conservative than a clinical-only correction).")
+```
+
+# Part 6 — Non-linearity and threshold checks
+
+## 6a. Probability curves and cut-point profiles
+
+If the true relationship were a **threshold** or a **plateau**, the AUC of a predictor would *vary with where the cut is placed*.
+The profile below sweeps the cut of each score from the 10th to the 90th percentile within Tdap-IPV and plots the AUC of the leading
+predictor. A flat profile is what a monotone, linear relationship gives; a peak or a drop points to a threshold. For A–D the predictor is the
+mother's mean pre-vaccination level; for E it is FIM IgG (the one feature that survived in k02).
+
+```{r fig-profile, fig.width=11, fig.height=7, fig.cap="Figure 5. Top: smoothed probability of the High outcome (median split) against pre-vaccination level (or FIM IgG for E), natural-spline logistic fit with 95% CI, by arm. Bottom: AUC of that predictor for each cut of the score from the 10th to the 90th percentile (outcome = score above the cut). A flat profile = monotone relationship; peak or step = threshold."}
+dat$base_mean <- rowMeans(dat[, paste0("pre_", DEF)])
+dat$fim <- dat[["FIM_IgG@PregEarly"]]
+pred_for <- function(k) if (k == "E") "fim" else "base_mean"
+pred_lab <- function(k) if (k == "E") "FIM IgG pre-vaccination" else "mean pre-vaccination PT/FHA/PRN (log2)"
+prof <- bind_rows(lapply(c("A", "B", "C", "D", "E"), function(k) bind_rows(lapply(c("TdaP", "TT"), function(a) {
+  d <- dat[dat$arm_name == a, ]; x <- d[[pred_for(k)]]; y <- d[[SC[[k]]]]
+  bind_rows(lapply(seq(.1, .9, .1), function(p) {
+    cut <- quantile(y, p, type = 1); yy <- as.integer(y > cut)
+    ok <- is.finite(x)
+    if (min(table(factor(yy[ok], 0:1))) < 10) return(NULL)
+    data.frame(score = k, arm = a, q = p, AUC = auc_rank(x[ok], yy[ok]))
+  }))
+}))))
+pc <- bind_rows(lapply(c("A", "B", "C", "D", "E"), function(k) {
+  d <- dat; d$x <- d[[pred_for(k)]]; d$yy <- 0
+  dd <- bind_rows(lapply(c("TdaP", "TT"), function(a) {
+    s <- d[d$arm_name == a, ]; g <- tail_sel(s[[SC[[k]]]], .5, TRUE); s$yy <- as.integer(g$sel); s$score <- k; s
+  }))
+  dd[, c("score", "arm_name", "x", "yy")]
+}))
+g1 <- ggplot(pc %>% filter(is.finite(x)), aes(x, yy, colour = arm_name, fill = arm_name)) +
+  geom_smooth(method = "glm", formula = y ~ splines::ns(x, 3), method.args = list(family = binomial), alpha = .15, linewidth = .7) +
+  geom_point(alpha = .2, size = .8) + facet_wrap(~ score, nrow = 1, scales = "free_x") +
+  scale_colour_manual(values = ARM_COL, name = "Arm") + scale_fill_manual(values = ARM_COL, name = "Arm") +
+  labs(x = "pre-vaccination predictor (A–D: mean PT/FHA/PRN log2; E: FIM IgG)", y = "P(High, median split)") +
+  coord_cartesian(ylim = c(0, 1)) + theme_bw(base_size = 9)
+g2 <- ggplot(prof, aes(q, AUC, colour = arm)) +
+  geom_hline(yintercept = .5, linetype = 2, colour = "grey60") + geom_line() + geom_point(size = 1.3) +
+  facet_wrap(~ score, nrow = 1) + scale_colour_manual(values = ARM_COL, name = "Arm") +
+  scale_x_continuous(breaks = c(.1, .5, .9)) +
+  labs(x = "cut position (percentile of the score)", y = "AUC of predictor") + theme_bw(base_size = 9)
+g1 / g2
+ggsave(file.path(FIG, "C3_k03_fig5_probability_and_cut_profile.png"), g1 / g2, width = 11, height = 7, dpi = 200)
+write.csv(prof, file.path(OUT, "step6_cut_profile_auc.csv"), row.names = FALSE)
+```
+
+```{r tab-profile}
+knitr::kable(prof %>% mutate(AUC = round(AUC, 2)) %>% pivot_wider(names_from = q, values_from = AUC) %>% arrange(score, arm),
+  caption = "Table 8. AUC of the leading pre-vaccination predictor for the outcome 'score above the q-th percentile', by percentile of the cut (columns 0.1 to 0.9), within each arm. Blank = a class under 10.")
+```
+
+## 6b. Linear vs spline baseline, and elastic net vs random forest
+
+Same folds, same outcomes. *Baseline spline* replaces each pre-vaccination antigen level by a 3-df natural spline. *Random forest* uses
+every feature in the model and captures interactions and thresholds without being told where they are.
+
+```{r tab-nl}
+nlt <- nl %>% mutate(across(c(en_full, rf_full, base_linear, base_spline), ~ round(.x, 3))) %>%
+  left_join(perm %>% select(score, scope, method, p_perm), by = c("score", "scope", "method")) %>%
+  arrange(score, factor(scope, names(SCOPES)), factor(method, METHODS))
+knitr::kable(nlt %>% mutate(p_perm = signif(p_perm, 2)), caption = "Table 9. Cross-validated AUC (all mothers): elastic net on all blocks (en_full), random forest on all blocks (rf_full), baseline-only linear vs spline. p_perm = permutation p of en_full.")
+```
+
+```{r fig-nl, fig.width=11, fig.height=5.5, fig.cap="Figure 6. Non-linear alternatives against the linear elastic net: random forest vs elastic net on all blocks (left) and baseline-only spline vs linear (right), one point per score × scope × binary definition. Points above the diagonal = the non-linear model did better."}
+n1 <- ggplot(nl, aes(en_full, rf_full, colour = score, shape = scope)) +
+  geom_abline(colour = "grey60") + geom_hline(yintercept = .5, linetype = 3, colour = "grey70") + geom_vline(xintercept = .5, linetype = 3, colour = "grey70") +
+  geom_point(size = 2, alpha = .85) + coord_equal(xlim = c(.35, 1), ylim = c(.35, 1)) +
+  labs(x = "elastic net AUC (all blocks)", y = "random forest AUC (all blocks)") + theme_bw(base_size = 10)
+n2 <- ggplot(nl %>% filter(!is.na(base_linear)), aes(base_linear, base_spline, colour = score, shape = scope)) +
+  geom_abline(colour = "grey60") + geom_hline(yintercept = .5, linetype = 3, colour = "grey70") + geom_vline(xintercept = .5, linetype = 3, colour = "grey70") +
+  geom_point(size = 2, alpha = .85) + coord_equal(xlim = c(.35, 1), ylim = c(.35, 1)) +
+  labs(x = "baseline only, linear (AUC)", y = "baseline only, natural splines (AUC)") + theme_bw(base_size = 10)
+n1 | n2
+ggsave(file.path(FIG, "C3_k03_fig6_nonlinear_vs_linear.png"), n1 | n2, width = 11, height = 5.5, dpi = 200)
+```
+
+## 6c. Continuous version of the spline check
+
+```{r cont-spline}
+cv_lm_r2 <- function(X, y, R = 20, K = 5, seed = 1) {
+  set.seed(seed); n <- length(y)
+  mean(vapply(seq_len(R), function(r) {
+    f <- sample(rep(seq_len(K), length.out = n)); oof <- numeric(n)
+    for (k in seq_len(K)) { te <- f == k; fit <- lm(y[!te] ~ X[!te, , drop = FALSE]);
+      oof[te] <- cbind(1, X[te, , drop = FALSE]) %*% coef(fit) }
+    1 - sum((y - oof)^2) / sum((y - mean(y))^2)
+  }, numeric(1)))
+}
+cs <- bind_rows(lapply(c("A", "B", "C", "D"), function(k) bind_rows(lapply(c("TdaP", "TT"), function(a) {
+  d <- dat[dat$arm_name == a, ]; y <- d[[SC[[k]]]]
+  if (sd(y) < 1e-8) return(NULL)
+  Xl <- as.matrix(d[, paste0("pre_", DEF)])
+  Xs <- do.call(cbind, lapply(DEF, function(v) splines::ns(d[[paste0("pre_", v)]], df = 3)))
+  data.frame(score = k, arm = a, n = nrow(d), R2_linear_baseline = round(cv_lm_r2(Xl, y), 3), R2_spline_baseline = round(cv_lm_r2(Xs, y), 3))
+}))))
+knitr::kable(cs, caption = "Table 10. Cross-validated R² of the baseline block for each continuous score, linear vs 3-df natural splines (repeated 5-fold, ordinary least squares). A spline gain would indicate curvature that the k02 linear models missed.")
+```
+
+---
+
+# Summary: same answer, with four things learned
+
+*Cross-validated AUC, 4 repeats × 5 folds, penalty by inner CV (primary `lambda.min`; 1-SE as sensitivity). 0.5 = chance. Permutation p-values use 100 label shuffles (smallest possible p = 0.0099). Numbers below are for the median split on all scored mothers unless stated; other cuts are in Table 2.*
+
+## Does the binary analysis give the same answer?
+
+**Yes, in every comparison that matters for interpretation.**
+
+| Finding in k02 (continuous R²) | Binary result (AUC) | Same? |
+|---|---|---|
+| Arm dominates the response scores | Pooled AUC 0.93–0.97 for A, B, C, D (arm alone is the predictor) | Yes |
+| Clinical and timing variables explain nothing within arm | No covariate has BH q < 0.05 for any score or cut (smallest q: Tdap-IPV 0.37 for E, ≥ 0.58 for A–D; TT 0.18 for C); Clinical/Timing Shapley ≈ 0 | Yes |
+| Within Tdap-IPV, B and D are carried by the mother's own starting level, negatively | B AUC 0.78 and D 0.75; the Baseline block alone gives 0.79 and 0.77, i.e. the whole model; serology adds nothing (Shapley −0.002 and −0.007). Univariate AUC for baseline 0.19–0.29, i.e. higher start predicts a *lower* rise | Yes |
+| Score C (PC1) adds nothing within Tdap-IPV | AUC 0.48 (permutation p 0.66); no cut is above chance | Yes |
+| B is unpredictable in the TT negative control | AUC 0.47 (p 0.84); the tertile and bottom-quartile cuts are also null | Yes |
+| E is predicted by pre-vaccination serology, not by arm or clinical variables | AUC 0.77 (Tdap-IPV) and 0.71 (TT), all permutation p = 0.01; Serology Shapley 0.27 and 0.21; Clinical/Timing ≈ 0; top features FHA-ADCD, PRN-ADCD (Tdap-IPV, q = 0.004) | Yes |
+
+## What the binary framing adds
+
+1. **Score A is not "unpredictable"; the linear model could not see it.** In k02, A within Tdap-IPV had R² ≈ −0.03. As a binary outcome it has AUC 0.73 (permutation p = 0.01; baseline alone 0.78). The reason is the ceiling: 82% of Tdap-IPV mothers sit at 3/3 on a bounded percentile score, which wrecks squared-error fit but not ranking. The sign matters, though. A *rises* with the starting level (univariate AUC 0.72–0.79) while B and D *fall* with it. A is measured against the pre-vaccination population distribution, so it is largely a restatement of the mother's delivery level, which inherits her starting level; it is not a measure of how much she responded. **This strengthens the case for B or D as the response score and for treating A as a level score.**
+2. **Ranking survives heavy shrinkage better than magnitude does.** Under the conservative 1-SE penalty, k02's R² for B fell to 0.02, but the AUC is unchanged (0.78) and D keeps 0.69. The baseline relationship is therefore a robust *ordering* (mothers who start high tend to rise less) even though the effect size is not stably estimable. Report B's baseline association as an AUC of about 0.78, not as R² 0.17.
+3. **E is a whole-distribution effect, not a tail effect.** E's AUC is 0.77 for the median split but 0.68 for the bottom quartile and 0.67 for the top quartile in Tdap-IPV, falling to 0.59 and 0.53 under 1-SE. There is no sign of a distinct group of mothers with unusually low or high pre-vaccination status that serology picks out; the information is spread across the range. (The tertile contrast gives higher AUCs, 0.73–0.86, only because the middle third is dropped, which exaggerates the contrast without adding information.)
+4. **No threshold or non-linear mechanism in Tdap-IPV.** The smoothed probability curves (Figure 5, top) show that the fall in B and D with baseline is S-shaped, steepest between roughly 2 and 5 log2 units of starting IgG with plateaus either side. That is a monotone floor-and-ceiling shape, so it is captured equally well by rank-based AUC and by a linear term, and it is not a threshold that separates two kinds of mother. Three checks agree: (i) the AUC of the baseline predictor is flat as the cut moves from the 10th to the 80th percentile of B (0.75–0.80; Figure 5, Table 8); (ii) natural-spline baseline models are no better than linear ones (B: 0.79 → 0.79; D: 0.77 → 0.80; A: 0.78 → 0.75; Figure 6, Table 9); and (iii) a random forest on all features never beats the elastic net in a way that matters (B 0.76 vs 0.78, D 0.73 vs 0.75, E 0.72 vs 0.77). The one place curvature appears is the **TT arm** (spline R² for B 0.05 → 0.25, C 0.19 → 0.36, A 0.71 → 0.82; Table 10). Those mothers got no pertussis antigen, so this is an assay-floor and regression-to-the-mean pattern in the unvaccinated, not biology; it means k02's linear TT negative control was slightly conservative, and it does not change any conclusion.
+
+## Cautions about the binary results
+
+- **AUC and R² are not the same scale.** An AUC of 0.75 to 0.78 is a moderate ranking ability; the pooled 0.93 to 0.97 values are arm and should be ignored for the question of what varies between mothers.
+- **A natural 4-fold cut is unstable.** B's "mean fold-change ≥ 4" in Tdap-IPV splits 117 vs 13 mothers: AUC 0.62, p = 0.05, 1-SE 0.46. Neither this cut nor A's "all three antigens above reference" (AUC 0.72, 1-SE 0.54) should be used as an endpoint. D cannot be made into a median split of its own beyond "all three antigens ≥ 4-fold (85) vs fewer (45)".
+- **One isolated signal is not credible.** TT B for the top quartile (AUC 0.69, p = 0.01) disappears under 1-SE (0.55) and with every other cut (0.47 to 0.57); it is most likely one chance result among the four cut definitions tested for that score.
+- **Several cuts could not be made**: D in TT (almost no variation), natural cuts for C and E, tail cuts for D (ties).
+- Class sizes are small in Tdap-IPV (as few as 31 in a tail), so each AUC has a wide sampling uncertainty that the SD across repeats does not capture; the permutation test is the guide to what is above chance.
+
+## What this means for the analysis plan
+
+- **Keep the continuous scores as primary.** The binary versions confirm them and lose information (note how cut-dependent the numbers are).
+- **Prefer B (or D) for response and E for pre-vaccination status; describe A as a level score.** The binary analysis gives A a different reading but the same driver.
+- **Quote AUCs for the baseline effect and the conservative figures for E** (Part 3b of k02).
+- The next question is not whether to dichotomise, but whether these scores relate to the infant 8-week function outcomes.
+
+---
+
+# Reproducibility
+
+Outputs: `output/C3_k03/` (`step1_binary_class_sizes.csv`, `step3_block_shapley_auc.csv`, `step3_permutation_null.csv`, `step5_univariate_auc.csv`,
+`step6_cut_profile_auc.csv`, `step6_nonlinear_comparison.csv`; cached model results in `cache/`). Figures: `figures/C3_k03_*`.
+Scores come from `output/C3_k02/step1_scores_per_mother.csv`. Seed `r params$seed`. Delete `output/C3_k03/cache/` to recompute.
+
+```{r session}
+sessionInfo()$R.version$version.string
+```

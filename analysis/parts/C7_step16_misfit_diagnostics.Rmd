@@ -1,0 +1,417 @@
+# Step 16 — Why does the fit fail? {#step16}
+
+```{r step16-setup, include=FALSE}
+.stage("16", "misfit diagnostics")
+
+MISFIT_MODEL   <- if (exists("MISFIT_MODEL"))   MISFIT_MODEL   else "M2"
+MISFIT_MODES   <- if (exists("MISFIT_MODES"))   MISFIT_MODES   else MODES
+MISFIT_MIN_N   <- if (exists("MISFIT_MIN_N"))   MISFIT_MIN_N   else 60L
+MISFIT_RESID_T <- 0.10     # |standardised residual correlation| worth naming
+MISFIT_MI_T    <- 4.0      # modification index worth naming (~chi-square 1 df)
+
+# Reuse step 15's node resolver if this fragment runs after it; define if not.
+if (!exists(".mc_node", mode = "function")) {
+  .mc_node <- function(d, A, suffix) {
+    f <- paste0(A, suffix); f <- f[f %in% names(d)]
+    if (length(f)) f[1] else NA_character_
+  }
+}
+
+# The candidate structure, restated so this fragment is self-contained.
+.mf_syntax <- function(v, which = "M2") switch(
+  which,
+  M1 = sprintf("%s ~ %s\n%s ~ %s\n%s ~ %s + %s + %s\n%s ~ %s + %s",
+               v$f2, v$sub, v$f3, v$sub,
+               v$ad, v$f2, v$f3, v$sub, v$y, v$ad, v$sub),
+  M2 = sprintf("%s ~ %s\n%s ~ %s\n%s ~ %s\n%s ~ %s\n%s ~~ %s",
+               v$f2, v$sub, v$f3, v$sub, v$ad, v$sub, v$y, v$sub, v$f2, v$f3),
+  stop("unknown model"))
+
+.mf_fit <- function(dd, syn, estimator = "ML", missing = "listwise",
+                    group = NULL, extra = list()) {
+  args <- c(list(model = syn, data = dd, fixed.x = FALSE, auto.cov.y = FALSE,
+                 estimator = estimator, missing = missing), extra)
+  if (!is.null(group)) args$group <- group
+  ## A warning is not a failure: tryCatch's warning handler aborts the call, so
+  ## discarding warned fits understated how many models were estimable. Record
+  ## the warning and keep the fit; only an error yields NULL.
+  .mf_msg <- character()
+  fit <- tryCatch(
+    withCallingHandlers(do.call(lavaan::sem, args),
+      warning = function(w) {
+        .mf_msg <<- c(.mf_msg, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }),
+    error = function(e) NULL)
+  if (is.null(fit) || !isTRUE(tryCatch(lavaan::lavInspect(fit, "converged"),
+                                       error = function(e) FALSE)))
+    return(list(fit = NULL, chisq = NA_real_, df = NA_integer_, p = NA_real_,
+                CFI = NA_real_, RMSEA = NA_real_, AIC = NA_real_, n = NA_integer_))
+  nm <- if (estimator == "MLR")
+    c("chisq.scaled","df.scaled","pvalue.scaled","cfi.robust","rmsea.robust","aic","ntotal")
+  else
+    c("chisq","df","pvalue","cfi","rmsea","aic","ntotal")
+  fm <- tryCatch(lavaan::fitMeasures(fit, nm), error = function(e) rep(NA_real_, 7))
+  list(fit = fit, warned = length(.mf_msg) > 0L,
+       warning_message = if (length(.mf_msg)) .mf_msg[1] else NA_character_,
+       chisq = unname(fm[1]), df = as.integer(unname(fm[2])), p = unname(fm[3]),
+       CFI = unname(fm[4]), RMSEA = unname(fm[5]), AIC = unname(fm[6]),
+       n = as.integer(unname(fm[7])))
+}
+
+# univariate skew / excess kurtosis and Mardia's multivariate kurtosis, base R
+.mf_skew <- function(x) { x <- x[is.finite(x)]; n <- length(x)
+  if (n < 4) return(NA_real_); m <- mean(x); s <- stats::sd(x)
+  if (!is.finite(s) || s == 0) return(NA_real_); sum(((x - m)/s)^3)/n }
+.mf_kurt <- function(x) { x <- x[is.finite(x)]; n <- length(x)
+  if (n < 4) return(NA_real_); m <- mean(x); s <- stats::sd(x)
+  if (!is.finite(s) || s == 0) return(NA_real_); sum(((x - m)/s)^4)/n - 3 }
+.mf_mardia <- function(X) {
+  X <- as.matrix(X[stats::complete.cases(X), , drop = FALSE])
+  n <- nrow(X); p <- ncol(X)
+  if (n < p + 5) return(c(b2p = NA_real_, expected = p * (p + 2), z = NA_real_))
+  S <- stats::cov(X) * (n - 1)/n
+  Si <- tryCatch(solve(S), error = function(e) NULL)
+  if (is.null(Si)) return(c(b2p = NA_real_, expected = p * (p + 2), z = NA_real_))
+  Xc <- scale(X, center = TRUE, scale = FALSE)
+  d2 <- rowSums((Xc %*% Si) * Xc)
+  b2p <- mean(d2^2); expct <- p * (p + 2)
+  z <- (b2p - expct) / sqrt(8 * expct / n)
+  c(b2p = b2p, expected = expct, z = z)
+}
+# proportion of a feature sitting at its own minimum (assay floor signature)
+.mf_floor <- function(x) { x <- x[is.finite(x)]
+  if (!length(x)) return(NA_real_); mean(abs(x - min(x)) < 1e-9) }
+
+.mf_cells <- function() {
+  out <- list()
+  for (mode in intersect(MISFIT_MODES, MODES)) {
+    Wm <- wide_for(mode); if (is.null(Wm) || !nrow(Wm)) next
+    if (!OUTCOME %in% names(Wm)) next
+    for (A in PATHWAY_ANTIGENS) {
+      subs <- as.character(stats::na.omit(c(.mc_node(Wm, A, "_IgG1"),
+                                            .mc_node(Wm, A, "_IgG3"))))
+      v <- list(f2 = .mc_node(Wm, A, "_FcgR2a"), f3 = .mc_node(Wm, A, "_FcgR3b"),
+                ad = .mc_node(Wm, A, "_ADCD"), y = OUTCOME)
+      if (!length(subs) || any(vapply(v, function(z) length(z) != 1L || is.na(z),
+                                      logical(1)))) next
+      v$sub <- paste(subs, collapse = " + "); v$sub_vars <- subs
+      for (m in cfg$maternal_arms) {
+        d <- Wm[Wm$arm_name == m, , drop = FALSE]
+        vars <- unique(c(v$f2, v$f3, v$ad, v$y, subs))
+        if (!all(vars %in% names(d))) next
+        keep <- unique(c(vars, "infant_arm"))
+        keep <- intersect(keep, names(d))
+        dd <- as.data.frame(d)[, keep, drop = FALSE]
+        if (sum(stats::complete.cases(dd[, vars, drop = FALSE])) < MISFIT_MIN_N) next
+        out[[length(out) + 1]] <- list(mode = mode, antigen = A, arm = m,
+                                       v = v, vars = vars, d = dd)
+      }
+    }
+  }
+  out
+}
+CELLS <- .mf_cells()
+```
+
+## 16.0 What the earlier saturation already told us
+
+When `lavaan::sem()` was left at its default `auto.cov.y = TRUE`, every candidate
+structure came back with `df = 0` and a perfect fit. That default frees the
+residual covariances among all endogenous variables — here `ADCD~~outcome`,
+`ADCD~~FcγR2a`, `ADCD~~FcγR3b`, `outcome~~FcγR2a`, `outcome~~FcγR3b`. Adding
+exactly those five parameters reproduces the covariance matrix exactly.
+
+That is not a nuisance fact; it is the diagnosis in outline. **The four
+downstream readouts are more inter-dependent than any shared upstream subclass
+block can account for.** Each candidate structure fails because it tries to
+route that dependence through directed paths, and the dependence is not shaped
+like a path.
+
+The question this step answers is *why* the residual dependence is there. Six
+candidates, each with a test:
+
+| # | Candidate | Test here |
+|---|---|---|
+| 1 | Residual dependence beyond the subclass block (real common cause, or shared assay platform) | 16.1 — standardised residuals and modification indices |
+| 2 | Non-normality / assay floor effects | 16.2 — skew, kurtosis, Mardia, floor mass, robust MLR refit |
+| 3 | Listwise deletion distorting the covariances | 16.3 — FIML against complete cases |
+| 4 | Influential observations | 16.4 — Mahalanobis trimming |
+| 5 | Unmodelled infant-arm heterogeneity (aP vs wP inside each maternal cell) | 16.5 — covariate and multi-group refits |
+| 6 | Small samples inflating RMSEA | 16.6 — reported alongside, not a remedy |
+
+## 16.1 Where, exactly, is the misfit?
+
+🧭 *A global CFI tells you the model is wrong; the standardised residual
+correlations tell you which pairs it gets wrong, and the modification indices
+tell you what would fix it. If the top entries are consistently residual
+covariances among the four readouts, candidate 1 is the answer.*
+
+```{r step16-local, results='asis'}
+if (!have_lavaan || !length(CELLS)) {
+  cat("*lavaan unavailable or no estimable cells.*\n\n")
+} else {
+  res_rows <- list(); mi_rows <- list()
+  for (cl in CELLS) {
+    syn <- .mf_syntax(cl$v, MISFIT_MODEL)
+    dd  <- cl$d[stats::complete.cases(cl$d[, cl$vars, drop = FALSE]), cl$vars, drop = FALSE]
+    dd  <- as.data.frame(scale(dd))
+    f   <- .mf_fit(dd, syn)
+    if (is.null(f$fit)) next
+
+    # standardised residual correlations
+    rc <- tryCatch(lavaan::lavResiduals(f$fit, type = "cor")$cov,
+                   error = function(e) NULL)
+    if (!is.null(rc)) {
+      rc[upper.tri(rc, diag = TRUE)] <- NA
+      idx <- which(abs(rc) >= MISFIT_RESID_T & !is.na(rc), arr.ind = TRUE)
+      for (k in seq_len(nrow(idx))) {
+        i <- idx[k, 1]; j <- idx[k, 2]
+        res_rows[[length(res_rows) + 1]] <- data.frame(
+          mode = cl$mode, antigen = cl$antigen, arm = cl$arm,
+          pair = paste(sub("^[^_]*_", "", rownames(rc)[i]), "~~",
+                       sub("^[^_]*_", "", colnames(rc)[j])),
+          resid_cor = round(rc[i, j], 3), stringsAsFactors = FALSE)
+      }
+    }
+    # modification indices
+    mi <- tryCatch(lavaan::modindices(f$fit, sort. = TRUE, minimum.value = MISFIT_MI_T),
+                   error = function(e) NULL)
+    if (!is.null(mi) && nrow(mi)) {
+      mi <- utils::head(mi, 3)
+      for (k in seq_len(nrow(mi)))
+        mi_rows[[length(mi_rows) + 1]] <- data.frame(
+          mode = cl$mode, antigen = cl$antigen, arm = cl$arm,
+          parameter = paste(sub("^[^_]*_", "", mi$lhs[k]), mi$op[k],
+                            sub("^[^_]*_", "", mi$rhs[k])),
+          MI = round(mi$mi[k], 1), epc_std = round(mi$sepc.all[k], 3),
+          stringsAsFactors = FALSE)
+    }
+  }
+  if (length(res_rows)) {
+    rr <- do.call(rbind, res_rows)
+    print(knitr::kable(rr[order(-abs(rr$resid_cor)), ], row.names = FALSE,
+      caption = paste0("Table F1. Standardised residual correlations above ", MISFIT_RESID_T,
+        " under ", MISFIT_MODEL, ". These are the covariances the model fails to reproduce. ",
+        "Analyte names are shown without the antigen prefix.")))
+    tally <- rr %>% dplyr::count(pair, name = "cells") %>% dplyr::arrange(-cells)
+    print(knitr::kable(tally, row.names = FALSE,
+      caption = paste0("Table F1b. How often each pair is left misfitted, across cells. A pair ",
+        "recurring in most cells is a structural omission, not a local quirk.")))
+  } else cat("*No standardised residual correlation exceeded the threshold.*\n\n")
+
+  if (length(mi_rows)) {
+    mr <- do.call(rbind, mi_rows)
+    print(knitr::kable(mr[order(-mr$MI), ], row.names = FALSE,
+      caption = paste0("Table F2. Top modification indices per cell. `MI` is the chi-square drop ",
+        "from freeing that one parameter; `epc_std` is its standardised expected value. A ",
+        "consistent pattern of `~~` (covariance) entries among the four readouts means the ",
+        "dependence is NOT directional and should not be modelled as a path.")))
+    ops <- mr %>% dplyr::mutate(kind = ifelse(grepl("~~", parameter),
+                                              "residual covariance", "directed path")) %>%
+      dplyr::count(kind, name = "times_top3")
+    print(knitr::kable(ops, row.names = FALSE,
+      caption = "Table F2b. Are the wanted parameters covariances or paths?"))
+  } else cat("*No modification index exceeded the threshold.*\n\n")
+}
+```
+
+## 16.2 Distribution: non-normality and assay floors
+
+🧭 *Maximum likelihood assumes multivariate normality. Luminex readouts are
+log-transformed but often remain skewed and can pile up at a lower detection
+limit. Excess kurtosis inflates chi-square and depresses CFI even when the
+structure is right, so this has to be ruled in or out before blaming the model.*
+
+```{r step16-dist, results='asis'}
+if (!length(CELLS)) cat("*No cells.*\n\n") else {
+  dist_rows <- list(); rob_rows <- list()
+  for (cl in CELLS) {
+    dd <- cl$d[stats::complete.cases(cl$d[, cl$vars, drop = FALSE]), cl$vars, drop = FALSE]
+    for (vn in cl$vars)
+      dist_rows[[length(dist_rows) + 1]] <- data.frame(
+        mode = cl$mode, antigen = cl$antigen, arm = cl$arm,
+        variable = sub("^[^_]*_", "", vn),
+        skew = round(.mf_skew(dd[[vn]]), 2),
+        excess_kurtosis = round(.mf_kurt(dd[[vn]]), 2),
+        at_floor_pct = round(100 * .mf_floor(dd[[vn]]), 1),
+        stringsAsFactors = FALSE)
+    md <- .mf_mardia(dd)
+    syn <- .mf_syntax(cl$v, MISFIT_MODEL)
+    ds <- as.data.frame(scale(dd))
+    fm_ml  <- .mf_fit(ds, syn, estimator = "ML")
+    fm_mlr <- .mf_fit(ds, syn, estimator = "MLR")
+    rob_rows[[length(rob_rows) + 1]] <- data.frame(
+      mode = cl$mode, antigen = cl$antigen, arm = cl$arm, n = fm_ml$n,
+      mardia_b2p = round(unname(md["b2p"]), 1),
+      mardia_expected = round(unname(md["expected"]), 1),
+      mardia_z = round(unname(md["z"]), 1),
+      CFI_ML = round(fm_ml$CFI, 3), CFI_MLR = round(fm_mlr$CFI, 3),
+      RMSEA_ML = round(fm_ml$RMSEA, 3), RMSEA_MLR = round(fm_mlr$RMSEA, 3),
+      stringsAsFactors = FALSE)
+  }
+  dr <- do.call(rbind, dist_rows)
+  worst <- dr %>% dplyr::group_by(variable) %>%
+    dplyr::summarise(max_abs_skew = round(max(abs(skew), na.rm = TRUE), 2),
+                     max_excess_kurtosis = round(max(excess_kurtosis, na.rm = TRUE), 2),
+                     max_at_floor_pct = round(max(at_floor_pct, na.rm = TRUE), 1),
+                     .groups = "drop") %>% dplyr::arrange(-max_excess_kurtosis)
+  print(knitr::kable(worst, row.names = FALSE,
+    caption = paste0("Table F3. Worst-case univariate distribution per variable across cells. ",
+      "|skew| above ~2 or excess kurtosis above ~7 is enough to distort ML chi-square. ",
+      "`max_at_floor_pct` is the largest share of observations sitting exactly at the variable's ",
+      "minimum -- a censoring signature, which no amount of structural respecification fixes.")))
+  print(knitr::kable(do.call(rbind, rob_rows), row.names = FALSE,
+    caption = paste0("Table F4. Mardia's multivariate kurtosis (`b2p` against its expected value ",
+      "under normality) and the effect of switching to the robust MLR estimator. If CFI_MLR is ",
+      "materially better than CFI_ML, the misfit is substantially distributional rather than ",
+      "structural.")))
+}
+```
+
+## 16.3 Is listwise deletion distorting the covariances?
+
+🧭 *Cells run on 102–117 of 265 rows. If the missingness is not completely at
+random, the complete-case covariance matrix is not the population one, and a
+correct model can still misfit it. FIML uses all rows under MAR.*
+
+```{r step16-fiml, results='asis'}
+if (!length(CELLS)) cat("*No cells.*\n\n") else {
+  rows <- lapply(CELLS, function(cl) {
+    syn <- .mf_syntax(cl$v, MISFIT_MODEL)
+    full <- as.data.frame(cl$d)[, cl$vars, drop = FALSE]
+    cc   <- full[stats::complete.cases(full), , drop = FALSE]
+    f_cc <- .mf_fit(as.data.frame(scale(cc)), syn)
+    f_ml <- .mf_fit(as.data.frame(scale(full, center = TRUE, scale = TRUE)), syn,
+                    missing = "fiml")
+    data.frame(mode = cl$mode, antigen = cl$antigen, arm = cl$arm,
+               n_rows = nrow(full), n_complete = nrow(cc),
+               pct_complete = round(100 * nrow(cc)/nrow(full), 1),
+               CFI_listwise = round(f_cc$CFI, 3), CFI_fiml = round(f_ml$CFI, 3),
+               RMSEA_listwise = round(f_cc$RMSEA, 3), RMSEA_fiml = round(f_ml$RMSEA, 3),
+               stringsAsFactors = FALSE)
+  })
+  print(knitr::kable(do.call(rbind, rows), row.names = FALSE,
+    caption = paste0("Table F5. Complete cases against FIML. A large improvement under FIML means ",
+      "the complete-case subset is not representative and the misfit was partly a missingness ",
+      "artefact. Little change means missingness is not the explanation.")))
+}
+```
+
+## 16.4 Influential observations
+
+```{r step16-influence, results='asis'}
+if (!length(CELLS)) cat("*No cells.*\n\n") else {
+  rows <- lapply(CELLS, function(cl) {
+    syn <- .mf_syntax(cl$v, MISFIT_MODEL)
+    dd <- cl$d[stats::complete.cases(cl$d[, cl$vars, drop = FALSE]), cl$vars, drop = FALSE]
+    X <- as.matrix(dd)
+    S <- stats::cov(X); Si <- tryCatch(solve(S), error = function(e) NULL)
+    if (is.null(Si)) return(NULL)
+    Xc <- scale(X, center = TRUE, scale = FALSE)
+    d2 <- rowSums((Xc %*% Si) * Xc)
+    cut <- stats::quantile(d2, 0.95, na.rm = TRUE)
+    f_all  <- .mf_fit(as.data.frame(scale(dd)), syn)
+    f_trim <- .mf_fit(as.data.frame(scale(dd[d2 <= cut, , drop = FALSE])), syn)
+    data.frame(mode = cl$mode, antigen = cl$antigen, arm = cl$arm,
+               n = nrow(dd), n_trimmed = sum(d2 <= cut),
+               max_mahalanobis = round(max(d2), 1),
+               CFI_all = round(f_all$CFI, 3), CFI_trimmed = round(f_trim$CFI, 3),
+               RMSEA_all = round(f_all$RMSEA, 3), RMSEA_trimmed = round(f_trim$RMSEA, 3),
+               stringsAsFactors = FALSE)
+  })
+  rows <- rows[!vapply(rows, is.null, logical(1))]
+  if (length(rows))
+    print(knitr::kable(do.call(rbind, rows), row.names = FALSE,
+      caption = paste0("Table F6. Effect of trimming the most extreme 5% by Mahalanobis distance. ",
+        "This is a DIAGNOSTIC, not a proposed analysis -- trimming to improve fit would be ",
+        "circular. A large gain identifies the misfit as driven by a few observations rather than ",
+        "by the structure.")))
+}
+```
+
+## 16.5 Unmodelled infant-arm heterogeneity
+
+🧭 *Each cell is one maternal arm, but contains both aP- and wP-primed infants.
+The standardisation residuals were even computed separately by infant arm, which
+concedes that the two groups differ. If the covariance structure differs between
+them, pooling produces misfit that no within-cell path model can absorb.*
+
+```{r step16-hetero, results='asis'}
+if (!length(CELLS)) cat("*No cells.*\n\n") else {
+  rows <- list()
+  for (cl in CELLS) {
+    if (!"infant_arm" %in% names(cl$d)) next
+    syn <- .mf_syntax(cl$v, MISFIT_MODEL)
+    dd <- cl$d[stats::complete.cases(cl$d[, cl$vars, drop = FALSE]),
+               unique(c(cl$vars, "infant_arm")), drop = FALSE]
+    dd$infant_arm <- as.character(dd$infant_arm)
+    tab <- table(dd$infant_arm)
+    if (length(tab) < 2 || min(tab) < 25) {
+      rows[[length(rows) + 1]] <- data.frame(
+        mode = cl$mode, antigen = cl$antigen, arm = cl$arm,
+        groups = paste(names(tab), tab, sep = "=", collapse = " "),
+        CFI_pooled = NA_real_, CFI_covariate = NA_real_, CFI_multigroup = NA_real_,
+        note = "too few per infant arm", stringsAsFactors = FALSE); next
+    }
+    ds <- dd; ds[cl$vars] <- scale(ds[cl$vars])
+    f_pool <- .mf_fit(ds[, cl$vars, drop = FALSE], syn)
+    # infant arm as a covariate on every endogenous variable
+    ds$ia <- as.numeric(factor(ds$infant_arm)) - 1
+    v2 <- cl$v; v2$sub <- paste(c(cl$v$sub_vars, "ia"), collapse = " + ")
+    f_cov <- .mf_fit(ds[, c(cl$vars, "ia"), drop = FALSE],
+                     .mf_syntax(v2, MISFIT_MODEL))
+    f_mg  <- .mf_fit(ds[, c(cl$vars, "infant_arm"), drop = FALSE], syn,
+                     group = "infant_arm")
+    rows[[length(rows) + 1]] <- data.frame(
+      mode = cl$mode, antigen = cl$antigen, arm = cl$arm,
+      groups = paste(names(tab), tab, sep = "=", collapse = " "),
+      CFI_pooled = round(f_pool$CFI, 3),
+      CFI_covariate = round(f_cov$CFI, 3),
+      CFI_multigroup = round(f_mg$CFI, 3),
+      note = "", stringsAsFactors = FALSE)
+  }
+  if (length(rows))
+    print(knitr::kable(do.call(rbind, rows), row.names = FALSE,
+      caption = paste0("Table F7. Pooled fit against (a) infant arm entered as a covariate on ",
+        "every endogenous variable and (b) a configural multi-group model by infant arm. A gain ",
+        "under the covariate version means the arms differ in LEVEL; a gain under multi-group ",
+        "means they differ in STRUCTURE, which is the more serious problem for a pooled path ",
+        "model. Multi-group halves the per-group sample, so read it as indicative.")))
+}
+```
+
+## 16.6 Which explanation wins?
+
+```{r step16-verdict, results='asis'}
+cat(paste0(
+"Read the five tables as a ranked elimination, not as five independent results:\n\n",
+"1. **Table F2b first.** If the wanted parameters are overwhelmingly `~~` ",
+"covariances among the four readouts rather than directed paths, the dependence ",
+"is non-directional. No respecification of arrows will fix it, and the right ",
+"conclusion for the manuscript is that these assays share variance that the ",
+"subclass block does not capture -- which is a substantive finding about the ",
+"measurements, not a modelling failure to apologise for.\n\n",
+"2. **Then F1b.** A pair misfitted in nearly every cell is a structural omission. ",
+"If it is ADCD~~outcome, the two complement readouts share something beyond ",
+"subclass, and M2b was the right idea even if it lost on AIC. If it involves ",
+"FcgR2a~~FcgR3b or either receptor with ADCD, suspect shared assay platform.\n\n",
+"3. **Then F4 and F3.** If CFI_MLR is much better than CFI_ML, or a variable has ",
+"a large `at_floor_pct`, part of the misfit is distributional. Censored features ",
+"should be reported as such; a robust estimator is the remedy, not a different ",
+"structure.\n\n",
+"4. **Then F5 and F6.** Gains under FIML or trimming point at the sample rather ",
+"than the model. Note that FIML is a legitimate remedy; trimming is only a ",
+"diagnostic.\n\n",
+"5. **Then F7.** If multi-group fit is materially better than pooled, the ",
+"maternal-arm cells are internally heterogeneous by infant arm and should be ",
+"stratified or modelled with an interaction. This one has a direct consequence ",
+"for the chapter: every pooled within-maternal-arm analysis in the pathway ",
+"section would inherit the same problem.\n\n",
+"**If none of the five moves the fit**, the honest reading is that a small ",
+"number of highly collinear Luminex readouts measured on one sample at one ",
+"visit do not have the conditional-independence structure a path model needs. ",
+"The regression-based results in Part 2 remain valid -- they make no such ",
+"assumption -- and the branch respecification should be presented as ",
+"mechanistically motivated, with M1's absolute rejection as the empirical claim.\n\n"))
+```

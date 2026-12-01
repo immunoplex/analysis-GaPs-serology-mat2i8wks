@@ -1,0 +1,266 @@
+```{r plotfx-setup, include=FALSE}
+## =============================================================================
+## parts/C1_plot_forensics.Rmd — why does a panel render fewer columns than its
+## data contains?
+## -----------------------------------------------------------------------------
+## A CHILD of C1_arm_contrast.Rmd. It cannot be knitted on its own: the
+## plotting functions it interrogates are defined inside that parent, not in a
+## sourceable .R file. Knit the parent. The preflight chunk below checks this
+## and says so plainly rather than failing on a missing object.
+##
+## WHERE WE ARE, and why this exists
+##
+## Everything upstream is now provably correct, and the audit numbers say so:
+##
+##   * the canonical dataset passes all ten gates
+##   * both scales reach the plot with 46,293 rows and 311 subjects
+##   * the standardized panels compute 53 cells across 10 analytes
+##     (ADCD ADCP ADNP Bmem FcgR2a FcgR3b IgG1 IgG2 IgG3 IgG4)
+##   * every mapped aesthetic -- effect_size, direction, border_size, the
+##     analyte and antigen factor levels -- has ZERO missing values
+##
+## So the rows exist, they carry finite effects, and ggplot has no NA to drop
+## them for. Yet the rendered panel shows a single analyte column. Three further
+## explanations remain, and NONE of them is in the data:
+##
+##   A. ggplot drops the points during scale training -- most plausibly at
+##      scale_size_continuous(), where a value outside `limits` becomes NA and
+##      the point is silently removed. Note a zero-width limits range (every
+##      effect identical) is a special case of this.
+##   B. the figure files on disk are stale -- a cached chunk, or a
+##      figure-html directory not regenerated, so the HTML references PNGs
+##      drawn by an earlier version of the code.
+##   C. the factor levels are present but the discrete scale is being given a
+##      restricted set, so columns are dropped at the axis rather than the geom.
+##
+## ggplot_build() settles A and C outright: it returns exactly the rows ggplot
+## will draw, after every scale has been trained. Comparing its row count with
+## the input row count is the whole question. For B, the figure timestamps are
+## printed.
+##
+## This file writes nothing and changes no analysis. Delete it once resolved.
+## =============================================================================
+```
+
+# Plot forensics {#plotfx}
+
+```{r plotfx-preflight, results='asis'}
+## PRECONDITIONS, checked and reported rather than assumed.
+##
+## The first version referenced `scales` directly and died with
+##     Error: object 'scales' not found
+## which says nothing useful. This file needs objects that only exist once the
+## parent has run its data child and defined its plotting functions, so it now
+## reports exactly what is present and stops with instructions if not.
+.need <- list(
+  dxdata            = "data frame from parts/C1_bubble_data.Rmd",
+  bubble_cfg        = "config record from parts/C1_bubble_data.Rmd",
+  compute_arm_effect = "function defined in C1_arm_contrast.Rmd",
+  plot_arm_effect    = "function defined in C1_arm_contrast.Rmd")
+.have <- vapply(names(.need), function(n) exists(n), logical(1))
+print(knitr::kable(data.frame(object = names(.need),
+                              present = .have,
+                              source = unlist(.need)),
+  row.names = FALSE,
+  caption = "Preconditions for this diagnostic."))
+
+## `scales` is derivable, so recover it rather than failing on it.
+if (!exists("scales")) {
+  if (exists("dxdata") && "standstat" %in% names(dxdata)) {
+    scales <- sort(unique(as.character(dxdata$standstat)), decreasing = TRUE)
+    cat(sprintf("\n`scales` was absent; derived from dxdata: `%s`.\n\n",
+                paste(scales, collapse = "`, `")))
+  } else if (exists("bubble_cfg") && isTRUE(bubble_cfg$have_std)) {
+    scales <- c("untransformed", "standardized")
+    cat("\n`scales` was absent; assumed both scales from bubble_cfg.\n\n")
+  }
+}
+.have2 <- c(.have, scales = exists("scales"))
+
+if (!all(.have2)) {
+  cat(sprintf(paste0("\n> **Missing: `%s`.** This file is a child and cannot ",
+    "run on its own — the plotting functions live in C1_arm_contrast.Rmd and ",
+    "are not sourceable separately. Knit **C1_arm_contrast.Rmd**, which ",
+    "includes this file after its data child and its function definitions.\n\n"),
+    paste(names(.have2)[!.have2], collapse = "`, `")))
+  knitr::knit_exit()
+}
+cat("\nAll preconditions met.\n\n")
+```
+
+
+```{r plotfx-pick, results='asis'}
+## One standardized panel, chosen as the simplest complete case.
+.fx_scale <- if ("standardized" %in% scales) "standardized" else scales[1]
+.fx_visit <- bubble_cfg$visits[1]
+
+.sel <- dxdata$visit_name == .fx_visit & dxdata$standstat == .fx_scale
+.fx_in <- dxdata[.sel, c("subject_accession","antigen","analyte","arm_name",
+                         "log_assay_value")]
+cat(sprintf("Panel under test: **%s / %s / all infants** — %d input rows.\n\n",
+            .fx_scale, .fx_visit, nrow(.fx_in)))
+
+.fx_st <- compute_arm_effect(data = .fx_in, standstat = .fx_scale)
+cat(sprintf("`compute_arm_effect()` returns **%d rows**, %d antigens x %d analytes.\n\n",
+            nrow(.fx_st), dplyr::n_distinct(as.character(.fx_st$antigen)),
+            dplyr::n_distinct(as.character(.fx_st$analyte))))
+```
+
+## 1. The exact frame handed to ggplot
+
+```{r plotfx-frame, results='asis'}
+.show <- .fx_st
+.show$abs_effect <- abs(.show$effect_size)
+.cols <- intersect(c("antigen","analyte","n_TT","n_TdaP","effect_size",
+                     "abs_effect","direction","p_value","p_adj","significant"),
+                   names(.show))
+print(knitr::kable(.show[, .cols], row.names = FALSE, digits = 4,
+  caption = paste0("Every row that will be passed to ggplot. If a column is ",
+    "missing from the rendered panel, its rows are here and the loss happens ",
+    "later.")))
+
+cat("\n**Factor levels actually carried:**\n\n")
+cat(sprintf("- analyte (%d): `%s`\n", nlevels(factor(.fx_st$analyte)),
+            paste(levels(factor(.fx_st$analyte)), collapse = "`, `")))
+cat(sprintf("- antigen (%d): `%s`\n\n", nlevels(factor(.fx_st$antigen)),
+            paste(levels(factor(.fx_st$antigen)), collapse = "`, `")))
+
+cat(sprintf("- `abs(effect_size)` range: **%.4f to %.4f**; %d distinct values\n\n",
+            min(.show$abs_effect, na.rm = TRUE), max(.show$abs_effect, na.rm = TRUE),
+            dplyr::n_distinct(round(.show$abs_effect, 6))))
+if (isTRUE(all.equal(min(.show$abs_effect, na.rm = TRUE),
+                     max(.show$abs_effect, na.rm = TRUE))))
+  cat("> **Zero-width size range.** Every effect is the same magnitude, so ",
+      "`scale_size_continuous(limits = range(...))` has identical lower and ",
+      "upper bounds. That is degenerate and can drop every point.\n\n", sep = "")
+```
+
+## 2. What ggplot will actually draw — `ggplot_build()`
+
+🧭 *This is the decisive test. `ggplot_build()` runs the whole pipeline — stat,
+scale training, position — and returns the rows that will be rendered. If it
+returns fewer rows than the frame above, a scale removed them, and the column
+count in the output tells us which.*
+
+```{r plotfx-build, results='asis'}
+.fx_p <- plot_arm_effect(data = .fx_in, standstat = .fx_scale)
+.bld  <- tryCatch(ggplot2::ggplot_build(.fx_p), error = function(e) e)
+
+if (inherits(.bld, "error")) {
+  cat("> **`ggplot_build()` errored:** ", conditionMessage(.bld), "\n\n", sep = "")
+} else {
+  .ld <- .bld$data[[1]]
+  cat(sprintf("Input rows: **%d**. Rows ggplot will draw: **%d**.\n\n",
+              nrow(.fx_st), nrow(.ld)))
+  if (nrow(.ld) < nrow(.fx_st)) {
+    cat(sprintf(paste0("> **%d row(s) removed during scale training.** That is ",
+      "the fault. The columns below show which aesthetic came back NA.\n\n"),
+      nrow(.fx_st) - nrow(.ld)))
+  } else {
+    cat("> **No rows removed.** ggplot will draw every cell, so the rendered ",
+        "panel should show all columns. If it does not, the figure on disk is ",
+        "stale — see section 4.\n\n", sep = "")
+  }
+  .na_cols <- vapply(.ld, function(z) sum(is.na(z)), integer(1))
+  .na_cols <- .na_cols[.na_cols > 0]
+  if (length(.na_cols))
+    print(knitr::kable(data.frame(aesthetic = names(.na_cols),
+                                  n_NA = as.integer(.na_cols)),
+      row.names = FALSE,
+      caption = "Built layer columns containing NA. `size` NA means a value fell outside the size scale's limits."))
+  else cat("No NA in any built aesthetic.\n\n")
+
+  ## what the discrete axes were trained on
+  .xs <- tryCatch(.bld$layout$panel_params[[1]]$x$get_labels(),
+                  error = function(e) NULL)
+  .ys <- tryCatch(.bld$layout$panel_params[[1]]$y$get_labels(),
+                  error = function(e) NULL)
+  cat(sprintf("\n- x axis (analyte) labels trained: **%d** — `%s`\n",
+              length(.xs), paste(.xs, collapse = "`, `")))
+  cat(sprintf("- y axis (antigen) labels trained: **%d** — `%s`\n\n",
+              length(.ys), paste(.ys, collapse = "`, `")))
+  if (length(.xs) && length(.xs) < nlevels(factor(.fx_st$analyte)))
+    cat("> **The x scale trained on fewer labels than the data has levels.** ",
+        "Columns are being lost at the axis, not the geom.\n\n", sep = "")
+}
+```
+
+## 3. A minimal plot, with no custom scales
+
+🧭 *Strips every scale, theme and manual palette from `plot_arm_effect()`. If
+this renders all columns and the real plot does not, the fault is in one of the
+removed layers, and section 2 will have named it.*
+
+```{r plotfx-minimal, fig.width=8, fig.height=5}
+ggplot2::ggplot(.fx_st, ggplot2::aes(x = analyte, y = antigen)) +
+  ggplot2::geom_point(ggplot2::aes(size = abs(effect_size)),
+                      shape = 21, fill = "grey60", colour = "black") +
+  ggplot2::labs(title = sprintf("MINIMAL: %s / %s — no custom scales",
+                                .fx_scale, .fx_visit)) +
+  ggplot2::theme_bw() +
+  ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 60, hjust = 1))
+```
+
+```{r plotfx-minimal-fixedsize, fig.width=8, fig.height=5}
+## Size removed entirely: every cell one fixed size. This CANNOT lose a column
+## for a scale reason, so it shows the true grid the data supports.
+ggplot2::ggplot(.fx_st, ggplot2::aes(x = analyte, y = antigen)) +
+  ggplot2::geom_point(size = 4, shape = 21, fill = "steelblue", colour = "black") +
+  ggplot2::labs(title = sprintf("MINIMAL, FIXED SIZE: %s / %s — the grid the data supports",
+                                .fx_scale, .fx_visit)) +
+  ggplot2::theme_bw() +
+  ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 60, hjust = 1))
+```
+
+## 4. The real plot, and whether the file on disk is current
+
+```{r plotfx-real, fig.width=9, fig.height=6}
+.fx_p
+```
+
+```{r plotfx-files, results='asis'}
+## Stale figures are explanation B: a cached chunk or an unrefreshed
+## figure-html directory means the HTML points at PNGs drawn by older code.
+.fig_dirs <- Filter(dir.exists, c("C1_arm_contrast_files/figure-html",
+                                  "figure-html", knitr::opts_chunk$get("fig.path")))
+if (!length(.fig_dirs)) {
+  cat("*No figure directory found from the working directory; check manually.*\n\n")
+} else {
+  .ff <- list.files(.fig_dirs[1], pattern = "\\.png$", full.names = TRUE)
+  if (!length(.ff)) cat("*No PNGs in", .fig_dirs[1], "*\n\n") else {
+    .fi <- file.info(.ff)
+    .tab <- data.frame(file = basename(rownames(.fi)),
+                       size_kb = round(.fi$size / 1024, 1),
+                       modified = format(.fi$mtime, "%Y-%m-%d %H:%M:%S"),
+                       stringsAsFactors = FALSE)
+    .tab <- .tab[order(.tab$file), ]
+    print(knitr::kable(.tab, row.names = FALSE,
+      caption = paste0("Figure files on disk. Every one should carry this run's ",
+        "timestamp. Any older file is being reused, which would explain a panel ",
+        "that does not match its own data.")))
+    .stale <- sum(.fi$mtime < (Sys.time() - as.difftime(30, units = "mins")))
+    if (.stale > 0)
+      cat(sprintf(paste0("\n> **%d figure file(s) are more than 30 minutes old.** ",
+        "They were not regenerated by this run. Delete the figure directory and ",
+        "the knitr cache, then re-knit:\n\n```\nunlink(\"%s\", recursive = TRUE)\n",
+        "unlink(\"C1_arm_contrast_cache\", recursive = TRUE)\n```\n\n"),
+        .stale, .fig_dirs[1]))
+    else
+      cat("\nAll figure files carry this run's timestamp; none is stale.\n\n")
+  }
+}
+cat(sprintf("\nknitr cache is **%s**.\n\n",
+            if (isTRUE(knitr::opts_chunk$get("cache"))) "ON — a cached chunk will not redraw its figures" else "off"))
+```
+
+## 5. How to read this
+
+| Section | If it shows | Then |
+|---|---|---|
+| 1 | fewer than 10 analyte levels | the loss is in `compute_arm_effect()`, upstream of any plotting |
+| 1 | a zero-width `abs(effect_size)` range | the size scale is degenerate; remove `limits` from `scale_size_continuous()` |
+| 2 | built rows < input rows | a scale dropped them; the NA table names the aesthetic |
+| 2 | x axis trained on fewer labels than levels | columns lost at the axis, not the geom |
+| 3 | minimal plots show all columns, real plot does not | the fault is in a scale/theme layer of `plot_arm_effect()` |
+| 3 | minimal plots ALSO show one column | the frame is not what section 1 reports — check for a second `compute_arm_effect` definition shadowing the first |
+| 4 | figure files older than this run | stale figures. Clear the figure directory and cache and re-knit |

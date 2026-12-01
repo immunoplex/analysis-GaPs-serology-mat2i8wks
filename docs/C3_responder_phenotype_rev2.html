@@ -1,0 +1,4664 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+<meta name="author" content="Scot Zens and Anja Saso" />
+
+<meta name="date" content="2026-09-22" />
+
+<title>Phase 08 (Part A, rev2) — Within-Arm Rise-Responder Status and Its Pre-Vaccination Determinants</title>
+
+<script src="site_libs/header-attrs-2.31/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/readable.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/default.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">GaPs Mat→Infant Serology</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Overview</a>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Data &amp; Methods
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="C0_data_harmonisation.html">C0 · Data Harmonisation &amp; IgG Standardisation</a>
+    </li>
+  </ul>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Results
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="C1_arm_contrast.html">C1 · Arm Contrast (Results A)</a>
+    </li>
+    <li>
+      <a href="C2_antibody_chain.html">C2 · Antibody Chain (Results B)</a>
+    </li>
+    <li>
+      <a href="C3_responder_phenotype.html">C3 · Responder Phenotype (Results C)</a>
+    </li>
+    <li>
+      <a href="#">─── Forward Prediction (Results D–E) ───</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_PTNA.html">C4 · PTNA prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_SBA.html">C4 · SBA prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_WTIgG.html">C4 · WT IgG prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction.html">C4 · Interaction &amp; Deming</a>
+    </li>
+    <li>
+      <a href="C5_concurrent_models.html">C5 · Concurrent Models (Results F)</a>
+    </li>
+    <li>
+      <a href="C6_responder_in_model.html">C6 · Responder in Model (Results J)</a>
+    </li>
+    <li>
+      <a href="C7_effector_pathway.html">C7 · Effector Pathway (Results H)</a>
+    </li>
+    <li>
+      <a href="C8_subclass_balance.html">C8 · Subclass Balance (Results I)</a>
+    </li>
+    <li>
+      <a href="CK_block_ladder.html">CK · Block Ladder (Results K)</a>
+    </li>
+  </ul>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Phase 08 (Part A, rev2) — Within-Arm
+Rise-Responder Status and Its Pre-Vaccination Determinants</h1>
+<h3 class="subtitle"><p>A3 rev2 (comments C19–C22). Three changes from
+rev1: (1) responder status is scored from the RISE between the
+pre-vaccination and delivery draws rather than their average, so
+pre-vaccination serology is a genuinely antecedent predictor; (2) the
+predictor pool drops the total IgG, IgG1 and IgG3 of the defining
+antigens (PT/FHA/PRN) and adds FIM, DT, TT and IPV in full with their
+subclasses and effector functions; (3) the clinical screen uses the
+repaired logistic null-model refit and BH-adjusted q-values. A
+specification ladder isolates the effect of each change.</p></h3>
+<h4 class="author">Scot Zens and Anja Saso</h4>
+<h4 class="date">2026-09-22</h4>
+
+</div>
+
+
+<pre class="r"><code># Gate the whole document on the helper version. This check is deliberately at
+# the top: a stale helpers file previously failed part-way through the run, at
+# the first call to a newly added function, after ~40 chunks of work.
+if (exists(&quot;require_c3_helpers&quot;, mode = &quot;function&quot;)) {
+  require_c3_helpers(
+    min_version = &quot;2026-09-22e&quot;,
+    needed = c(&quot;build_maternal_delta_responder_class&quot;,
+               &quot;build_maternal_adjusted_responder_class&quot;,
+               &quot;maternal_delta_matrix&quot;, &quot;maternal_adjusted_matrix&quot;,
+               &quot;build_predictor_exclusions&quot;, &quot;classify_antigen_group&quot;,
+               &quot;describe_predictor_pool&quot;, &quot;general_factor_test&quot;,
+               &quot;ceiling_decomposition&quot;,
+               &quot;fig_response_panel&quot;, &quot;fig_ceiling_panel&quot;, &quot;compose_figure4&quot;,
+               &quot;.null_glm_same_rows&quot;))
+} else {
+  stop(&quot;Stale R/C3_responder_helpers.R on the search path: it predates the &quot;,
+       &quot;version stamp (2026-09-22c or earlier). Replace the copy in your &quot;,
+       &quot;project&#39;s R/ directory with the current file and restart the R session.&quot;,
+       call. = FALSE)
+}
+cat(sprintf(&quot;Engine check passed: `C3_responder_helpers.R` version %s.\n\n&quot;,
+            C3_HELPERS_VERSION))</code></pre>
+<p>Engine check passed: <code>C3_responder_helpers.R</code> version
+2026-09-22e.</p>
+<hr />
+<div id="part-0-what-changed-from-rev1-and-why" class="section level1">
+<h1>Part 0 — What changed from rev1, and why</h1>
+<p><strong>(1) The outcome is now the rise, not the average.</strong>
+rev1 scored each mother as the mean Blom-z of PT/FHA/PRN total IgG
+<em>averaged across</em> <code>PregEarly</code> and
+<code>MatBirth</code>. Pre-vaccination serology therefore contributed to
+about half of the outcome it was used to predict, which weakened the
+“detectable before vaccination” claim and made the TT result close to
+tautological. rev2 scores the <strong>log10 fold-rise</strong>
+<code>MatBirth − PregEarly</code> per defining antigen,
+Blom-standardises within arm, and clusters on that. The outcome is now a
+vaccine-response quantity and the pre-vaccination draw is strictly
+antecedent to it. Because <code>log_assay_value</code> is log10, the
+delta <em>is</em> a log10 fold-change, which also aligns the unit with
+the fold-change convention requested under A1 (C15).</p>
+<p><strong>(2) The predictor pool is rebuilt around antigen
+class.</strong> rev1 excluded only the three defining <em>total IgG</em>
+measures, leaving their IgG1 and IgG3 in the pool — the subclasses that
+carry most of the total-IgG signal. Every feature selected by the rev1
+within-Tdap-IPV models was a PT/FHA/PRN feature, so the “independent
+signature” was largely same-antigen information. rev2 drops
+<strong>PT/FHA/PRN × {IgG, IgG1, IgG3}</strong> and retains:</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Antigen class</th>
+<th>Antigens</th>
+<th>Rationale</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>pertussis_vaccine</code></td>
+<td>PT, FHA, PRN</td>
+<td>defining antigens; only non-IgG/IgG1/IgG3 analytes retained</td>
+</tr>
+<tr class="even">
+<td><code>pertussis_nonvaccine</code></td>
+<td>FIM</td>
+<td>pertussis-related but <strong>not</strong> a vaccine component — the
+cleanest test of pre-existing pertussis immunity</td>
+</tr>
+<tr class="odd">
+<td><code>nonpertussis_shared</code></td>
+<td>TT</td>
+<td>tetanus toxoid, a component of <strong>both</strong> arms’
+vaccines</td>
+</tr>
+<tr class="even">
+<td><code>nonpertussis_tdap</code></td>
+<td>DT, IPV1–3</td>
+<td>Tdap-IPV components, non-pertussis</td>
+</tr>
+</tbody>
+</table>
+<p><strong>IPV is retained</strong> (<code>include_ipv: TRUE</code>),
+kept in its own antigen class so its contribution reads separately. The
+first rev2 run settled this empirically: the non-pertussis antigens (DT
+and IPV together) carried the <strong>largest</strong> share of the
+pre-vaccination coefficient mass — 45.1% in Tdap-IPV against 6.1% for
+FIM. Excluding IPV would have suppressed the single most informative
+feature of the result, which is that the surviving signature is
+<em>not</em> pertussis-specific. The antigen-class breakdown (Table C4)
+is therefore the point of the pool, not a diagnostic on the way to a
+cleaner one.</p>
+<p><strong>(3) The clinical screen is repaired and corrected for
+multiplicity.</strong> The logistic branches of <code>fit_one()</code>
+and <code>run_multi()</code> refit their null model with
+<code>update(m, . ~ 1)</code>, which restored rows the covariate had
+dropped, so <code>nobs</code> disagreed, <code>anova()</code> errored,
+and every class p-value came back NA — meaning nothing could ever be
+selected. <code>run_clinical_screen()</code> now also returns BH
+q-values across the covariate family, with correction applied over
+unique covariates (best form) rather than over every row.</p>
+<div id="what-this-specification-cannot-do" class="section level2">
+<h2>What this specification cannot do</h2>
+<p>The rev1 headline — pre-vaccination <strong>PRN IgG1</strong> as the
+leading feature — is by construction unavailable here, because PRN IgG1
+is now excluded. That result is not refuted by rev2; it is simply
+outside this model’s predictor pool. Spec S1 below retains it as a
+reference so both can be reported side by side, and the manuscript
+should present them as answering different questions: “what is the
+strongest pre-vaccination correlate of pertussis-antibody standing” (S1)
+versus “is there pre-vaccination signal beyond the defining antigens’
+dominant subclasses” (S3).</p>
+</div>
+<div id="regression-to-the-mean-read-before-interpreting"
+class="section level2">
+<h2>Regression to the mean — read before interpreting</h2>
+<p>Regressing a change score on its own baseline induces a negative
+association through mathematical coupling, even under the null. The
+artefact’s direction is <strong>high baseline → smaller rise</strong>.
+Therefore:</p>
+<ul>
+<li>a <strong>positive</strong> baseline → High-rise association is
+<em>conservative</em>, running against the artefact;</li>
+<li>a <strong>negative</strong> one must not be interpreted without a
+coupling-aware sensitivity analysis.</li>
+</ul>
+<p>Dropping PT/FHA/PRN IgG/IgG1/IgG3 substantially weakens the coupling
+(the retained predictors are different analytes, or different antigens
+entirely), but PRN_IgG2 and PRN_ADCD still correlate with PRN total IgG.
+The diagnostic in Part 3 quantifies this directly.</p>
+<hr />
+</div>
+</div>
+<div id="part-1-construct-does-the-rise-behave-as-a-vaccine-response"
+class="section level1">
+<h1>Part 1 — Construct: does the rise behave as a vaccine response?</h1>
+<pre class="r"><code>RESP_FEATS &lt;- params$responder_features
+V_FROM &lt;- params$visit_from; V_TO &lt;- params$visit_to
+
+arm_tbl   &lt;- subject_maternal_arm(data_raw)
+data_arms &lt;- list(
+  TdaP = dplyr::filter(data_raw, arm_name == &quot;TdaP&quot;),
+  TT   = dplyr::filter(data_raw, arm_name == &quot;TT&quot;))</code></pre>
+<pre class="r"><code># Raw log10 fold-rise per mother x defining antigen, by arm. This is the
+# construct-validity check: Tdap-IPV recipients should rise, TT should not.
+dl &lt;- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  x &lt;- maternal_delta_long(data_arms[[a]], V_FROM, V_TO, RESP_FEATS)
+  if (!nrow(x)) return(NULL)
+  x$arm_name &lt;- a; x
+}))
+
+if (nrow(dl)) {
+  tb &lt;- dl %&gt;%
+    dplyr::group_by(arm_name, feature) %&gt;%
+    dplyr::summarise(
+      n              = dplyr::n(),
+      median_log10   = round(stats::median(delta_log10, na.rm = TRUE), 3),
+      median_fold    = round(10^stats::median(delta_log10, na.rm = TRUE), 2),
+      iqr_fold_lo    = round(10^stats::quantile(delta_log10, .25, na.rm = TRUE), 2),
+      iqr_fold_hi    = round(10^stats::quantile(delta_log10, .75, na.rm = TRUE), 2),
+      pct_rising     = round(100 * mean(delta_log10 &gt; 0, na.rm = TRUE), 1),
+      p_signed_rank  = tryCatch(signif(stats::wilcox.test(delta_log10)$p.value, 3),
+                                error = function(e) NA_real_),
+      .groups = &quot;drop&quot;)
+  print(knitr::kable(tb,
+    caption = paste0(&quot;Table R1. Raw log10 fold-rise from &quot;, V_FROM, &quot; to &quot;, V_TO,
+      &quot; per defining antigen, by arm. `median_fold` is the back-transformed &quot;,
+      &quot;fold-change; `pct_rising` is the percentage of mothers with any increase. &quot;,
+      &quot;A vaccine-response construct should show a clear rise in Tdap-IPV and &quot;,
+      &quot;little or none in TT.&quot;)))
+
+  # Between-arm test on the rise itself
+  cmp &lt;- dl %&gt;% dplyr::group_by(feature) %&gt;%
+    dplyr::summarise(
+      p_arm_diff = tryCatch(signif(stats::wilcox.test(delta_log10 ~ arm_name)$p.value, 3),
+                            error = function(e) NA_real_), .groups = &quot;drop&quot;)
+  print(knitr::kable(cmp,
+    caption = &quot;Table R1b. Between-arm comparison of the log10 fold-rise (Wilcoxon rank-sum).&quot;))
+}</code></pre>
+<table>
+<caption>Table R1. Raw log10 fold-rise from PregEarly to MatBirth per
+defining antigen, by arm. <code>median_fold</code> is the
+back-transformed fold-change; <code>pct_rising</code> is the percentage
+of mothers with any increase. A vaccine-response construct should show a
+clear rise in Tdap-IPV and little or none in TT.</caption>
+<colgroup>
+<col width="9%" />
+<col width="8%" />
+<col width="4%" />
+<col width="13%" />
+<col width="12%" />
+<col width="12%" />
+<col width="12%" />
+<col width="11%" />
+<col width="14%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">arm_name</th>
+<th align="left">feature</th>
+<th align="right">n</th>
+<th align="right">median_log10</th>
+<th align="right">median_fold</th>
+<th align="right">iqr_fold_lo</th>
+<th align="right">iqr_fold_hi</th>
+<th align="right">pct_rising</th>
+<th align="right">p_signed_rank</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">FHA_IgG</td>
+<td align="right">153</td>
+<td align="right">0.015</td>
+<td align="right">1.03</td>
+<td align="right">0.89</td>
+<td align="right">1.18</td>
+<td align="right">56.9</td>
+<td align="right">0.271</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">PRN_IgG</td>
+<td align="right">153</td>
+<td align="right">0.006</td>
+<td align="right">1.01</td>
+<td align="right">0.82</td>
+<td align="right">1.20</td>
+<td align="right">52.9</td>
+<td align="right">0.790</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">PT_IgG</td>
+<td align="right">153</td>
+<td align="right">-0.004</td>
+<td align="right">0.99</td>
+<td align="right">0.86</td>
+<td align="right">1.22</td>
+<td align="right">49.0</td>
+<td align="right">0.567</td>
+</tr>
+<tr class="even">
+<td align="left">TdaP</td>
+<td align="left">FHA_IgG</td>
+<td align="right">130</td>
+<td align="right">1.213</td>
+<td align="right">16.34</td>
+<td align="right">5.67</td>
+<td align="right">47.00</td>
+<td align="right">95.4</td>
+<td align="right">0.000</td>
+</tr>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="left">PRN_IgG</td>
+<td align="right">130</td>
+<td align="right">1.563</td>
+<td align="right">36.58</td>
+<td align="right">11.65</td>
+<td align="right">96.73</td>
+<td align="right">95.4</td>
+<td align="right">0.000</td>
+</tr>
+<tr class="even">
+<td align="left">TdaP</td>
+<td align="left">PT_IgG</td>
+<td align="right">130</td>
+<td align="right">1.078</td>
+<td align="right">11.96</td>
+<td align="right">4.36</td>
+<td align="right">30.57</td>
+<td align="right">95.4</td>
+<td align="right">0.000</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Table R1b. Between-arm comparison of the log10 fold-rise
+(Wilcoxon rank-sum).</caption>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="right">p_arm_diff</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">FHA_IgG</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG</td>
+<td align="right">0</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG</td>
+<td align="right">0</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>if (nrow(dl)) {
+  ggplot(dl, aes(arm_name, delta_log10, fill = arm_name)) +
+    geom_hline(yintercept = 0, linetype = &quot;dashed&quot;, color = &quot;grey50&quot;) +
+    geom_violin(alpha = .5, color = NA) +
+    geom_boxplot(width = .16, outlier.size = .5) +
+    facet_wrap(~ feature, nrow = 1) +
+    scale_fill_manual(values = c(TdaP = &quot;#1b5aa0&quot;, TT = &quot;#c0297a&quot;), guide = &quot;none&quot;) +
+    labs(x = NULL, y = expression(log[10]~fold-rise~(delivery - pre-vaccination))) +
+    theme_bw(base_size = 10)
+}</code></pre>
+<div class="figure">
+<img src="C3_responder_phenotype_rev2_files/figure-html/delta-construct-fig-1.png" alt="Figure R1. Distribution of the log10 fold-rise from the pre-vaccination to the delivery draw, by arm and defining antigen. The dashed line at zero is no change." width="672" />
+<p class="caption">
+Figure R1. Distribution of the log10 fold-rise from the pre-vaccination
+to the delivery draw, by arm and defining antigen. The dashed line at
+zero is no change.
+</p>
+</div>
+<p><strong>How to read this.</strong> If TT shows essentially no rise,
+the TT arm becomes a genuine negative control for the whole analysis:
+any pre-vaccination predictor of “rise” in TT is measuring noise or
+regression to the mean, which calibrates how much of the Tdap-IPV signal
+to believe. This is a stronger use of the TT arm than rev1 could
+support, and it is the main analytic payoff of the delta score.</p>
+<hr />
+</div>
+<div id="part-2-the-specification-ladder" class="section level1">
+<h1>Part 2 — The specification ladder</h1>
+<p>Three specifications, each run within each arm, so the effect of each
+design change is separable rather than confounded with the others.</p>
+<table>
+<colgroup>
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Spec</th>
+<th>Responder score</th>
+<th>Predictor pool</th>
+<th>Predictor draws</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>S1</strong></td>
+<td>average (rev1)</td>
+<td>exclude 3 defining total IgG only</td>
+<td><code>PregEarly</code> + <code>MatBirth</code></td>
+<td>rev1 reference</td>
+</tr>
+<tr class="even">
+<td><strong>S2</strong></td>
+<td><strong>rise</strong></td>
+<td>exclude 3 defining total IgG only</td>
+<td><code>PregEarly</code> only</td>
+<td>isolates the effect of the delta outcome</td>
+</tr>
+<tr class="odd">
+<td><strong>S3</strong></td>
+<td><strong>rise</strong></td>
+<td><strong>restricted by antigen class</strong></td>
+<td><code>PregEarly</code> only</td>
+<td><strong>primary</strong></td>
+</tr>
+</tbody>
+</table>
+<p>For S2 and S3 the predictors are restricted to the pre-vaccination
+draw. This is not a stylistic choice: with a delta outcome, including
+the <code>MatBirth</code> draw among the predictors is circular by
+construction, since <code>MatBirth</code> is one of the two terms in the
+outcome.</p>
+<pre class="r"><code># --- S1: rev1 average-score class (reference) ---
+cls_avg &lt;- lapply(data_arms, function(d)
+  build_maternal_responder_class(d, params$maternal_visits, RESP_FEATS,
+                                 breadth_thresh = params$breadth_thresh,
+                                 has_cluster = has_cluster))
+
+# --- S2/S3/S4: rise class (raw delta) ---
+cls_delta &lt;- lapply(data_arms, function(d)
+  build_maternal_delta_responder_class(d, V_FROM, V_TO, RESP_FEATS,
+                                       min_features = params$min_delta_features,
+                                       has_cluster = has_cluster))
+
+# --- S5: baseline-ADJUSTED response class (coupling-free) ---
+# Required rather than optional: the first rev2 run showed the pre-vaccination
+# signature runs almost entirely in the &quot;higher baseline -&gt; smaller rise&quot;
+# direction, which is the same direction as the coupling artefact, so a raw
+# delta outcome cannot separate a biological ceiling from the artefact.
+cls_adj &lt;- lapply(data_arms, function(d)
+  build_maternal_adjusted_responder_class(d, V_FROM, V_TO, RESP_FEATS,
+                                          min_features = params$min_delta_features,
+                                          has_cluster = has_cluster))
+
+for (a in names(cls_delta)) {
+  cls_avg[[a]]$arm_name   &lt;- a
+  cls_delta[[a]]$arm_name &lt;- a
+  cls_adj[[a]]$arm_name   &lt;- a
+}</code></pre>
+<pre class="r"><code>sm &lt;- dplyr::bind_rows(lapply(names(cls_delta), function(a) data.frame(
+  arm = a,
+  n_avg   = nrow(cls_avg[[a]]),
+  low_avg = sum(cls_avg[[a]]$responder == &quot;Low&quot;),
+  high_avg= sum(cls_avg[[a]]$responder == &quot;High&quot;),
+  method_avg = unique(as.character(cls_avg[[a]]$method))[1],
+  n_delta = nrow(cls_delta[[a]]),
+  low_delta = sum(cls_delta[[a]]$responder == &quot;Low&quot;),
+  high_delta= sum(cls_delta[[a]]$responder == &quot;High&quot;),
+  method_delta = unique(as.character(cls_delta[[a]]$method))[1],
+  stringsAsFactors = FALSE)))
+print(knitr::kable(sm,
+  caption = &quot;Table R2. Class sizes and classification method under the average (rev1) and rise (rev2) score definitions, by arm. Mothers lacking a complete draw pair on at least the required number of defining features are unclassifiable under the rise definition, so n_delta may be lower than n_avg.&quot;))</code></pre>
+<table>
+<caption>Table R2. Class sizes and classification method under the
+average (rev1) and rise (rev2) score definitions, by arm. Mothers
+lacking a complete draw pair on at least the required number of defining
+features are unclassifiable under the rise definition, so n_delta may be
+lower than n_avg.</caption>
+<colgroup>
+<col width="6%" />
+<col width="7%" />
+<col width="9%" />
+<col width="11%" />
+<col width="13%" />
+<col width="9%" />
+<col width="12%" />
+<col width="13%" />
+<col width="16%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">arm</th>
+<th align="right">n_avg</th>
+<th align="right">low_avg</th>
+<th align="right">high_avg</th>
+<th align="left">method_avg</th>
+<th align="right">n_delta</th>
+<th align="right">low_delta</th>
+<th align="right">high_delta</th>
+<th align="left">method_delta</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="right">130</td>
+<td align="right">80</td>
+<td align="right">50</td>
+<td align="left">PAM</td>
+<td align="right">130</td>
+<td align="right">38</td>
+<td align="right">92</td>
+<td align="left">PAM-delta</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="right">153</td>
+<td align="right">74</td>
+<td align="right">79</td>
+<td align="left">PAM</td>
+<td align="right">153</td>
+<td align="right">70</td>
+<td align="right">83</td>
+<td align="left">PAM-delta</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code># Concordance between the two outcome definitions
+for (a in names(cls_delta)) {
+  m &lt;- merge(cls_avg[[a]][, c(&quot;subject_accession&quot;, &quot;responder&quot;)],
+             cls_delta[[a]][, c(&quot;subject_accession&quot;, &quot;responder&quot;)],
+             by = &quot;subject_accession&quot;, suffixes = c(&quot;_avg&quot;, &quot;_rise&quot;))
+  if (!nrow(m)) next
+  tab &lt;- table(average = m$responder_avg, rise = m$responder_rise)
+  print(knitr::kable(as.data.frame.matrix(tab),
+    caption = sprintf(&quot;Table R2-%s. Average-score class vs rise-score class, %s mothers (n = %d overlapping).&quot;, a, a, nrow(m))))
+  cat(sprintf(&quot;\n**%s:** %.1f%% agreement between the two definitions (Cohen&#39;s kappa %s).\n\n&quot;,
+              a, 100 * mean(as.character(m$responder_avg) == as.character(m$responder_rise)),
+              tryCatch({
+                po &lt;- mean(as.character(m$responder_avg) == as.character(m$responder_rise))
+                pe &lt;- sum((table(m$responder_avg)/nrow(m)) * (table(m$responder_rise)/nrow(m)))
+                sprintf(&quot;%.2f&quot;, (po - pe)/(1 - pe))
+              }, error = function(e) &quot;n/a&quot;)))
+}</code></pre>
+<table>
+<caption>Table R2-TdaP. Average-score class vs rise-score class, TdaP
+mothers (n = 130 overlapping).</caption>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="right">Low</th>
+<th align="right">High</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Low</td>
+<td align="right">20</td>
+<td align="right">60</td>
+</tr>
+<tr class="even">
+<td align="left">High</td>
+<td align="right">18</td>
+<td align="right">32</td>
+</tr>
+</tbody>
+</table>
+<p><strong>TdaP:</strong> 40.0% agreement between the two definitions
+(Cohen’s kappa -0.10).</p>
+<table>
+<caption>Table R2-TT. Average-score class vs rise-score class, TT
+mothers (n = 153 overlapping).</caption>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="right">Low</th>
+<th align="right">High</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Low</td>
+<td align="right">38</td>
+<td align="right">36</td>
+</tr>
+<tr class="even">
+<td align="left">High</td>
+<td align="right">32</td>
+<td align="right">47</td>
+</tr>
+</tbody>
+</table>
+<p><strong>TT:</strong> 55.6% agreement between the two definitions
+(Cohen’s kappa 0.11).</p>
+<p>A low agreement here is expected and is the point: “high absolute
+pertussis antibody across pregnancy” and “large rise after vaccination”
+are different phenotypes. Mothers with high pre-vaccination titres can
+rise little while still ranking High on the average score.</p>
+<hr />
+</div>
+<div id="part-3-regression-to-the-mean-diagnostic"
+class="section level1">
+<h1>Part 3 — Regression-to-the-mean diagnostic</h1>
+<pre class="r"><code>rtm &lt;- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  Z &lt;- maternal_delta_matrix(data_arms[[a]], V_FROM, V_TO, RESP_FEATS)
+  D &lt;- attr(Z, &quot;raw_delta&quot;)
+  if (is.null(D) || !nrow(D)) return(NULL)
+  base &lt;- data_arms[[a]] %&gt;%
+    dplyr::filter(visit_name == V_FROM, as.character(feature) %in% RESP_FEATS) %&gt;%
+    dplyr::group_by(subject_accession, feature) %&gt;%
+    dplyr::summarise(baseline = mean(log_assay_value, na.rm = TRUE), .groups = &quot;drop&quot;)
+  fcols &lt;- setdiff(names(D), &quot;subject_accession&quot;)
+  dl2 &lt;- tidyr::pivot_longer(D, dplyr::all_of(fcols), names_to = &quot;feature&quot;,
+                             values_to = &quot;delta&quot;)
+  m &lt;- dplyr::inner_join(dl2, base, by = c(&quot;subject_accession&quot;, &quot;feature&quot;))
+  m %&gt;% dplyr::group_by(feature) %&gt;%
+    dplyr::summarise(
+      n = sum(is.finite(delta) &amp; is.finite(baseline)),
+      r_baseline_delta = round(stats::cor(baseline, delta, use = &quot;complete.obs&quot;,
+                                          method = &quot;spearman&quot;), 3),
+      .groups = &quot;drop&quot;) %&gt;%
+    dplyr::mutate(arm_name = a)
+}))
+
+if (!is.null(rtm) &amp;&amp; nrow(rtm)) {
+  print(knitr::kable(rtm[, c(&quot;arm_name&quot;, &quot;feature&quot;, &quot;n&quot;, &quot;r_baseline_delta&quot;)],
+    caption = paste0(&quot;Table R3. Spearman correlation between the pre-vaccination level of each &quot;,
+      &quot;defining antigen and its own subsequent log10 fold-rise, by arm. Strong NEGATIVE values &quot;,
+      &quot;indicate mathematical coupling / regression to the mean and set the scale of the artefact &quot;,
+      &quot;that any baseline predictor of the rise must be read against.&quot;)))
+  cat(&quot;\nThese correlations are the *within-antigen* coupling. Predictors in spec S3 are &quot;,
+      &quot;different analytes or different antigens, so their exposure to the artefact is weaker &quot;,
+      &quot;than this — but a negative-coefficient feature in S3 that shares its antigen with a &quot;,
+      &quot;defining feature should still be treated with caution.\n\n&quot;)
+}</code></pre>
+<table>
+<caption>Table R3. Spearman correlation between the pre-vaccination
+level of each defining antigen and its own subsequent log10 fold-rise,
+by arm. Strong NEGATIVE values indicate mathematical coupling /
+regression to the mean and set the scale of the artefact that any
+baseline predictor of the rise must be read against.</caption>
+<thead>
+<tr class="header">
+<th align="left">arm_name</th>
+<th align="left">feature</th>
+<th align="right">n</th>
+<th align="right">r_baseline_delta</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="left">FHA_IgG</td>
+<td align="right">130</td>
+<td align="right">-0.727</td>
+</tr>
+<tr class="even">
+<td align="left">TdaP</td>
+<td align="left">PRN_IgG</td>
+<td align="right">130</td>
+<td align="right">-0.130</td>
+</tr>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="left">PT_IgG</td>
+<td align="right">130</td>
+<td align="right">-0.740</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">FHA_IgG</td>
+<td align="right">153</td>
+<td align="right">-0.157</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">PRN_IgG</td>
+<td align="right">153</td>
+<td align="right">-0.162</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">PT_IgG</td>
+<td align="right">153</td>
+<td align="right">-0.154</td>
+</tr>
+</tbody>
+</table>
+<p>These correlations are the <em>within-antigen</em> coupling.
+Predictors in spec S3 are different analytes or different antigens, so
+their exposure to the artefact is weaker than this — but a
+negative-coefficient feature in S3 that shares its antigen with a
+defining feature should still be treated with caution.</p>
+<hr />
+</div>
+<div id="part-4-clinical-and-obstetric-covariates-repaired-screen"
+class="section level1">
+<h1>Part 4 — Clinical and obstetric covariates (repaired screen)</h1>
+<pre class="r"><code>prep_covariates &lt;- function(cls_a) {
+  data &lt;- merge(cls_a, clin, by = &quot;subject_accession&quot;, all.x = TRUE)
+  if (&quot;infant_sex&quot; %in% names(data)) data$infant_sex &lt;- factor(data$infant_sex)
+  if (&quot;delivery_mode&quot; %in% names(data) &amp;&amp; requireNamespace(&quot;forcats&quot;, quietly = TRUE)) {
+    dm &lt;- factor(data$delivery_mode)
+    data$delivery_mode &lt;- forcats::fct_collapse(dm,
+      vaginal  = grep(&quot;(?i)vag|normal|spontan|SVD&quot;, levels(dm), value = TRUE, perl = TRUE),
+      cesarean = grep(&quot;(?i)ces|csec|section|C/S&quot;,   levels(dm), value = TRUE, perl = TRUE))
+    data$delivery_mode &lt;- tryCatch(stats::relevel(forcats::fct_drop(data$delivery_mode),
+                                                   ref = &quot;vaginal&quot;),
+                                   error = function(e) data$delivery_mode)
+  }
+  if (&quot;parity&quot; %in% names(data))
+    data$parity &lt;- factor(ifelse(data$parity == 0, &quot;nulliparous&quot;, &quot;parous&quot;),
+                          levels = c(&quot;nulliparous&quot;, &quot;parous&quot;))
+  for (v in cont_vars) if (v %in% names(data)) data[[paste0(v, &quot;_T&quot;)]] &lt;- make_tertile(data[[v]])
+  data
+}
+
+dat_delta &lt;- lapply(cls_delta, prep_covariates)
+
+for (a in names(dat_delta)) {
+  d &lt;- dat_delta[[a]]
+  cat(sprintf(&quot;**%s (rise score):** %d mothers classified; Low = %d, High = %d; with complete clinical assessment: %d (%.0f%%).\n\n&quot;,
+              a, nrow(d), sum(d$responder == &quot;Low&quot;), sum(d$responder == &quot;High&quot;),
+              sum(!is.na(d$maternal_age)), 100 * mean(!is.na(d$maternal_age))))
+}</code></pre>
+<pre><code>## **TdaP (rise score):** 130 mothers classified; Low = 38, High = 92; with complete clinical assessment: 97 (75%).
+## 
+## **TT (rise score):** 153 mothers classified; Low = 70, High = 83; with complete clinical assessment: 114 (75%).</code></pre>
+<pre class="r"><code># select_on = &quot;q&quot; applies the BH-corrected criterion, consistent with A1.
+screen_score &lt;- lapply(dat_delta, function(d)
+  run_clinical_screen(d, &quot;score&quot;, covariates_named_list, cat_vars,
+                      mode = &quot;lm&quot;, alpha = params$alpha, select_on = &quot;q&quot;))
+screen_class &lt;- lapply(dat_delta, function(d)
+  run_clinical_screen(d, &quot;responder&quot;, covariates_named_list, cat_vars,
+                      mode = &quot;logit&quot;, alpha = params$alpha, select_on = &quot;q&quot;))</code></pre>
+<pre class="r"><code># Explicit confirmation that the bugfix worked. If the logistic screen still
+# returns all-NA p-values, this says so loudly instead of letting an artefact
+# be read as a null result.
+hc &lt;- dplyr::bind_rows(lapply(names(screen_class), function(a) {
+  tb &lt;- screen_class[[a]]$univ_table
+  data.frame(arm = a,
+             n_rows = nrow(tb),
+             n_p_na = sum(is.na(tb$p_model)),
+             pseudoR2_min = round(min(tb$R2, na.rm = TRUE), 3),
+             pseudoR2_max = round(max(tb$R2, na.rm = TRUE), 3),
+             stringsAsFactors = FALSE)
+}))
+print(knitr::kable(hc,
+  caption = &quot;Table S0. Health check on the repaired logistic screen. n_p_na should be 0 or near 0; the pseudo-R2 range should be small and consistent with the AUCs (the pre-fix run returned every p as NA with pseudo-R2 ~0.26 against AUCs of 0.50).&quot;))</code></pre>
+<table>
+<caption>Table S0. Health check on the repaired logistic screen. n_p_na
+should be 0 or near 0; the pseudo-R2 range should be small and
+consistent with the AUCs (the pre-fix run returned every p as NA with
+pseudo-R2 ~0.26 against AUCs of 0.50).</caption>
+<thead>
+<tr class="header">
+<th align="left">arm</th>
+<th align="right">n_rows</th>
+<th align="right">n_p_na</th>
+<th align="right">pseudoR2_min</th>
+<th align="right">pseudoR2_max</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="right">17</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0.079</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="right">17</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0.033</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>if (any(hc$n_p_na == hc$n_rows))
+  cat(&quot;\n&gt; **WARNING: the logistic screen is still returning all-NA p-values in at least one arm.** &quot;,
+      &quot;Do not read &#39;no covariate selected&#39; as a null result until this is resolved.\n\n&quot;)</code></pre>
+<div id="rise-score-linear" class="section level2">
+<h2>Rise SCORE (linear)</h2>
+<pre class="r"><code>for (a in names(screen_score)) show_univ(screen_score[[a]], paste0(a, &quot; — rise score&quot;))</code></pre>
+<div id="tdap-rise-score" class="section level4">
+<h4>TdaP — rise score</h4>
+<table style="width:100%;">
+<caption>Univariate screen, within-arm, rise score — TdaP — rise
+score</caption>
+<colgroup>
+<col width="43%" />
+<col width="12%" />
+<col width="3%" />
+<col width="15%" />
+<col width="4%" />
+<col width="10%" />
+<col width="7%" />
+<col width="3%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Covariate</th>
+<th align="left">Form</th>
+<th align="right">n</th>
+<th align="left">R2 / pseudo-R2</th>
+<th align="left">AUC</th>
+<th align="left">p (model)</th>
+<th align="left">q (BH)</th>
+<th align="left"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Birth Weight</td>
+<td align="left">continuous</td>
+<td align="right">96</td>
+<td align="left">0.000</td>
+<td align="left">—</td>
+<td align="left">0.99</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Birth Weight</td>
+<td align="left">tertile</td>
+<td align="right">96</td>
+<td align="left">0.003</td>
+<td align="left">—</td>
+<td align="left">0.85</td>
+<td align="left">0.945</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Infant Sex</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.016</td>
+<td align="left">—</td>
+<td align="left">0.213</td>
+<td align="left">0.563</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Delivery Mode</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.003</td>
+<td align="left">—</td>
+<td align="left">0.599</td>
+<td align="left">0.945</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Parity</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.000</td>
+<td align="left">—</td>
+<td align="left">0.972</td>
+<td align="left">0.972</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.030</td>
+<td align="left">—</td>
+<td align="left">0.0918</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.063</td>
+<td align="left">—</td>
+<td align="left">0.0477</td>
+<td align="left">0.477</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.017</td>
+<td align="left">—</td>
+<td align="left">0.198</td>
+<td align="left">0.563</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.004</td>
+<td align="left">—</td>
+<td align="left">0.823</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.000</td>
+<td align="left">—</td>
+<td align="left">0.984</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.005</td>
+<td align="left">—</td>
+<td align="left">0.8</td>
+<td align="left">0.945</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.001</td>
+<td align="left">—</td>
+<td align="left">0.77</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.009</td>
+<td align="left">—</td>
+<td align="left">0.648</td>
+<td align="left">0.945</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.015</td>
+<td align="left">—</td>
+<td align="left">0.225</td>
+<td align="left">0.563</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.000</td>
+<td align="left">—</td>
+<td align="left">0.995</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.001</td>
+<td align="left">—</td>
+<td align="left">0.712</td>
+<td align="left">0.945</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.002</td>
+<td align="left">—</td>
+<td align="left">0.892</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+</tbody>
+</table>
+<p><em>No covariate reached q &lt; 0.05 in this arm.</em></p>
+</div>
+<div id="tt-rise-score" class="section level4">
+<h4>TT — rise score</h4>
+<table style="width:100%;">
+<caption>Univariate screen, within-arm, rise score — TT — rise
+score</caption>
+<colgroup>
+<col width="42%" />
+<col width="12%" />
+<col width="4%" />
+<col width="15%" />
+<col width="4%" />
+<col width="10%" />
+<col width="7%" />
+<col width="3%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Covariate</th>
+<th align="left">Form</th>
+<th align="right">n</th>
+<th align="left">R2 / pseudo-R2</th>
+<th align="left">AUC</th>
+<th align="left">p (model)</th>
+<th align="left">q (BH)</th>
+<th align="left"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Birth Weight</td>
+<td align="left">continuous</td>
+<td align="right">112</td>
+<td align="left">0.008</td>
+<td align="left">—</td>
+<td align="left">0.337</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Birth Weight</td>
+<td align="left">tertile</td>
+<td align="right">112</td>
+<td align="left">0.034</td>
+<td align="left">—</td>
+<td align="left">0.152</td>
+<td align="left">0.852</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Infant Sex</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.008</td>
+<td align="left">—</td>
+<td align="left">0.33</td>
+<td align="left">0.852</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Delivery Mode</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.001</td>
+<td align="left">—</td>
+<td align="left">0.783</td>
+<td align="left">0.87</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Parity</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.000</td>
+<td align="left">—</td>
+<td align="left">0.87</td>
+<td align="left">0.87</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.006</td>
+<td align="left">—</td>
+<td align="left">0.426</td>
+<td align="left">0.852</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.004</td>
+<td align="left">—</td>
+<td align="left">0.794</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.000</td>
+<td align="left">—</td>
+<td align="left">0.987</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.006</td>
+<td align="left">—</td>
+<td align="left">0.713</td>
+<td align="left">0.87</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.001</td>
+<td align="left">—</td>
+<td align="left">0.754</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.030</td>
+<td align="left">—</td>
+<td align="left">0.188</td>
+<td align="left">0.852</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.002</td>
+<td align="left">—</td>
+<td align="left">0.638</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.011</td>
+<td align="left">—</td>
+<td align="left">0.543</td>
+<td align="left">0.87</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">113</td>
+<td align="left">0.000</td>
+<td align="left">—</td>
+<td align="left">0.902</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">113</td>
+<td align="left">0.007</td>
+<td align="left">—</td>
+<td align="left">0.685</td>
+<td align="left">0.87</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">continuous</td>
+<td align="right">113</td>
+<td align="left">0.006</td>
+<td align="left">—</td>
+<td align="left">0.402</td>
+<td align="left">0.852</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">tertile</td>
+<td align="right">113</td>
+<td align="left">0.010</td>
+<td align="left">—</td>
+<td align="left">0.584</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+</tbody>
+</table>
+<p><em>No covariate reached q &lt; 0.05 in this arm.</em></p>
+</div>
+</div>
+<div id="rise-class-logistic" class="section level2">
+<h2>Rise CLASS (logistic)</h2>
+<pre class="r"><code>for (a in names(screen_class)) show_univ(screen_class[[a]], paste0(a, &quot; — rise class&quot;))</code></pre>
+<div id="tdap-rise-class" class="section level4">
+<h4>TdaP — rise class</h4>
+<table>
+<caption>Univariate screen, within-arm, rise score — TdaP — rise
+class</caption>
+<colgroup>
+<col width="42%" />
+<col width="12%" />
+<col width="3%" />
+<col width="15%" />
+<col width="6%" />
+<col width="10%" />
+<col width="7%" />
+<col width="3%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Covariate</th>
+<th align="left">Form</th>
+<th align="right">n</th>
+<th align="left">R2 / pseudo-R2</th>
+<th align="left">AUC</th>
+<th align="left">p (model)</th>
+<th align="left">q (BH)</th>
+<th align="left"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Birth Weight</td>
+<td align="left">continuous</td>
+<td align="right">96</td>
+<td align="left">0.001</td>
+<td align="left">0.522</td>
+<td align="left">0.677</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Birth Weight</td>
+<td align="left">tertile</td>
+<td align="right">96</td>
+<td align="left">0.007</td>
+<td align="left">0.547</td>
+<td align="left">0.669</td>
+<td align="left">0.836</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Infant Sex</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.000</td>
+<td align="left">0.511</td>
+<td align="left">0.846</td>
+<td align="left">0.846</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Delivery Mode</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.007</td>
+<td align="left">0.521</td>
+<td align="left">0.364</td>
+<td align="left">0.724</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Parity</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.007</td>
+<td align="left">0.545</td>
+<td align="left">0.362</td>
+<td align="left">0.724</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.035</td>
+<td align="left">0.619</td>
+<td align="left">0.0435</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.079</td>
+<td align="left">0.642</td>
+<td align="left">0.0102</td>
+<td align="left">0.102</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.026</td>
+<td align="left">0.580</td>
+<td align="left">0.0823</td>
+<td align="left">0.28</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.003</td>
+<td align="left">0.536</td>
+<td align="left">0.842</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.002</td>
+<td align="left">0.513</td>
+<td align="left">0.594</td>
+<td align="left">0.836</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.006</td>
+<td align="left">0.540</td>
+<td align="left">0.689</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.026</td>
+<td align="left">0.607</td>
+<td align="left">0.0841</td>
+<td align="left">0.28</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.018</td>
+<td align="left">0.588</td>
+<td align="left">0.348</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.005</td>
+<td align="left">0.504</td>
+<td align="left">0.434</td>
+<td align="left">0.724</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.005</td>
+<td align="left">0.545</td>
+<td align="left">0.756</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.001</td>
+<td align="left">0.505</td>
+<td align="left">0.799</td>
+<td align="left">0.846</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.000</td>
+<td align="left">0.512</td>
+<td align="left">0.975</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+</tbody>
+</table>
+<p><em>No covariate reached q &lt; 0.05 in this arm.</em></p>
+</div>
+<div id="tt-rise-class" class="section level4">
+<h4>TT — rise class</h4>
+<table>
+<caption>Univariate screen, within-arm, rise score — TT — rise
+class</caption>
+<colgroup>
+<col width="41%" />
+<col width="12%" />
+<col width="4%" />
+<col width="15%" />
+<col width="6%" />
+<col width="10%" />
+<col width="7%" />
+<col width="3%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Covariate</th>
+<th align="left">Form</th>
+<th align="right">n</th>
+<th align="left">R2 / pseudo-R2</th>
+<th align="left">AUC</th>
+<th align="left">p (model)</th>
+<th align="left">q (BH)</th>
+<th align="left"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Birth Weight</td>
+<td align="left">continuous</td>
+<td align="right">112</td>
+<td align="left">0.016</td>
+<td align="left">0.603</td>
+<td align="left">0.115</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Birth Weight</td>
+<td align="left">tertile</td>
+<td align="right">112</td>
+<td align="left">0.033</td>
+<td align="left">0.611</td>
+<td align="left">0.0781</td>
+<td align="left">0.451</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Infant Sex</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.009</td>
+<td align="left">0.554</td>
+<td align="left">0.242</td>
+<td align="left">0.451</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Delivery Mode</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.008</td>
+<td align="left">0.527</td>
+<td align="left">0.272</td>
+<td align="left">0.451</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Parity</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.001</td>
+<td align="left">0.515</td>
+<td align="left">0.718</td>
+<td align="left">0.845</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.014</td>
+<td align="left">0.572</td>
+<td align="left">0.138</td>
+<td align="left">0.451</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.009</td>
+<td align="left">0.556</td>
+<td align="left">0.507</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.008</td>
+<td align="left">0.567</td>
+<td align="left">0.25</td>
+<td align="left">0.451</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.014</td>
+<td align="left">0.571</td>
+<td align="left">0.327</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.002</td>
+<td align="left">0.503</td>
+<td align="left">0.621</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.019</td>
+<td align="left">0.571</td>
+<td align="left">0.223</td>
+<td align="left">0.451</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.000</td>
+<td align="left">0.519</td>
+<td align="left">0.781</td>
+<td align="left">0.845</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.002</td>
+<td align="left">0.524</td>
+<td align="left">0.867</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">113</td>
+<td align="left">0.005</td>
+<td align="left">0.548</td>
+<td align="left">0.382</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">113</td>
+<td align="left">0.015</td>
+<td align="left">0.577</td>
+<td align="left">0.316</td>
+<td align="left">0.451</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">continuous</td>
+<td align="right">113</td>
+<td align="left">0.000</td>
+<td align="left">0.506</td>
+<td align="left">0.845</td>
+<td align="left">0.845</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">tertile</td>
+<td align="right">113</td>
+<td align="left">0.000</td>
+<td align="left">0.506</td>
+<td align="left">0.994</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+</tbody>
+</table>
+<p><em>No covariate reached q &lt; 0.05 in this arm.</em></p>
+<hr />
+</div>
+</div>
+</div>
+<div id="part-5-pre-vaccination-serological-signature"
+class="section level1">
+<h1>Part 5 — Pre-vaccination serological signature</h1>
+<pre class="r"><code># S1 pool: rev1 behaviour — exclude only the three defining total IgG (+ ACT/PENTAMER)
+# NOTE: params$include_ipv is applied to EVERY pool, so each ladder step differs
+# from the previous one in exactly one respect.
+excl_s1 &lt;- build_predictor_exclusions(
+  data_raw, strip_antigens = c(&quot;PT&quot;, &quot;FHA&quot;, &quot;PRN&quot;), strip_analytes = c(&quot;IgG&quot;),
+  include_ipv = params$include_ipv)
+
+# S3 pool: primary — also strip IgG1 and IgG3 of the defining antigens
+excl_s3 &lt;- build_predictor_exclusions(
+  data_raw, strip_antigens = c(&quot;PT&quot;, &quot;FHA&quot;, &quot;PRN&quot;),
+  strip_analytes = c(&quot;IgG&quot;, &quot;IgG1&quot;, &quot;IgG3&quot;),
+  include_ipv = params$include_ipv)
+
+# Strictest bound: no defining-antigen feature at all
+excl_strict &lt;- build_predictor_exclusions(
+  data_raw, include_ipv = params$include_ipv,
+  drop_defining_antigens_entirely = TRUE)
+
+W_s1_all  &lt;- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, params$maternal_visits, exclude_feats = excl_s1,
+                                 min_coverage = params$min_coverage))
+W_s1_base &lt;- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, V_FROM, exclude_feats = excl_s1,
+                                 min_coverage = params$min_coverage))
+W_s3_base &lt;- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, V_FROM, exclude_feats = excl_s3,
+                                 min_coverage = params$min_coverage))
+W_strict_base &lt;- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, V_FROM, exclude_feats = excl_strict,
+                                 min_coverage = params$min_coverage))
+
+cnt &lt;- data.frame(
+  pool = c(&quot;S1 (rev1): exclude defining total IgG&quot;,
+           &quot;S3 (primary): also exclude defining IgG1/IgG3&quot;,
+           &quot;Strict bound: exclude all PT/FHA/PRN&quot;),
+  n_features_TdaP = c(ncol(W_s1_base$TdaP) - 1, ncol(W_s3_base$TdaP) - 1,
+                      ncol(W_strict_base$TdaP) - 1),
+  n_features_TT   = c(ncol(W_s1_base$TT) - 1, ncol(W_s3_base$TT) - 1,
+                      ncol(W_strict_base$TT) - 1),
+  stringsAsFactors = FALSE)
+print(knitr::kable(cnt,
+  caption = sprintf(&quot;Table C0. Pre-vaccination (%s) predictor-pool sizes under each specification.&quot;, V_FROM)))</code></pre>
+<table>
+<caption>Table C0. Pre-vaccination (PregEarly) predictor-pool sizes
+under each specification.</caption>
+<colgroup>
+<col width="60%" />
+<col width="21%" />
+<col width="18%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">pool</th>
+<th align="right">n_features_TdaP</th>
+<th align="right">n_features_TT</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">S1 (rev1): exclude defining total IgG</td>
+<td align="right">43</td>
+<td align="right">43</td>
+</tr>
+<tr class="even">
+<td align="left">S3 (primary): also exclude defining IgG1/IgG3</td>
+<td align="right">37</td>
+<td align="right">37</td>
+</tr>
+<tr class="odd">
+<td align="left">Strict bound: exclude all PT/FHA/PRN</td>
+<td align="right">28</td>
+<td align="right">28</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>print(knitr::kable(describe_predictor_pool(W_s3_base$TdaP),
+  caption = &quot;Table C0b. Composition of the S3 primary pre-vaccination predictor pool by antigen class and antigen (Tdap-IPV). `pertussis_vaccine` rows are the surviving non-IgG/IgG1/IgG3 analytes of PT/FHA/PRN.&quot;))</code></pre>
+<table>
+<caption>Table C0b. Composition of the S3 primary pre-vaccination
+predictor pool by antigen class and antigen (Tdap-IPV).
+<code>pertussis_vaccine</code> rows are the surviving non-IgG/IgG1/IgG3
+analytes of PT/FHA/PRN.</caption>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="left">antigen_class</th>
+<th align="left">antigen</th>
+<th align="right">Freq</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">33</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">TT</td>
+<td align="right">6</td>
+</tr>
+<tr class="even">
+<td align="left">2</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">DT</td>
+<td align="right">6</td>
+</tr>
+<tr class="odd">
+<td align="left">14</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">IPV1</td>
+<td align="right">5</td>
+</tr>
+<tr class="even">
+<td align="left">18</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">IPV2</td>
+<td align="right">5</td>
+</tr>
+<tr class="odd">
+<td align="left">22</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">IPV3</td>
+<td align="right">5</td>
+</tr>
+<tr class="even">
+<td align="left">11</td>
+<td align="left">pertussis_nonvaccine</td>
+<td align="left">FIM</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">8</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">FHA</td>
+<td align="right">3</td>
+</tr>
+<tr class="even">
+<td align="left">28</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">PRN</td>
+<td align="right">3</td>
+</tr>
+<tr class="odd">
+<td align="left">32</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">PT</td>
+<td align="right">3</td>
+</tr>
+</tbody>
+</table>
+<div id="univariate-discrimination-s3-pool" class="section level2">
+<h2>Univariate discrimination, S3 pool</h2>
+<pre class="r"><code>su_arms &lt;- lapply(names(data_arms), function(a)
+  serology_univariate_auc(W_s3_base[[a]], cls_delta[[a]]))
+names(su_arms) &lt;- names(data_arms)
+
+for (a in names(su_arms)) {
+  su &lt;- su_arms[[a]]
+  su$base_feature &lt;- sub(&quot;@.*$&quot;, &quot;&quot;, su$feature)
+  cg &lt;- classify_antigen_group(unique(su$base_feature))
+  su_disp &lt;- su %&gt;%
+    dplyr::left_join(cg[, c(&quot;feature&quot;, &quot;antigen&quot;, &quot;analyte&quot;, &quot;antigen_class&quot;)],
+                     by = c(&quot;base_feature&quot; = &quot;feature&quot;)) %&gt;%
+    dplyr::mutate(auc = round(auc, 3), p = signif(p, 3), p_BH = signif(p_BH, 3)) %&gt;%
+    dplyr::select(feature, antigen, analyte, antigen_class, n, auc, p, p_BH)
+  print(knitr::kable(utils::head(su_disp, 20),
+    caption = sprintf(&quot;Table C1-%s. Top pre-vaccination features by univariate AUC for the within-%s RISE class, S3 pool. Note the antigen_class column, and the DIRECTION: an AUC below 0.5 means a higher pre-vaccination value predicts a SMALLER rise.&quot;, a, a)))
+}</code></pre>
+<table>
+<caption>Table C1-TdaP. Top pre-vaccination features by univariate AUC
+for the within-TdaP RISE class, S3 pool. Note the antigen_class column,
+and the DIRECTION: an AUC below 0.5 means a higher pre-vaccination value
+predicts a SMALLER rise.</caption>
+<colgroup>
+<col width="24%" />
+<col width="9%" />
+<col width="9%" />
+<col width="25%" />
+<col width="4%" />
+<col width="7%" />
+<col width="9%" />
+<col width="7%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="left">antigen</th>
+<th align="left">analyte</th>
+<th align="left">antigen_class</th>
+<th align="right">n</th>
+<th align="right">auc</th>
+<th align="right">p</th>
+<th align="right">p_BH</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG2@PregEarly"
+class="email">PT_IgG2@PregEarly</a></td>
+<td align="left">PT</td>
+<td align="left">IgG2</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">104</td>
+<td align="right">0.314</td>
+<td align="right">0.00426</td>
+<td align="right">0.158</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_ADCD@PregEarly"
+class="email">FHA_ADCD@PregEarly</a></td>
+<td align="left">FHA</td>
+<td align="left">ADCD</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">109</td>
+<td align="right">0.356</td>
+<td align="right">0.02260</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG4@PregEarly"
+class="email">IPV2_IgG4@PregEarly</a></td>
+<td align="left">IPV2</td>
+<td align="left">IgG4</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">111</td>
+<td align="right">0.372</td>
+<td align="right">0.04120</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV3_IgG2@PregEarly"
+class="email">IPV3_IgG2@PregEarly</a></td>
+<td align="left">IPV3</td>
+<td align="left">IgG2</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">95</td>
+<td align="right">0.382</td>
+<td align="right">0.08240</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV3_IgG3@PregEarly"
+class="email">IPV3_IgG3@PregEarly</a></td>
+<td align="left">IPV3</td>
+<td align="left">IgG3</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">108</td>
+<td align="right">0.385</td>
+<td align="right">0.06830</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG4@PregEarly"
+class="email">PT_IgG4@PregEarly</a></td>
+<td align="left">PT</td>
+<td align="left">IgG4</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">111</td>
+<td align="right">0.386</td>
+<td align="right">0.07040</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV3_ADCD@PregEarly"
+class="email">IPV3_ADCD@PregEarly</a></td>
+<td align="left">IPV3</td>
+<td align="left">ADCD</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">109</td>
+<td align="right">0.391</td>
+<td align="right">0.08340</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG1@PregEarly"
+class="email">DT_IgG1@PregEarly</a></td>
+<td align="left">DT</td>
+<td align="left">IgG1</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">111</td>
+<td align="right">0.395</td>
+<td align="right">0.09460</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_ADCD@PregEarly"
+class="email">DT_ADCD@PregEarly</a></td>
+<td align="left">DT</td>
+<td align="left">ADCD</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">109</td>
+<td align="right">0.396</td>
+<td align="right">0.09910</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG@PregEarly"
+class="email">DT_IgG@PregEarly</a></td>
+<td align="left">DT</td>
+<td align="left">IgG</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">130</td>
+<td align="right">0.400</td>
+<td align="right">0.07530</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG2@PregEarly"
+class="email">IPV2_IgG2@PregEarly</a></td>
+<td align="left">IPV2</td>
+<td align="left">IgG2</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">95</td>
+<td align="right">0.403</td>
+<td align="right">0.15100</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_ADCD@PregEarly"
+class="email">PT_ADCD@PregEarly</a></td>
+<td align="left">PT</td>
+<td align="left">ADCD</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">109</td>
+<td align="right">0.407</td>
+<td align="right">0.13900</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_IgG4@PregEarly"
+class="email">FHA_IgG4@PregEarly</a></td>
+<td align="left">FHA</td>
+<td align="left">IgG4</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">111</td>
+<td align="right">0.590</td>
+<td align="right">0.15300</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_ADCD@PregEarly"
+class="email">PRN_ADCD@PregEarly</a></td>
+<td align="left">PRN</td>
+<td align="left">ADCD</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">109</td>
+<td align="right">0.412</td>
+<td align="right">0.16500</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FIM_IgG@PregEarly"
+class="email">FIM_IgG@PregEarly</a></td>
+<td align="left">FIM</td>
+<td align="left">IgG</td>
+<td align="left">pertussis_nonvaccine</td>
+<td align="right">130</td>
+<td align="right">0.413</td>
+<td align="right">0.12200</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV2_IgG1@PregEarly"
+class="email">IPV2_IgG1@PregEarly</a></td>
+<td align="left">IPV2</td>
+<td align="left">IgG1</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">111</td>
+<td align="right">0.413</td>
+<td align="right">0.16800</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG3@PregEarly"
+class="email">IPV2_IgG3@PregEarly</a></td>
+<td align="left">IPV2</td>
+<td align="left">IgG3</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">108</td>
+<td align="right">0.414</td>
+<td align="right">0.17100</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG2@PregEarly"
+class="email">PRN_IgG2@PregEarly</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG2</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">104</td>
+<td align="right">0.414</td>
+<td align="right">0.18400</td>
+<td align="right">0.359</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG1@PregEarly"
+class="email">TT_IgG1@PregEarly</a></td>
+<td align="left">TT</td>
+<td align="left">IgG1</td>
+<td align="left">nonpertussis_shared</td>
+<td align="right">111</td>
+<td align="right">0.586</td>
+<td align="right">0.17000</td>
+<td align="right">0.351</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG2@PregEarly"
+class="email">DT_IgG2@PregEarly</a></td>
+<td align="left">DT</td>
+<td align="left">IgG2</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">104</td>
+<td align="right">0.433</td>
+<td align="right">0.30300</td>
+<td align="right">0.545</td>
+</tr>
+</tbody>
+</table>
+<table style="width:100%;">
+<caption>Table C1-TT. Top pre-vaccination features by univariate AUC for
+the within-TT RISE class, S3 pool. Note the antigen_class column, and
+the DIRECTION: an AUC below 0.5 means a higher pre-vaccination value
+predicts a SMALLER rise.</caption>
+<colgroup>
+<col width="25%" />
+<col width="10%" />
+<col width="10%" />
+<col width="26%" />
+<col width="5%" />
+<col width="7%" />
+<col width="7%" />
+<col width="7%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="left">antigen</th>
+<th align="left">analyte</th>
+<th align="left">antigen_class</th>
+<th align="right">n</th>
+<th align="right">auc</th>
+<th align="right">p</th>
+<th align="right">p_BH</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG2@PregEarly"
+class="email">PT_IgG2@PregEarly</a></td>
+<td align="left">PT</td>
+<td align="left">IgG2</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">126</td>
+<td align="right">0.584</td>
+<td align="right">0.106</td>
+<td align="right">0.807</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG1@PregEarly"
+class="email">TT_IgG1@PregEarly</a></td>
+<td align="left">TT</td>
+<td align="left">IgG1</td>
+<td align="left">nonpertussis_shared</td>
+<td align="right">131</td>
+<td align="right">0.419</td>
+<td align="right">0.110</td>
+<td align="right">0.807</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG2@PregEarly"
+class="email">TT_IgG2@PregEarly</a></td>
+<td align="left">TT</td>
+<td align="left">IgG2</td>
+<td align="left">nonpertussis_shared</td>
+<td align="right">126</td>
+<td align="right">0.422</td>
+<td align="right">0.137</td>
+<td align="right">0.807</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG4@PregEarly"
+class="email">FHA_IgG4@PregEarly</a></td>
+<td align="left">FHA</td>
+<td align="left">IgG4</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">131</td>
+<td align="right">0.423</td>
+<td align="right">0.130</td>
+<td align="right">0.807</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG1@PregEarly"
+class="email">IPV2_IgG1@PregEarly</a></td>
+<td align="left">IPV2</td>
+<td align="left">IgG1</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">131</td>
+<td align="right">0.423</td>
+<td align="right">0.131</td>
+<td align="right">0.807</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV3_IgG1@PregEarly"
+class="email">IPV3_IgG1@PregEarly</a></td>
+<td align="left">IPV3</td>
+<td align="left">IgG1</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">131</td>
+<td align="right">0.426</td>
+<td align="right">0.146</td>
+<td align="right">0.807</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FIM_IgG@PregEarly"
+class="email">FIM_IgG@PregEarly</a></td>
+<td align="left">FIM</td>
+<td align="left">IgG</td>
+<td align="left">pertussis_nonvaccine</td>
+<td align="right">153</td>
+<td align="right">0.433</td>
+<td align="right">0.153</td>
+<td align="right">0.807</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_ADCD@PregEarly"
+class="email">PRN_ADCD@PregEarly</a></td>
+<td align="left">PRN</td>
+<td align="left">ADCD</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">131</td>
+<td align="right">0.562</td>
+<td align="right">0.222</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG@PregEarly"
+class="email">TT_IgG@PregEarly</a></td>
+<td align="left">TT</td>
+<td align="left">IgG</td>
+<td align="left">nonpertussis_shared</td>
+<td align="right">153</td>
+<td align="right">0.438</td>
+<td align="right">0.189</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV2_IgG3@PregEarly"
+class="email">IPV2_IgG3@PregEarly</a></td>
+<td align="left">IPV2</td>
+<td align="left">IgG3</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">128</td>
+<td align="right">0.559</td>
+<td align="right">0.252</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG4@PregEarly"
+class="email">IPV2_IgG4@PregEarly</a></td>
+<td align="left">IPV2</td>
+<td align="left">IgG4</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">131</td>
+<td align="right">0.557</td>
+<td align="right">0.267</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG4@PregEarly"
+class="email">PRN_IgG4@PregEarly</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG4</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">131</td>
+<td align="right">0.556</td>
+<td align="right">0.270</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_IgG2@PregEarly"
+class="email">DT_IgG2@PregEarly</a></td>
+<td align="left">DT</td>
+<td align="left">IgG2</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">126</td>
+<td align="right">0.454</td>
+<td align="right">0.384</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG3@PregEarly"
+class="email">DT_IgG3@PregEarly</a></td>
+<td align="left">DT</td>
+<td align="left">IgG3</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">128</td>
+<td align="right">0.455</td>
+<td align="right">0.378</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV3_IgG2@PregEarly"
+class="email">IPV3_IgG2@PregEarly</a></td>
+<td align="left">IPV3</td>
+<td align="left">IgG2</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">117</td>
+<td align="right">0.545</td>
+<td align="right">0.411</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG@PregEarly"
+class="email">DT_IgG@PregEarly</a></td>
+<td align="left">DT</td>
+<td align="left">IgG</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">153</td>
+<td align="right">0.455</td>
+<td align="right">0.344</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV1_IgG3@PregEarly"
+class="email">IPV1_IgG3@PregEarly</a></td>
+<td align="left">IPV1</td>
+<td align="left">IgG3</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">128</td>
+<td align="right">0.544</td>
+<td align="right">0.393</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV1_ADCD@PregEarly"
+class="email">IPV1_ADCD@PregEarly</a></td>
+<td align="left">IPV1</td>
+<td align="left">ADCD</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">131</td>
+<td align="right">0.542</td>
+<td align="right">0.416</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_ADCD@PregEarly"
+class="email">TT_ADCD@PregEarly</a></td>
+<td align="left">TT</td>
+<td align="left">ADCD</td>
+<td align="left">nonpertussis_shared</td>
+<td align="right">131</td>
+<td align="right">0.541</td>
+<td align="right">0.421</td>
+<td align="right">0.821</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV1_IgG2@PregEarly"
+class="email">IPV1_IgG2@PregEarly</a></td>
+<td align="left">IPV1</td>
+<td align="left">IgG2</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">117</td>
+<td align="right">0.539</td>
+<td align="right">0.476</td>
+<td align="right">0.846</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="penalised-signature-specification-ladder"
+class="section level2">
+<h2>Penalised signature — specification ladder</h2>
+<pre class="r"><code>if (!has_glmnet) {
+  cat(&quot;&gt; **glmnet is not installed**, so the penalised models are skipped.\n\n&quot;)
+  en &lt;- NULL
+} else {
+  fit_en &lt;- function(W, cls) elastic_net_signature(
+    W, cls, arm_tbl = NULL, alpha = params$en_alpha,
+    nfolds = params$en_folds, seed = params$seed)
+
+  specs &lt;- list()
+  for (a in names(data_arms)) {
+    specs[[paste0(&quot;S1_&quot;, a)]] &lt;- list(
+      spec = &quot;S1 average score, all-visit pool (rev1 ref)&quot;,
+      arm = a, en = fit_en(W_s1_all[[a]],  cls_avg[[a]]))
+    specs[[paste0(&quot;S1b_&quot;, a)]] &lt;- list(
+      spec = &quot;S1b average score, pre-vacc pool (rev1 ref)&quot;,
+      arm = a, en = fit_en(W_s1_base[[a]], cls_avg[[a]]))
+    specs[[paste0(&quot;S2_&quot;, a)]] &lt;- list(
+      spec = &quot;S2 RISE score, rev1 pool, pre-vacc&quot;,
+      arm = a, en = fit_en(W_s1_base[[a]], cls_delta[[a]]))
+    specs[[paste0(&quot;S3_&quot;, a)]] &lt;- list(
+      spec = &quot;S3 RISE score, restricted pool, pre-vacc (PRIMARY)&quot;,
+      arm = a, en = fit_en(W_s3_base[[a]], cls_delta[[a]]))
+    specs[[paste0(&quot;S4_&quot;, a)]] &lt;- list(
+      spec = &quot;S4 RISE score, no defining antigen at all (bound)&quot;,
+      arm = a, en = fit_en(W_strict_base[[a]], cls_delta[[a]]))
+    specs[[paste0(&quot;S5_&quot;, a)]] &lt;- list(
+      spec = &quot;S5 BASELINE-ADJUSTED response, restricted pool (coupling-free)&quot;,
+      arm = a, en = fit_en(W_s3_base[[a]], cls_adj[[a]]))
+    specs[[paste0(&quot;S5b_&quot;, a)]] &lt;- list(
+      spec = &quot;S5b BASELINE-ADJUSTED response, no defining antigen (bound)&quot;,
+      arm = a, en = fit_en(W_strict_base[[a]], cls_adj[[a]]))
+  }
+
+  ladder &lt;- dplyr::bind_rows(lapply(names(specs), function(k) {
+    s &lt;- specs[[k]]
+    data.frame(spec = s$spec, arm = s$arm,
+               cv_auc = if (isTRUE(s$en$ok)) round(s$en$cv_auc, 3) else NA_real_,
+               n_selected = if (isTRUE(s$en$ok)) nrow(s$en$coefs) - 1L else NA_integer_,
+               n_mothers = if (isTRUE(s$en$ok)) s$en$n else NA_integer_,
+               stringsAsFactors = FALSE)
+  }))
+  ladder &lt;- ladder[order(ladder$arm, ladder$spec), ]
+  print(knitr::kable(ladder, row.names = FALSE,
+    caption = &quot;Table C2. Specification ladder: cross-validated AUC by outcome definition and predictor pool, within each arm. Reading down an arm&#39;s rows isolates the cost of each design change; comparing arms calibrates the Tdap-IPV signal against the TT negative control.&quot;))
+
+  # Coefficients for S2, S3 and S5. S2 was missing from the first run, which
+  # left its direction unknown even though it carried the highest rise CV-AUC.
+  for (a in names(data_arms)) {
+    for (sp in c(&quot;S2&quot;, &quot;S3&quot;, &quot;S5&quot;)) {
+      k &lt;- paste0(sp, &quot;_&quot;, a); s &lt;- specs[[k]]
+      if (!isTRUE(s$en$ok) || nrow(s$en$coefs) &lt;= 1) next
+      co &lt;- s$en$coefs[s$en$coefs$term != &quot;(Intercept)&quot;, , drop = FALSE]
+      co &lt;- co[order(-abs(co$coef)), , drop = FALSE]
+      cg &lt;- classify_antigen_group(sub(&quot;@.*$&quot;, &quot;&quot;, co$term))
+      co$antigen_class &lt;- cg$antigen_class
+      co$direction &lt;- ifelse(co$coef &gt; 0, &quot;higher -&gt; bigger response&quot;,
+                                          &quot;higher -&gt; smaller response&quot;)
+      co$coef &lt;- round(co$coef, 3)
+      print(knitr::kable(co, row.names = FALSE,
+        caption = sprintf(&quot;Table C3-%s-%s. %s non-zero coefficients, %s mothers. The `direction` column is the key read: a pool dominated by &#39;higher -&gt; smaller response&#39; is running in the same direction as the baseline-coupling artefact.&quot;,
+                          sp, a, sp, a)))
+      cat(sprintf(&quot;\n%s / %s: %d of %d coefficients negative, carrying %.0f%% of the absolute mass.\n\n&quot;,
+                  sp, a, sum(co$coef &lt; 0), nrow(co),
+                  100 * sum(abs(co$coef[co$coef &lt; 0])) / sum(abs(co$coef))))
+    }
+  }
+  en &lt;- specs
+}</code></pre>
+<table>
+<caption>Table C2. Specification ladder: cross-validated AUC by outcome
+definition and predictor pool, within each arm. Reading down an arm’s
+rows isolates the cost of each design change; comparing arms calibrates
+the Tdap-IPV signal against the TT negative control.</caption>
+<colgroup>
+<col width="65%" />
+<col width="5%" />
+<col width="7%" />
+<col width="11%" />
+<col width="10%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">spec</th>
+<th align="left">arm</th>
+<th align="right">cv_auc</th>
+<th align="right">n_selected</th>
+<th align="right">n_mothers</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">S1 average score, all-visit pool (rev1 ref)</td>
+<td align="left">TdaP</td>
+<td align="right">0.897</td>
+<td align="right">12</td>
+<td align="right">130</td>
+</tr>
+<tr class="even">
+<td align="left">S1b average score, pre-vacc pool (rev1 ref)</td>
+<td align="left">TdaP</td>
+<td align="right">0.830</td>
+<td align="right">8</td>
+<td align="right">130</td>
+</tr>
+<tr class="odd">
+<td align="left">S2 RISE score, rev1 pool, pre-vacc</td>
+<td align="left">TdaP</td>
+<td align="right">0.827</td>
+<td align="right">15</td>
+<td align="right">130</td>
+</tr>
+<tr class="even">
+<td align="left">S3 RISE score, restricted pool, pre-vacc (PRIMARY)</td>
+<td align="left">TdaP</td>
+<td align="right">0.667</td>
+<td align="right">18</td>
+<td align="right">130</td>
+</tr>
+<tr class="odd">
+<td align="left">S4 RISE score, no defining antigen at all (bound)</td>
+<td align="left">TdaP</td>
+<td align="right">0.625</td>
+<td align="right">18</td>
+<td align="right">130</td>
+</tr>
+<tr class="even">
+<td align="left">S5 BASELINE-ADJUSTED response, restricted pool
+(coupling-free)</td>
+<td align="left">TdaP</td>
+<td align="right">0.476</td>
+<td align="right">32</td>
+<td align="right">130</td>
+</tr>
+<tr class="odd">
+<td align="left">S5b BASELINE-ADJUSTED response, no defining antigen
+(bound)</td>
+<td align="left">TdaP</td>
+<td align="right">0.515</td>
+<td align="right">10</td>
+<td align="right">130</td>
+</tr>
+<tr class="even">
+<td align="left">S1 average score, all-visit pool (rev1 ref)</td>
+<td align="left">TT</td>
+<td align="right">0.852</td>
+<td align="right">14</td>
+<td align="right">153</td>
+</tr>
+<tr class="odd">
+<td align="left">S1b average score, pre-vacc pool (rev1 ref)</td>
+<td align="left">TT</td>
+<td align="right">0.845</td>
+<td align="right">25</td>
+<td align="right">153</td>
+</tr>
+<tr class="even">
+<td align="left">S2 RISE score, rev1 pool, pre-vacc</td>
+<td align="left">TT</td>
+<td align="right">0.429</td>
+<td align="right">32</td>
+<td align="right">153</td>
+</tr>
+<tr class="odd">
+<td align="left">S3 RISE score, restricted pool, pre-vacc (PRIMARY)</td>
+<td align="left">TT</td>
+<td align="right">0.430</td>
+<td align="right">27</td>
+<td align="right">153</td>
+</tr>
+<tr class="even">
+<td align="left">S4 RISE score, no defining antigen at all (bound)</td>
+<td align="left">TT</td>
+<td align="right">0.434</td>
+<td align="right">20</td>
+<td align="right">153</td>
+</tr>
+<tr class="odd">
+<td align="left">S5 BASELINE-ADJUSTED response, restricted pool
+(coupling-free)</td>
+<td align="left">TT</td>
+<td align="right">0.593</td>
+<td align="right">4</td>
+<td align="right">153</td>
+</tr>
+<tr class="even">
+<td align="left">S5b BASELINE-ADJUSTED response, no defining antigen
+(bound)</td>
+<td align="left">TT</td>
+<td align="right">0.673</td>
+<td align="right">1</td>
+<td align="right">153</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Table C3-S2-TdaP. S2 non-zero coefficients, TdaP mothers. The
+<code>direction</code> column is the key read: a pool dominated by
+‘higher -&gt; smaller response’ is running in the same direction as the
+baseline-coupling artefact.</caption>
+<colgroup>
+<col width="27%" />
+<col width="9%" />
+<col width="27%" />
+<col width="36%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">term</th>
+<th align="right">coef</th>
+<th align="left">antigen_class</th>
+<th align="left">direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG1@PregEarly"
+class="email">PT_IgG1@PregEarly</a></td>
+<td align="right">-0.426</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG1@PregEarly"
+class="email">FHA_IgG1@PregEarly</a></td>
+<td align="right">-0.259</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_IgG@PregEarly"
+class="email">DT_IgG@PregEarly</a></td>
+<td align="right">-0.192</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG3@PregEarly"
+class="email">PT_IgG3@PregEarly</a></td>
+<td align="right">-0.165</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG1@PregEarly"
+class="email">PRN_IgG1@PregEarly</a></td>
+<td align="right">-0.160</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG1@PregEarly"
+class="email">TT_IgG1@PregEarly</a></td>
+<td align="right">0.160</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV3_IgG3@PregEarly"
+class="email">IPV3_IgG3@PregEarly</a></td>
+<td align="right">-0.144</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG2@PregEarly"
+class="email">PT_IgG2@PregEarly</a></td>
+<td align="right">-0.129</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG4@PregEarly"
+class="email">IPV2_IgG4@PregEarly</a></td>
+<td align="right">-0.084</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG2@PregEarly"
+class="email">FHA_IgG2@PregEarly</a></td>
+<td align="right">0.073</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_IgG3@PregEarly"
+class="email">DT_IgG3@PregEarly</a></td>
+<td align="right">0.063</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG3@PregEarly"
+class="email">FHA_IgG3@PregEarly</a></td>
+<td align="right">-0.013</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG3@PregEarly"
+class="email">TT_IgG3@PregEarly</a></td>
+<td align="right">0.011</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_ADCD@PregEarly"
+class="email">DT_ADCD@PregEarly</a></td>
+<td align="right">-0.009</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_IgG4@PregEarly"
+class="email">DT_IgG4@PregEarly</a></td>
+<td align="right">0.008</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+</tbody>
+</table>
+<p>S2 / TdaP: 10 of 15 coefficients negative, carrying 83% of the
+absolute mass.</p>
+<table>
+<caption>Table C3-S3-TdaP. S3 non-zero coefficients, TdaP mothers. The
+<code>direction</code> column is the key read: a pool dominated by
+‘higher -&gt; smaller response’ is running in the same direction as the
+baseline-coupling artefact.</caption>
+<colgroup>
+<col width="26%" />
+<col width="9%" />
+<col width="28%" />
+<col width="36%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">term</th>
+<th align="right">coef</th>
+<th align="left">antigen_class</th>
+<th align="left">direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG2@PregEarly"
+class="email">PT_IgG2@PregEarly</a></td>
+<td align="right">-0.363</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV3_IgG3@PregEarly"
+class="email">IPV3_IgG3@PregEarly</a></td>
+<td align="right">-0.260</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_ADCD@PregEarly"
+class="email">FHA_ADCD@PregEarly</a></td>
+<td align="right">-0.239</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG1@PregEarly"
+class="email">TT_IgG1@PregEarly</a></td>
+<td align="right">0.192</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_IgG1@PregEarly"
+class="email">DT_IgG1@PregEarly</a></td>
+<td align="right">-0.132</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG@PregEarly"
+class="email">DT_IgG@PregEarly</a></td>
+<td align="right">-0.129</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FIM_IgG@PregEarly"
+class="email">FIM_IgG@PregEarly</a></td>
+<td align="right">-0.120</td>
+<td align="left">pertussis_nonvaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV2_IgG1@PregEarly"
+class="email">IPV2_IgG1@PregEarly</a></td>
+<td align="right">-0.087</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_IgG4@PregEarly"
+class="email">DT_IgG4@PregEarly</a></td>
+<td align="right">0.086</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV2_IgG4@PregEarly"
+class="email">IPV2_IgG4@PregEarly</a></td>
+<td align="right">-0.078</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG4@PregEarly"
+class="email">PT_IgG4@PregEarly</a></td>
+<td align="right">-0.062</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG3@PregEarly"
+class="email">DT_IgG3@PregEarly</a></td>
+<td align="right">0.053</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_IgG4@PregEarly"
+class="email">FHA_IgG4@PregEarly</a></td>
+<td align="right">0.049</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_ADCD@PregEarly"
+class="email">PT_ADCD@PregEarly</a></td>
+<td align="right">-0.043</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV3_IgG2@PregEarly"
+class="email">IPV3_IgG2@PregEarly</a></td>
+<td align="right">-0.038</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_ADCD@PregEarly"
+class="email">DT_ADCD@PregEarly</a></td>
+<td align="right">-0.011</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV1_IgG2@PregEarly"
+class="email">IPV1_IgG2@PregEarly</a></td>
+<td align="right">0.009</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG4@PregEarly"
+class="email">TT_IgG4@PregEarly</a></td>
+<td align="right">0.008</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+</tbody>
+</table>
+<p>S3 / TdaP: 12 of 18 coefficients negative, carrying 80% of the
+absolute mass.</p>
+<table>
+<caption>Table C3-S5-TdaP. S5 non-zero coefficients, TdaP mothers. The
+<code>direction</code> column is the key read: a pool dominated by
+‘higher -&gt; smaller response’ is running in the same direction as the
+baseline-coupling artefact.</caption>
+<colgroup>
+<col width="26%" />
+<col width="9%" />
+<col width="28%" />
+<col width="36%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">term</th>
+<th align="right">coef</th>
+<th align="left">antigen_class</th>
+<th align="left">direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG1@PregEarly"
+class="email">TT_IgG1@PregEarly</a></td>
+<td align="right">0.751</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV3_IgG1@PregEarly"
+class="email">IPV3_IgG1@PregEarly</a></td>
+<td align="right">0.575</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG1@PregEarly"
+class="email">IPV2_IgG1@PregEarly</a></td>
+<td align="right">-0.564</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG2@PregEarly"
+class="email">PRN_IgG2@PregEarly</a></td>
+<td align="right">-0.519</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV1_IgG2@PregEarly"
+class="email">IPV1_IgG2@PregEarly</a></td>
+<td align="right">0.490</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV3_ADCD@PregEarly"
+class="email">IPV3_ADCD@PregEarly</a></td>
+<td align="right">-0.476</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG2@PregEarly"
+class="email">IPV2_IgG2@PregEarly</a></td>
+<td align="right">-0.471</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG4@PregEarly"
+class="email">DT_IgG4@PregEarly</a></td>
+<td align="right">0.414</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG4@PregEarly"
+class="email">PT_IgG4@PregEarly</a></td>
+<td align="right">0.401</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG@PregEarly"
+class="email">DT_IgG@PregEarly</a></td>
+<td align="right">0.392</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_ADCD@PregEarly"
+class="email">DT_ADCD@PregEarly</a></td>
+<td align="right">-0.382</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV3_IgG4@PregEarly"
+class="email">IPV3_IgG4@PregEarly</a></td>
+<td align="right">-0.371</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_ADCD@PregEarly"
+class="email">PT_ADCD@PregEarly</a></td>
+<td align="right">0.314</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV3_IgG3@PregEarly"
+class="email">IPV3_IgG3@PregEarly</a></td>
+<td align="right">0.297</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_ADCD@PregEarly"
+class="email">PRN_ADCD@PregEarly</a></td>
+<td align="right">0.295</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV1_IgG4@PregEarly"
+class="email">IPV1_IgG4@PregEarly</a></td>
+<td align="right">-0.275</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV1_ADCD@PregEarly"
+class="email">IPV1_ADCD@PregEarly</a></td>
+<td align="right">0.250</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG1@PregEarly"
+class="email">DT_IgG1@PregEarly</a></td>
+<td align="right">-0.240</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_ADCD@PregEarly"
+class="email">TT_ADCD@PregEarly</a></td>
+<td align="right">0.233</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG3@PregEarly"
+class="email">DT_IgG3@PregEarly</a></td>
+<td align="right">0.223</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG@PregEarly"
+class="email">TT_IgG@PregEarly</a></td>
+<td align="right">-0.175</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV2_IgG4@PregEarly"
+class="email">IPV2_IgG4@PregEarly</a></td>
+<td align="right">0.163</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG3@PregEarly"
+class="email">TT_IgG3@PregEarly</a></td>
+<td align="right">-0.134</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FIM_IgG@PregEarly"
+class="email">FIM_IgG@PregEarly</a></td>
+<td align="right">0.114</td>
+<td align="left">pertussis_nonvaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_IgG2@PregEarly"
+class="email">FHA_IgG2@PregEarly</a></td>
+<td align="right">0.107</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG2@PregEarly"
+class="email">PT_IgG2@PregEarly</a></td>
+<td align="right">-0.081</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV1_IgG1@PregEarly"
+class="email">IPV1_IgG1@PregEarly</a></td>
+<td align="right">-0.072</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG4@PregEarly"
+class="email">PRN_IgG4@PregEarly</a></td>
+<td align="right">0.072</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_ADCD@PregEarly"
+class="email">FHA_ADCD@PregEarly</a></td>
+<td align="right">-0.062</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG4@PregEarly"
+class="email">TT_IgG4@PregEarly</a></td>
+<td align="right">0.043</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG3@PregEarly"
+class="email">IPV2_IgG3@PregEarly</a></td>
+<td align="right">-0.031</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG2@PregEarly"
+class="email">TT_IgG2@PregEarly</a></td>
+<td align="right">0.005</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+</tbody>
+</table>
+<p>S5 / TdaP: 14 of 32 coefficients negative, carrying 43% of the
+absolute mass.</p>
+<table>
+<caption>Table C3-S2-TT. S2 non-zero coefficients, TT mothers. The
+<code>direction</code> column is the key read: a pool dominated by
+‘higher -&gt; smaller response’ is running in the same direction as the
+baseline-coupling artefact.</caption>
+<colgroup>
+<col width="26%" />
+<col width="9%" />
+<col width="28%" />
+<col width="36%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">term</th>
+<th align="right">coef</th>
+<th align="left">antigen_class</th>
+<th align="left">direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_ADCD@PregEarly"
+class="email">PT_ADCD@PregEarly</a></td>
+<td align="right">-0.421</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_ADCD@PregEarly"
+class="email">DT_ADCD@PregEarly</a></td>
+<td align="right">0.358</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG1@PregEarly"
+class="email">PT_IgG1@PregEarly</a></td>
+<td align="right">0.353</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG3@PregEarly"
+class="email">PRN_IgG3@PregEarly</a></td>
+<td align="right">0.302</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_ADCD@PregEarly"
+class="email">TT_ADCD@PregEarly</a></td>
+<td align="right">0.286</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG2@PregEarly"
+class="email">TT_IgG2@PregEarly</a></td>
+<td align="right">-0.267</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FIM_IgG@PregEarly"
+class="email">FIM_IgG@PregEarly</a></td>
+<td align="right">-0.260</td>
+<td align="left">pertussis_nonvaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG4@PregEarly"
+class="email">FHA_IgG4@PregEarly</a></td>
+<td align="right">-0.259</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG2@PregEarly"
+class="email">PT_IgG2@PregEarly</a></td>
+<td align="right">0.254</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV3_ADCD@PregEarly"
+class="email">IPV3_ADCD@PregEarly</a></td>
+<td align="right">-0.248</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV3_IgG2@PregEarly"
+class="email">IPV3_IgG2@PregEarly</a></td>
+<td align="right">0.231</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG4@PregEarly"
+class="email">PRN_IgG4@PregEarly</a></td>
+<td align="right">0.185</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_IgG1@PregEarly"
+class="email">FHA_IgG1@PregEarly</a></td>
+<td align="right">-0.178</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG3@PregEarly"
+class="email">DT_IgG3@PregEarly</a></td>
+<td align="right">-0.164</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_IgG@PregEarly"
+class="email">DT_IgG@PregEarly</a></td>
+<td align="right">-0.155</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG1@PregEarly"
+class="email">TT_IgG1@PregEarly</a></td>
+<td align="right">-0.154</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV3_IgG1@PregEarly"
+class="email">IPV3_IgG1@PregEarly</a></td>
+<td align="right">-0.143</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_ADCD@PregEarly"
+class="email">FHA_ADCD@PregEarly</a></td>
+<td align="right">-0.124</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG2@PregEarly"
+class="email">PRN_IgG2@PregEarly</a></td>
+<td align="right">-0.107</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG3@PregEarly"
+class="email">PT_IgG3@PregEarly</a></td>
+<td align="right">-0.104</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_IgG2@PregEarly"
+class="email">DT_IgG2@PregEarly</a></td>
+<td align="right">-0.101</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG@PregEarly"
+class="email">TT_IgG@PregEarly</a></td>
+<td align="right">-0.097</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_ADCD@PregEarly"
+class="email">PRN_ADCD@PregEarly</a></td>
+<td align="right">0.082</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG2@PregEarly"
+class="email">FHA_IgG2@PregEarly</a></td>
+<td align="right">0.054</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV3_IgG4@PregEarly"
+class="email">IPV3_IgG4@PregEarly</a></td>
+<td align="right">-0.047</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG1@PregEarly"
+class="email">PRN_IgG1@PregEarly</a></td>
+<td align="right">0.043</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV1_ADCD@PregEarly"
+class="email">IPV1_ADCD@PregEarly</a></td>
+<td align="right">0.040</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG4@PregEarly"
+class="email">PT_IgG4@PregEarly</a></td>
+<td align="right">0.033</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG4@PregEarly"
+class="email">IPV2_IgG4@PregEarly</a></td>
+<td align="right">0.031</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV2_ADCD@PregEarly"
+class="email">IPV2_ADCD@PregEarly</a></td>
+<td align="right">-0.028</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG3@PregEarly"
+class="email">IPV2_IgG3@PregEarly</a></td>
+<td align="right">0.024</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG3@PregEarly"
+class="email">TT_IgG3@PregEarly</a></td>
+<td align="right">-0.022</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+</tbody>
+</table>
+<p>S2 / TT: 18 of 32 coefficients negative, carrying 56% of the absolute
+mass.</p>
+<table>
+<caption>Table C3-S3-TT. S3 non-zero coefficients, TT mothers. The
+<code>direction</code> column is the key read: a pool dominated by
+‘higher -&gt; smaller response’ is running in the same direction as the
+baseline-coupling artefact.</caption>
+<colgroup>
+<col width="26%" />
+<col width="9%" />
+<col width="28%" />
+<col width="36%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">term</th>
+<th align="right">coef</th>
+<th align="left">antigen_class</th>
+<th align="left">direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG2@PregEarly"
+class="email">PT_IgG2@PregEarly</a></td>
+<td align="right">0.372</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_ADCD@PregEarly"
+class="email">DT_ADCD@PregEarly</a></td>
+<td align="right">0.322</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_ADCD@PregEarly"
+class="email">PT_ADCD@PregEarly</a></td>
+<td align="right">-0.305</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_ADCD@PregEarly"
+class="email">TT_ADCD@PregEarly</a></td>
+<td align="right">0.269</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_IgG4@PregEarly"
+class="email">FHA_IgG4@PregEarly</a></td>
+<td align="right">-0.267</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV3_ADCD@PregEarly"
+class="email">IPV3_ADCD@PregEarly</a></td>
+<td align="right">-0.258</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG2@PregEarly"
+class="email">TT_IgG2@PregEarly</a></td>
+<td align="right">-0.244</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FIM_IgG@PregEarly"
+class="email">FIM_IgG@PregEarly</a></td>
+<td align="right">-0.224</td>
+<td align="left">pertussis_nonvaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV3_IgG2@PregEarly"
+class="email">IPV3_IgG2@PregEarly</a></td>
+<td align="right">0.221</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG4@PregEarly"
+class="email">PRN_IgG4@PregEarly</a></td>
+<td align="right">0.184</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV3_IgG1@PregEarly"
+class="email">IPV3_IgG1@PregEarly</a></td>
+<td align="right">-0.167</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG3@PregEarly"
+class="email">DT_IgG3@PregEarly</a></td>
+<td align="right">-0.164</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_ADCD@PregEarly"
+class="email">PRN_ADCD@PregEarly</a></td>
+<td align="right">0.156</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG2@PregEarly"
+class="email">DT_IgG2@PregEarly</a></td>
+<td align="right">-0.150</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_IgG@PregEarly"
+class="email">DT_IgG@PregEarly</a></td>
+<td align="right">-0.130</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_ADCD@PregEarly"
+class="email">FHA_ADCD@PregEarly</a></td>
+<td align="right">-0.128</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG1@PregEarly"
+class="email">TT_IgG1@PregEarly</a></td>
+<td align="right">-0.103</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG@PregEarly"
+class="email">TT_IgG@PregEarly</a></td>
+<td align="right">-0.092</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV1_IgG4@PregEarly"
+class="email">IPV1_IgG4@PregEarly</a></td>
+<td align="right">-0.089</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG2@PregEarly"
+class="email">FHA_IgG2@PregEarly</a></td>
+<td align="right">0.087</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG2@PregEarly"
+class="email">PRN_IgG2@PregEarly</a></td>
+<td align="right">-0.061</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG4@PregEarly"
+class="email">PT_IgG4@PregEarly</a></td>
+<td align="right">0.044</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV1_IgG3@PregEarly"
+class="email">IPV1_IgG3@PregEarly</a></td>
+<td align="right">0.043</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV1_ADCD@PregEarly"
+class="email">IPV1_ADCD@PregEarly</a></td>
+<td align="right">0.041</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_ADCD@PregEarly"
+class="email">IPV2_ADCD@PregEarly</a></td>
+<td align="right">-0.017</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV2_IgG4@PregEarly"
+class="email">IPV2_IgG4@PregEarly</a></td>
+<td align="right">0.011</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG3@PregEarly"
+class="email">IPV2_IgG3@PregEarly</a></td>
+<td align="right">0.005</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+</tbody>
+</table>
+<p>S3 / TT: 15 of 27 coefficients negative, carrying 58% of the absolute
+mass.</p>
+<table>
+<caption>Table C3-S5-TT. S5 non-zero coefficients, TT mothers. The
+<code>direction</code> column is the key read: a pool dominated by
+‘higher -&gt; smaller response’ is running in the same direction as the
+baseline-coupling artefact.</caption>
+<colgroup>
+<col width="26%" />
+<col width="9%" />
+<col width="27%" />
+<col width="36%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">term</th>
+<th align="right">coef</th>
+<th align="left">antigen_class</th>
+<th align="left">direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG2@PregEarly"
+class="email">TT_IgG2@PregEarly</a></td>
+<td align="right">-0.184</td>
+<td align="left">nonpertussis_shared</td>
+<td align="left">higher -&gt; smaller response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG2@PregEarly"
+class="email">PRN_IgG2@PregEarly</a></td>
+<td align="right">0.081</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG2@PregEarly"
+class="email">PT_IgG2@PregEarly</a></td>
+<td align="right">0.070</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG4@PregEarly"
+class="email">PT_IgG4@PregEarly</a></td>
+<td align="right">0.021</td>
+<td align="left">pertussis_vaccine</td>
+<td align="left">higher -&gt; bigger response</td>
+</tr>
+</tbody>
+</table>
+<p>S5 / TT: 1 of 4 coefficients negative, carrying 52% of the absolute
+mass.</p>
+<pre class="r"><code>if (has_glmnet &amp;&amp; !is.null(en)) {
+  roc_arms &lt;- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+    s &lt;- en[[paste0(&quot;S3_&quot;, a)]]
+    if (!isTRUE(s$en$ok)) return(NULL)
+    pr &lt;- as.numeric(predict(s$en$cv, newx = s$en$X, s = &quot;lambda.min&quot;, type = &quot;response&quot;))
+    rp &lt;- roc_points(pr, s$en$y); rp$arm_name &lt;- a; rp
+  }))
+  if (!is.null(roc_arms) &amp;&amp; nrow(roc_arms)) {
+    ggplot(roc_arms, aes(fpr, tpr, color = arm_name)) +
+      geom_abline(slope = 1, intercept = 0, linetype = &quot;dashed&quot;, color = &quot;grey70&quot;) +
+      geom_path(linewidth = 1) +
+      scale_color_manual(values = c(TdaP = &quot;#1b5aa0&quot;, TT = &quot;#c0297a&quot;)) +
+      labs(x = &quot;false-positive rate&quot;, y = &quot;true-positive rate&quot;, color = &quot;arm&quot;,
+           title = &quot;S3 primary: pre-vaccination serology predicting the rise&quot;) +
+      coord_equal() + theme_bw(base_size = 10)
+  }
+}</code></pre>
+<div class="figure">
+<img src="C3_responder_phenotype_rev2_files/figure-html/en-roc-1.png" alt="Figure C2. In-sample ROC for the S3 primary pre-vaccination model, by arm (optimistic; compare CV-AUC in Table C2)." width="672" />
+<p class="caption">
+Figure C2. In-sample ROC for the S3 primary pre-vaccination model, by
+arm (optimistic; compare CV-AUC in Table C2).
+</p>
+</div>
+</div>
+<div id="antigen-class-contribution" class="section level2">
+<h2>Antigen-class contribution</h2>
+<pre class="r"><code>if (has_glmnet &amp;&amp; !is.null(en)) {
+  cc &lt;- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+    s &lt;- en[[paste0(&quot;S3_&quot;, a)]]
+    if (!isTRUE(s$en$ok) || nrow(s$en$coefs) &lt;= 1) return(NULL)
+    co &lt;- s$en$coefs[s$en$coefs$term != &quot;(Intercept)&quot;, , drop = FALSE]
+    cg &lt;- classify_antigen_group(sub(&quot;@.*$&quot;, &quot;&quot;, co$term))
+    data.frame(arm = a, antigen_class = cg$antigen_class,
+               abs_coef = abs(co$coef), stringsAsFactors = FALSE)
+  }))
+  if (!is.null(cc) &amp;&amp; nrow(cc)) {
+    summ &lt;- cc %&gt;% dplyr::group_by(arm, antigen_class) %&gt;%
+      dplyr::summarise(n_features = dplyr::n(),
+                       total_abs_coef = round(sum(abs_coef), 3),
+                       share_pct = NA_real_, .groups = &quot;drop&quot;) %&gt;%
+      dplyr::group_by(arm) %&gt;%
+      dplyr::mutate(share_pct = round(100 * total_abs_coef / sum(total_abs_coef), 1)) %&gt;%
+      dplyr::ungroup()
+    print(knitr::kable(summ,
+      caption = &quot;Table C4. Share of total absolute coefficient mass by antigen class in the S3 primary model. A large `pertussis_nonvaccine` (FIM) or `nonpertussis_*` share is evidence of genuine panel-wide breadth rather than same-antigen information.&quot;))
+  }
+}</code></pre>
+<table>
+<caption>Table C4. Share of total absolute coefficient mass by antigen
+class in the S3 primary model. A large <code>pertussis_nonvaccine</code>
+(FIM) or <code>nonpertussis_*</code> share is evidence of genuine
+panel-wide breadth rather than same-antigen information.</caption>
+<thead>
+<tr class="header">
+<th align="left">arm</th>
+<th align="left">antigen_class</th>
+<th align="right">n_features</th>
+<th align="right">total_abs_coef</th>
+<th align="right">share_pct</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">nonpertussis_shared</td>
+<td align="right">4</td>
+<td align="right">0.707</td>
+<td align="right">17.0</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">13</td>
+<td align="right">1.617</td>
+<td align="right">38.9</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">pertussis_nonvaccine</td>
+<td align="right">1</td>
+<td align="right">0.224</td>
+<td align="right">5.4</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">9</td>
+<td align="right">1.604</td>
+<td align="right">38.6</td>
+</tr>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="left">nonpertussis_shared</td>
+<td align="right">2</td>
+<td align="right">0.199</td>
+<td align="right">10.2</td>
+</tr>
+<tr class="even">
+<td align="left">TdaP</td>
+<td align="left">nonpertussis_tdap</td>
+<td align="right">10</td>
+<td align="right">0.883</td>
+<td align="right">45.1</td>
+</tr>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="left">pertussis_nonvaccine</td>
+<td align="right">1</td>
+<td align="right">0.120</td>
+<td align="right">6.1</td>
+</tr>
+<tr class="even">
+<td align="left">TdaP</td>
+<td align="left">pertussis_vaccine</td>
+<td align="right">5</td>
+<td align="right">0.756</td>
+<td align="right">38.6</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div
+id="does-the-signature-collapse-to-one-general-baseline-antibody-factor"
+class="section level2">
+<h2>Does the signature collapse to one general baseline-antibody
+factor?</h2>
+<p>The first rev2 run put 45.1% of the Tdap-IPV coefficient mass on
+non-pertussis antigens (DT + IPV) against 6.1% on FIM, with ~80% of that
+mass negative. That is the pattern a single general “how much antibody
+does this mother carry at baseline” factor would produce. This test
+collapses the whole pool to one composite — the mean Blom-z across every
+retained baseline feature — and to its first principal component, and
+asks how much of the penalised model’s discrimination either reproduces
+alone.</p>
+<pre class="r"><code>gf &lt;- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  out &lt;- list()
+  for (lab in c(&quot;rise&quot;, &quot;adjusted&quot;)) {
+    cl &lt;- if (lab == &quot;rise&quot;) cls_delta[[a]] else cls_adj[[a]]
+    g &lt;- general_factor_test(W_s3_base[[a]], cl)
+    if (is.null(g)) next
+    out[[lab]] &lt;- data.frame(
+      arm = a, outcome = lab, n = g$n, n_feat = g$n_feat,
+      composite_auc = round(g$composite_auc, 3),
+      pc1_auc = round(g$pc1_auc, 3),
+      pc1_var_explained = round(g$pc1_var_explained, 3),
+      stringsAsFactors = FALSE)
+  }
+  dplyr::bind_rows(out)
+}))
+if (nrow(gf)) {
+  print(knitr::kable(gf, row.names = FALSE,
+    caption = &quot;Table C5. General-factor collapse test. `composite_auc` is the discrimination of the single mean-baseline-z composite; `pc1_auc` that of the first principal component of the pool. Compare with the S3 and S5 CV-AUCs in Table C2: if a single factor approaches the penalised model, the &#39;panel-wide signature&#39; is one general factor wearing many coefficients.&quot;))
+  cat(&quot;\nAn AUC below 0.5 for the composite means higher overall baseline antibody &quot;,
+      &quot;predicts a smaller response — the ceiling reading. Its distance from 0.5 is &quot;,
+      &quot;the size of that general effect.\n\n&quot;)
+}</code></pre>
+<table>
+<caption>Table C5. General-factor collapse test.
+<code>composite_auc</code> is the discrimination of the single
+mean-baseline-z composite; <code>pc1_auc</code> that of the first
+principal component of the pool. Compare with the S3 and S5 CV-AUCs in
+Table C2: if a single factor approaches the penalised model, the
+‘panel-wide signature’ is one general factor wearing many
+coefficients.</caption>
+<colgroup>
+<col width="7%" />
+<col width="13%" />
+<col width="6%" />
+<col width="10%" />
+<col width="21%" />
+<col width="12%" />
+<col width="27%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">arm</th>
+<th align="left">outcome</th>
+<th align="right">n</th>
+<th align="right">n_feat</th>
+<th align="right">composite_auc</th>
+<th align="right">pc1_auc</th>
+<th align="right">pc1_var_explained</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="left">rise</td>
+<td align="right">130</td>
+<td align="right">37</td>
+<td align="right">0.353</td>
+<td align="right">0.579</td>
+<td align="right">0.16</td>
+</tr>
+<tr class="even">
+<td align="left">TdaP</td>
+<td align="left">adjusted</td>
+<td align="right">130</td>
+<td align="right">37</td>
+<td align="right">0.547</td>
+<td align="right">0.470</td>
+<td align="right">0.16</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">rise</td>
+<td align="right">153</td>
+<td align="right">37</td>
+<td align="right">0.484</td>
+<td align="right">0.450</td>
+<td align="right">0.18</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">adjusted</td>
+<td align="right">153</td>
+<td align="right">37</td>
+<td align="right">0.530</td>
+<td align="right">0.513</td>
+<td align="right">0.18</td>
+</tr>
+</tbody>
+</table>
+<p>An AUC below 0.5 for the composite means higher overall baseline
+antibody predicts a smaller response — the ceiling reading. Its distance
+from 0.5 is the size of that general effect.</p>
+<hr />
+</div>
+</div>
+<div
+id="part-5b-ceiling-decomposition-fold-rise-versus-absolute-delivery-titre"
+class="section level1">
+<h1>Part 5b — Ceiling decomposition: fold-rise versus absolute delivery
+titre</h1>
+<p>The results above establish two things: a mother’s pre-vaccination
+level strongly predicts a <strong>smaller fold-rise</strong>, and
+nothing predicts her response once it is measured relative to her own
+baseline. Neither answers the question the manuscript needs, because
+<strong>a constraint on fold-rise is not a constraint on the absolute
+titre reached at delivery</strong> — and it is the absolute delivery
+titre, not the fold-change, that crosses the placenta and determines
+infant protection.</p>
+<p>On a log scale delivery = baseline + rise, so regressing delivery on
+baseline decomposes the ceiling directly. The slope <em>b</em> is the
+whole answer:</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>slope <em>b</em></th>
+<th>Reading</th>
+<th>Consequence for the paper</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>≈ 1</td>
+<td>no convergence — the head start carries through in full</td>
+<td>the negative baseline↔︎rise correlation is just change-score
+arithmetic; high-baseline mothers still finish highest</td>
+</tr>
+<tr class="even">
+<td>0 &lt; <em>b</em> &lt; 1</td>
+<td>partial convergence</td>
+<td>starting higher still helps, less than proportionally; report
+<em>b</em> as the degree of catch-up</td>
+</tr>
+<tr class="odd">
+<td>≈ 0</td>
+<td>complete convergence — delivery titre independent of starting
+point</td>
+<td>vaccination equalises; the “low responder” phenotype has no
+consequence for the infant</td>
+</tr>
+<tr class="even">
+<td>&lt; 0</td>
+<td>overshoot</td>
+<td>mothers starting lowest finish highest</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>cd_all &lt;- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  x &lt;- ceiling_decomposition(data_arms[[a]], V_FROM, V_TO, RESP_FEATS)
+  if (!nrow(x)) return(NULL)
+  x$arm_name &lt;- a; x
+}))
+
+if (nrow(cd_all)) {
+  print(knitr::kable(
+    cd_all[, c(&quot;arm_name&quot;, &quot;feature&quot;, &quot;n&quot;, &quot;slope&quot;, &quot;slope_lo&quot;, &quot;slope_hi&quot;,
+               &quot;p_slope_vs_1&quot;, &quot;r2&quot;, &quot;r_base_delivery&quot;, &quot;r_base_rise&quot;)],
+    row.names = FALSE,
+    caption = paste0(&quot;Table R4. Ceiling decomposition. `slope` is from the regression of the &quot;,
+      &quot;delivery value on the pre-vaccination value (both log10). `p_slope_vs_1` tests the &quot;,
+      &quot;no-convergence null b = 1, NOT b = 0. `r_base_delivery` is the correlation that matters &quot;,
+      &quot;clinically; `r_base_rise` is the fold-change correlation reported in Table R3, shown &quot;,
+      &quot;alongside for contrast.&quot;)))
+  cat(&quot;\n**Read the slope, not the correlation.** A strongly negative `r_base_rise` &quot;,
+      &quot;beside a clearly positive `slope` means the ceiling is partial: high-baseline mothers &quot;,
+      &quot;gain proportionally less but still arrive at a higher delivery titre.\n\n&quot;)
+  cat(&quot;&gt; **Attenuation caveat.** Measurement error in the pre-vaccination assay biases the &quot;,
+      &quot;slope toward zero (regression dilution), i.e. toward the convergence reading. A strong &quot;,
+      &quot;&#39;vaccination equalises&#39; claim should be supported by a reliability estimate for the &quot;,
+      &quot;baseline assay, or treated as a lower bound on the slope.\n\n&quot;)
+}</code></pre>
+<table style="width:100%;">
+<caption>Table R4. Ceiling decomposition. <code>slope</code> is from the
+regression of the delivery value on the pre-vaccination value (both
+log10). <code>p_slope_vs_1</code> tests the no-convergence null b = 1,
+NOT b = 0. <code>r_base_delivery</code> is the correlation that matters
+clinically; <code>r_base_rise</code> is the fold-change correlation
+reported in Table R3, shown alongside for contrast.</caption>
+<colgroup>
+<col width="9%" />
+<col width="8%" />
+<col width="4%" />
+<col width="6%" />
+<col width="9%" />
+<col width="9%" />
+<col width="14%" />
+<col width="6%" />
+<col width="17%" />
+<col width="13%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">arm_name</th>
+<th align="left">feature</th>
+<th align="right">n</th>
+<th align="right">slope</th>
+<th align="right">slope_lo</th>
+<th align="right">slope_hi</th>
+<th align="right">p_slope_vs_1</th>
+<th align="right">r2</th>
+<th align="right">r_base_delivery</th>
+<th align="right">r_base_rise</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="left">FHA_IgG</td>
+<td align="right">130</td>
+<td align="right">0.075</td>
+<td align="right">-0.103</td>
+<td align="right">0.253</td>
+<td align="right">0.00e+00</td>
+<td align="right">0.005</td>
+<td align="right">0.084</td>
+<td align="right">-0.727</td>
+</tr>
+<tr class="even">
+<td align="left">TdaP</td>
+<td align="left">PRN_IgG</td>
+<td align="right">130</td>
+<td align="right">0.777</td>
+<td align="right">0.583</td>
+<td align="right">0.970</td>
+<td align="right">2.42e-02</td>
+<td align="right">0.329</td>
+<td align="right">0.613</td>
+<td align="right">-0.130</td>
+</tr>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="left">PT_IgG</td>
+<td align="right">130</td>
+<td align="right">0.255</td>
+<td align="right">0.116</td>
+<td align="right">0.393</td>
+<td align="right">0.00e+00</td>
+<td align="right">0.094</td>
+<td align="right">0.323</td>
+<td align="right">-0.740</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">FHA_IgG</td>
+<td align="right">153</td>
+<td align="right">0.824</td>
+<td align="right">0.747</td>
+<td align="right">0.901</td>
+<td align="right">1.36e-05</td>
+<td align="right">0.746</td>
+<td align="right">0.913</td>
+<td align="right">-0.157</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">PRN_IgG</td>
+<td align="right">153</td>
+<td align="right">0.791</td>
+<td align="right">0.714</td>
+<td align="right">0.869</td>
+<td align="right">4.00e-07</td>
+<td align="right">0.729</td>
+<td align="right">0.902</td>
+<td align="right">-0.162</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">PT_IgG</td>
+<td align="right">153</td>
+<td align="right">0.901</td>
+<td align="right">0.834</td>
+<td align="right">0.969</td>
+<td align="right">4.53e-03</td>
+<td align="right">0.821</td>
+<td align="right">0.937</td>
+<td align="right">-0.154</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Read the slope, not the correlation.</strong> A strongly
+negative <code>r_base_rise</code> beside a clearly positive
+<code>slope</code> means the ceiling is partial: high-baseline mothers
+gain proportionally less but still arrive at a higher delivery
+titre.</p>
+<blockquote>
+<p><strong>Attenuation caveat.</strong> Measurement error in the
+pre-vaccination assay biases the slope toward zero (regression
+dilution), i.e. toward the convergence reading. A strong ‘vaccination
+equalises’ claim should be supported by a reliability estimate for the
+baseline assay, or treated as a lower bound on the slope.</p>
+</blockquote>
+<pre class="r"><code># The claim &quot;vaccination converges delivery titres&quot; is a claim that the
+# baseline-&gt;delivery slope DIFFERS BY ARM. Comparing two confidence intervals by
+# eye is not that test, so fit it directly. The TT arm doubles as the
+# measurement-error calibration: with no pertussis antigen administered, its
+# slope is what &quot;no convergence&quot; looks like once assay error and the interval
+# between draws are accounted for, so the interaction term is the convergence
+# attributable to vaccination rather than to attenuation.
+ci_long &lt;- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  d &lt;- data_arms[[a]] %&gt;%
+    dplyr::filter(visit_name %in% c(V_FROM, V_TO),
+                  as.character(feature) %in% RESP_FEATS) %&gt;%
+    dplyr::group_by(subject_accession, feature, visit_name) %&gt;%
+    dplyr::summarise(v = mean(log_assay_value, na.rm = TRUE), .groups = &quot;drop&quot;)
+  w &lt;- as.data.frame(tidyr::pivot_wider(d, id_cols = c(&quot;subject_accession&quot;, &quot;feature&quot;),
+                                        names_from = &quot;visit_name&quot;, values_from = &quot;v&quot;))
+  w$arm_name &lt;- a; w
+}))
+names(ci_long)[names(ci_long) == V_FROM] &lt;- &quot;base&quot;
+names(ci_long)[names(ci_long) == V_TO]   &lt;- &quot;deliv&quot;
+ci_long &lt;- ci_long[is.finite(ci_long$base) &amp; is.finite(ci_long$deliv), ]
+ci_long$arm_name &lt;- factor(ci_long$arm_name, levels = c(&quot;TT&quot;, &quot;TdaP&quot;))  # TT = reference
+
+int_tbl &lt;- dplyr::bind_rows(lapply(sort(unique(ci_long$feature)), function(f) {
+  d &lt;- ci_long[ci_long$feature == f, ]
+  if (length(unique(d$arm_name)) &lt; 2) return(NULL)
+  fit &lt;- tryCatch(stats::lm(deliv ~ base * arm_name, data = d), error = function(e) NULL)
+  if (is.null(fit)) return(NULL)
+  cf &lt;- summary(fit)$coefficients
+  rn &lt;- grep(&quot;^base:arm_name&quot;, rownames(cf), value = TRUE)
+  if (!length(rn)) return(NULL)
+  ci &lt;- tryCatch(stats::confint(fit)[rn, ], error = function(e) c(NA_real_, NA_real_))
+  data.frame(feature = f, n = nrow(d),
+             slope_TT     = round(unname(cf[&quot;base&quot;, &quot;Estimate&quot;]), 3),
+             slope_change = round(unname(cf[rn, &quot;Estimate&quot;]), 3),
+             change_lo    = round(ci[1], 3), change_hi = round(ci[2], 3),
+             p_interaction = signif(unname(cf[rn, &quot;Pr(&gt;|t|)&quot;]), 3),
+             stringsAsFactors = FALSE)
+}))
+
+if (!is.null(int_tbl) &amp;&amp; nrow(int_tbl)) {
+  print(knitr::kable(int_tbl, row.names = FALSE,
+    caption = paste0(&quot;Table R4b. Formal test of convergence: baseline x arm interaction on the &quot;,
+      &quot;delivery value, per defining antigen (TT is the reference arm). `slope_TT` is the &quot;,
+      &quot;no-vaccine slope, i.e. how much of a mother&#39;s starting level carries through to delivery &quot;,
+      &quot;absent any pertussis antigen -- this is the attenuation-calibrated benchmark for &#39;no &quot;,
+      &quot;convergence&#39;. `slope_change` is how much flatter the Tdap-IPV slope is; a clearly &quot;,
+      &quot;negative value with a small p is convergence attributable to vaccination.&quot;)))
+  cat(&quot;\nUsing TT as the benchmark removes the regression-dilution objection: assay error &quot;,
+      &quot;attenuates BOTH arms&#39; slopes equally, so the interaction isolates the vaccine effect &quot;,
+      &quot;rather than the measurement artefact. The caveat below therefore applies to the raw &quot;,
+      &quot;slopes in Table R4, not to this interaction.\n\n&quot;)
+}</code></pre>
+<table>
+<caption>Table R4b. Formal test of convergence: baseline x arm
+interaction on the delivery value, per defining antigen (TT is the
+reference arm). <code>slope_TT</code> is the no-vaccine slope, i.e. how
+much of a mother’s starting level carries through to delivery absent any
+pertussis antigen – this is the attenuation-calibrated benchmark for ‘no
+convergence’. <code>slope_change</code> is how much flatter the Tdap-IPV
+slope is; a clearly negative value with a small p is convergence
+attributable to vaccination.</caption>
+<colgroup>
+<col width="11%" />
+<col width="5%" />
+<col width="13%" />
+<col width="19%" />
+<col width="14%" />
+<col width="14%" />
+<col width="20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="right">n</th>
+<th align="right">slope_TT</th>
+<th align="right">slope_change</th>
+<th align="right">change_lo</th>
+<th align="right">change_hi</th>
+<th align="right">p_interaction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">FHA_IgG</td>
+<td align="right">283</td>
+<td align="right">0.824</td>
+<td align="right">-0.749</td>
+<td align="right">-0.934</td>
+<td align="right">-0.564</td>
+<td align="right">0.000</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG</td>
+<td align="right">283</td>
+<td align="right">0.791</td>
+<td align="right">-0.015</td>
+<td align="right">-0.210</td>
+<td align="right">0.181</td>
+<td align="right">0.883</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG</td>
+<td align="right">283</td>
+<td align="right">0.901</td>
+<td align="right">-0.647</td>
+<td align="right">-0.796</td>
+<td align="right">-0.497</td>
+<td align="right">0.000</td>
+</tr>
+</tbody>
+</table>
+<p>Using TT as the benchmark removes the regression-dilution objection:
+assay error attenuates BOTH arms’ slopes equally, so the interaction
+isolates the vaccine effect rather than the measurement artefact. The
+caveat below therefore applies to the raw slopes in Table R4, not to
+this interaction.</p>
+<pre class="r"><code>cf &lt;- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  d &lt;- data_arms[[a]] %&gt;%
+    dplyr::filter(visit_name %in% c(V_FROM, V_TO),
+                  as.character(feature) %in% RESP_FEATS) %&gt;%
+    dplyr::group_by(subject_accession, feature, visit_name) %&gt;%
+    dplyr::summarise(v = mean(log_assay_value, na.rm = TRUE), .groups = &quot;drop&quot;)
+  w &lt;- tidyr::pivot_wider(d, id_cols = c(&quot;subject_accession&quot;, &quot;feature&quot;),
+                          names_from = &quot;visit_name&quot;, values_from = &quot;v&quot;)
+  w$arm_name &lt;- a; w
+}))
+if (nrow(cf)) {
+  names(cf)[names(cf) == V_FROM] &lt;- &quot;base&quot;
+  names(cf)[names(cf) == V_TO]   &lt;- &quot;deliv&quot;
+  cf &lt;- cf[is.finite(cf$base) &amp; is.finite(cf$deliv), ]
+  ggplot(cf, aes(base, deliv, color = arm_name)) +
+    geom_abline(slope = 1, intercept = 0, linetype = &quot;dashed&quot;, color = &quot;grey55&quot;) +
+    geom_point(alpha = .45, size = 1) +
+    geom_smooth(method = &quot;lm&quot;, se = TRUE, linewidth = .8) +
+    facet_grid(arm_name ~ feature) +
+    scale_color_manual(values = c(TdaP = &quot;#1b5aa0&quot;, TT = &quot;#c0297a&quot;), guide = &quot;none&quot;) +
+    labs(x = sprintf(&quot;%s (log10)&quot;, V_FROM), y = sprintf(&quot;%s (log10)&quot;, V_TO)) +
+    theme_bw(base_size = 10)
+}</code></pre>
+<div class="figure">
+<img src="C3_responder_phenotype_rev2_files/figure-html/ceiling-fig-1.png" alt="Figure R2. Delivery value against pre-vaccination value for each defining antigen, by arm (both log10). The dashed line is the identity (no change); the fitted line's slope is the ceiling decomposition of Table R4. A fitted slope flatter than the identity line indicates convergence." width="672" />
+<p class="caption">
+Figure R2. Delivery value against pre-vaccination value for each
+defining antigen, by arm (both log10). The dashed line is the identity
+(no change); the fitted line’s slope is the ceiling decomposition of
+Table R4. A fitted slope flatter than the identity line indicates
+convergence.
+</p>
+</div>
+<hr />
+</div>
+<div id="part-5c-manuscript-figure-4" class="section level1">
+<h1>Part 5c — Manuscript Figure 4</h1>
+<p>Two panels: the response with its negative control, and the ceiling.
+The right-hand CV-AUC ladder panel from the earlier spec is dropped —
+Table 2B carries those four numbers perfectly well, and a three-bar
+chart would dilute a figure whose argument is now entirely about the two
+panels below.</p>
+<p>Panel B overlays the arms in shared axes rather than using the
+<code>facet_grid(arm ~ antigen)</code> layout of the in-document
+diagnostic above. The finding <em>is</em> the difference in slope, so a
+flat Tdap-IPV line beside a steep tetanus-toxoid line in one set of axes
+states it directly; separate rows would make the reader compare
+gradients across panels.</p>
+<pre class="r"><code># dl   (Part 1)        per-mother log10 fold-rise, with arm_name
+# cf   (ceiling-fig)   base / deliv per mother x antigen, with arm_name
+# cd_all (ceiling)     Table R4 slopes, used for the b = annotations
+stopifnot(exists(&quot;dl&quot;), exists(&quot;cf&quot;), exists(&quot;cd_all&quot;),
+          all(c(&quot;base&quot;, &quot;deliv&quot;, &quot;arm_name&quot;, &quot;feature&quot;) %in% names(cf)))
+
+pA &lt;- fig_response_panel(dl)
+pB &lt;- fig_ceiling_panel(cf, cd_all)
+
+fig4 &lt;- compose_figure4(pA, pB, file_stem = &quot;Figure4_maternal_response_ceiling&quot;,
+                        dir = params$fig_dir,
+                        width = 6.5, height = 5.2, dpi = 400,
+                        heights = c(1, 1.35))
+fig4$plot</code></pre>
+<div class="figure">
+<img src="C3_responder_phenotype_rev2_files/figure-html/figure4-1.png" alt="Figure 4 (manuscript). Panel A: log10 fold-rise by arm and antigen, with median fold-change annotated; the tetanus-toxoid arm received no pertussis antigen and serves as a negative control. Panel B: delivery against pre-vaccination value, arms overlaid, with fitted slope b annotated per arm and the identity line dashed." width="624" />
+<p class="caption">
+Figure 4 (manuscript). Panel A: log10 fold-rise by arm and antigen, with
+median fold-change annotated; the tetanus-toxoid arm received no
+pertussis antigen and serves as a negative control. Panel B: delivery
+against pre-vaccination value, arms overlaid, with fitted slope b
+annotated per arm and the identity line dashed.
+</p>
+</div>
+<pre class="r"><code>cat(sprintf(&quot;Composed with **%s**.\n\n&quot;, fig4$engine))</code></pre>
+<p>Composed with <strong>patchwork</strong>.</p>
+<pre class="r"><code>if (length(fig4$files)) {
+  cat(&quot;Written to:\n\n&quot;)
+  for (f in fig4$files) cat(&quot;- `&quot;, f, &quot;`\n&quot;, sep = &quot;&quot;)
+  cat(&quot;\n&quot;)
+} else {
+  cat(&quot;&gt; No files written — check that the figure directory is writable.\n\n&quot;)
+}</code></pre>
+<p>Written to:</p>
+<ul>
+<li><code>figures/Figure4_maternal_response_ceiling.png</code></li>
+<li><code>figures/Figure4_maternal_response_ceiling.pdf</code></li>
+</ul>
+<pre class="r"><code>cat(&quot;The PDF is vector and is the one to place in the manuscript; the PNG at 400 dpi &quot;,
+    &quot;is for drafts and for pasting into Word.\n\n&quot;)</code></pre>
+<p>The PDF is vector and is the one to place in the manuscript; the PNG
+at 400 dpi is for drafts and for pasting into Word.</p>
+<hr />
+</div>
+<div id="part-6-synthesis-questions" class="section level1">
+<h1>Part 6 — Synthesis questions</h1>
+<ol style="list-style-type: decimal">
+<li><strong>Does the rise behave like a vaccine response?</strong> Table
+R1/Figure R1: is the Tdap-IPV rise clear and the TT rise near zero? If
+TT does not rise, the TT column of Table C2 is a noise floor for the
+whole analysis.</li>
+<li><strong>What did the delta outcome cost?</strong> Compare S1b with
+S2 in Table C2 (same pool, different outcome). A large drop means most
+of the rev1 signal was the pre-vaccination draw predicting itself.</li>
+<li><strong>What did the restricted pool cost?</strong> Compare S2 with
+S3 (same outcome, different pool), and S3 with S4 (the bound). If S4
+retains meaningful CV-AUC, there is genuine signal in the non-defining
+antigens.</li>
+<li><strong>Is the surviving signal pertussis-specific?</strong> Table
+C4: does FIM (<code>pertussis_nonvaccine</code>) carry weight, or is the
+mass in TT/DT? FIM carrying weight is the most interesting result
+available here — a pertussis antigen not in the vaccine predicting the
+vaccine response points to pre-existing pertussis immunity rather than
+general immune competence.</li>
+<li><strong>Clinical covariates, now that the screen works.</strong>
+With valid p and BH q (Part 4), does anything survive within
+Tdap-IPV?</li>
+<li><strong>Coupling.</strong> Table R3: the within-antigen artefact was
+−0.73/−0.74 for PT and FHA in Tdap-IPV against only −0.15/−0.16 in TT.
+Since pure measurement-error coupling would affect both arms similarly,
+the Tdap-IPV excess is evidence of a genuine biological ceiling on the
+boost — but it also means the raw-delta outcome cannot separate the two.
+<strong>S5 is the test:</strong> does the signature survive once each
+antigen’s response is taken relative to its own baseline?</li>
+<li><strong>One factor or many?</strong> Table C5 against Table C2. If
+the single composite approaches S3/S5, report a general
+baseline-antibody ceiling, not a multi-analyte signature.</li>
+<li><strong>Is the ceiling on fold-rise also a ceiling on delivery
+titre?</strong> Table R4 / Figure R2. This is the question that decides
+the Discussion, and it is the only one here with a direct clinical
+reading.</li>
+<li><strong>Is the FIM test even powered?</strong> Table C0b showed only
+<strong>one</strong> FIM feature (<code>FIM_IgG</code>) in the pool — no
+FIM subclasses or effector readouts were measured at the maternal draws.
+A null for FIM is therefore uninformative rather than negative, and
+should be reported as such.</li>
+</ol>
+<hr />
+</div>
+<div id="part-7-participant-accounting" class="section level1">
+<h1>Part 7 — Participant accounting</h1>
+<pre class="r"><code>for (a in names(dat_delta)) {
+  d &lt;- dat_delta[[a]]
+  cat(sprintf(&quot;**%s** — rise-classified mothers: **%d** (Low %d / High %d), method %s; complete clinical assessment %d.\n\n&quot;,
+              a, nrow(d), sum(d$responder == &quot;Low&quot;), sum(d$responder == &quot;High&quot;),
+              unique(as.character(cls_delta[[a]]$method))[1],
+              sum(!is.na(d$maternal_age))))
+}</code></pre>
+<p><strong>TdaP</strong> — rise-classified mothers: <strong>130</strong>
+(Low 38 / High 92), method PAM-delta; complete clinical assessment
+97.</p>
+<p><strong>TT</strong> — rise-classified mothers: <strong>153</strong>
+(Low 70 / High 83), method PAM-delta; complete clinical assessment
+114.</p>
+<pre class="r"><code>cat(sprintf(&quot;\nMothers unclassifiable under the rise definition (no complete %s/%s pair on &gt;= %d defining features) are excluded; compare n_avg with n_delta in Table R2.\n\n&quot;,
+            V_FROM, V_TO, params$min_delta_features))</code></pre>
+<p>Mothers unclassifiable under the rise definition (no complete
+PregEarly/MatBirth pair on &gt;= 2 defining features) are excluded;
+compare n_avg with n_delta in Table R2.</p>
+<hr />
+<p><em>A3 rev2. Responder status is the within-arm Blom-standardised
+mean log10 fold-rise in PT/FHA/PRN total IgG from the pre-vaccination to
+the delivery draw. Predictors are pre-vaccination only. The primary
+predictor pool excludes the total IgG, IgG1 and IgG3 of the defining
+antigens and retains FIM (pertussis, non-vaccine), TT (non-pertussis,
+both arms), DT and IPV (non-pertussis, Tdap-IPV), with all measured
+subclasses and effector functions. Uses the patched
+<code>R/C3_responder_helpers.R</code> (repaired logistic null-model
+refit; BH q-values). No infant-arm analysis. Knit with</em>
+<code>rmarkdown::render("C3_responder_phenotype_rev2.Rmd", output_format = "all")</code>.</p>
+</div>
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

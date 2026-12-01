@@ -1,0 +1,484 @@
+---
+title: "Response shape: is function linear in antibody quantity? (C7)"
+subtitle: |
+  Reviewer comment C7 makes a substantive claim, not only a framing one: that
+  functional responses may not be linear in antibody quantity, and may require a
+  threshold of bound antibody before SBA or neutralisation occurs at all. This
+  document tests that, decides which likelihood the chapter should use, and
+  re-expresses the quantity-versus-quality question as a dose-response geometry.
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+params:
+  out_dir: "output/response_shape"
+  visit: "InfMon2"
+  min_n: 40
+  min_per_arm: 15
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: readable
+    self_contained: true
+    df_print: kable
+---
+
+```{r rs-setup, include=FALSE}
+.stamp <- format(Sys.time(), "%Y%m%d-%H%M%S")
+.figdir <- file.path("figs_response_shape", .stamp)
+dir.create(.figdir, recursive = TRUE, showWarnings = FALSE)
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      cache = FALSE, fig.path = paste0(.figdir, "/"),
+                      dev = "png", dpi = 150, fig.width = 9, fig.height = 5)
+library(dplyr); library(tidyr); library(ggplot2)
+```
+
+```{r rs-boot, include=FALSE}
+.load_resolver <- function() {
+  for (rel in c("R/shared_utils.R", "R/find_proj_file.R")) {
+    cand <- c(rel, file.path("..", rel), file.path("analysis", rel))
+    if (requireNamespace("here", quietly = TRUE))
+      cand <- c(here::here(rel), here::here(file.path("analysis", rel)), cand)
+    hit <- cand[file.exists(cand)]
+    if (length(hit)) source(hit[1], local = FALSE)
+  }
+  if (exists("shared_utils", mode = "function")) return(get("shared_utils"))
+  if (exists("find_proj_file", mode = "function")) return(get("find_proj_file"))
+  stop("Cannot locate R/shared_utils.R.", call. = FALSE)
+}
+pf <- .load_resolver()
+source(pf("config/endpoints.R"),            local = FALSE, encoding = "UTF-8")
+source(pf("R/C0_build_analysis_dataset.R"), local = FALSE, encoding = "UTF-8")
+
+have_surv <- requireNamespace("survival", quietly = TRUE)
+have_mass <- requireNamespace("MASS", quietly = TRUE)
+have_mgcv <- requireNamespace("mgcv", quietly = TRUE)
+
+OUT <- params$out_dir; dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
+AD  <- load_analysis_dataset()
+VIS <- params$visit
+ARMS <- if (exists("MATERNAL_ARMS")) MATERNAL_ARMS else c("TdaP", "TT")
+
+.ep <- function(nm) tryCatch(get_endpoint_config(nm)$outcome_feature,
+                             error = function(e) NA_character_)
+## Each endpoint paired with the antigen whose antibody should drive it, and the
+## mechanistic prediction from the framework note.
+PAIRS <- list(
+  list(ep = .ep("SBA"),  ag = "PRN", label = "SBA",
+       predict = "beta > 1 (C1q needs IgG hexamers on the surface)"),
+  list(ep = .ep("PTNA"), ag = "PT",  label = "PTNA",
+       predict = "beta ~ 1 (Fab blocks toxin, roughly stoichiometric)"))
+PAIRS <- PAIRS[vapply(PAIRS, function(z)
+  !is.na(z$ep) && z$ep %in% unique(AD$feature), logical(1))]
+
+.at_floor <- function(x) { m <- min(x, na.rm = TRUE); abs(x - m) < 1e-9 }
+
+## one analysis frame per endpoint: outcome raw, antibody raw (quantity is the
+## exposure, so it must NOT be standardised here)
+frame_for <- function(pr) {
+  ab <- paste0(pr$ag, "_IgG")
+  d <- AD %>%
+    dplyr::filter(visit_name == VIS, arm_name %in% ARMS,
+                  feature %in% c(pr$ep, ab)) %>%
+    dplyr::distinct(subject_accession, feature, .keep_all = TRUE) %>%
+    dplyr::select(subject_accession, arm_name, infant_arm, feature, log_assay_value) %>%
+    tidyr::pivot_wider(id_cols = c(subject_accession, arm_name, infant_arm),
+                       names_from = feature, values_from = log_assay_value)
+  d <- as.data.frame(d)
+  if (!all(c(pr$ep, ab) %in% names(d))) return(NULL)
+  d$y  <- d[[pr$ep]]; d$ab <- d[[ab]]
+  d <- d[is.finite(d$y) & is.finite(d$ab), , drop = FALSE]
+  if (nrow(d) < params$min_n) return(NULL)
+  d$lod       <- min(d$y, na.rm = TRUE)
+  d$at_floor  <- .at_floor(d$y)
+  d$detect    <- as.integer(!d$at_floor)
+  d$arm       <- factor(as.character(d$arm_name), levels = c("TT", "TdaP"))
+  d
+}
+FR <- setNames(lapply(PAIRS, frame_for), vapply(PAIRS, function(z) z$label, ""))
+FR <- FR[!vapply(FR, is.null, logical(1))]
+```
+
+# 1. Step 1 — The exponent, which is what the normalisation assumes
+
+🧭 *C7 asks you to present the normalisation as a given. The way to earn that is
+to show the exponent it rests on. Residualising log(feature) on log(total IgG)
+recovers "quality per unit antibody" only if the fitted slope is near 1; at 0.6
+or 1.4 the residual still carries quantity, and the per-antibody language needs
+qualifying.*
+
+```{r rs-exponent, results='asis'}
+.exp_tab <- AD %>%
+  dplyr::filter(visit_name == VIS, arm_name %in% ARMS,
+                is.finite(log_assay_value), is.finite(log_total_IgG_MFI),
+                analyte != "IgG") %>%
+  dplyr::group_by(feature) %>%
+  dplyr::filter(dplyr::n() >= params$min_n) %>%
+  dplyr::summarise(
+    n = dplyr::n(),
+    exponent = round(unname(stats::coef(
+      stats::lm(log_assay_value ~ log_total_IgG_MFI))[2]), 3),
+    r2 = round(summary(stats::lm(log_assay_value ~ log_total_IgG_MFI))$r.squared, 3),
+    .groups = "drop")
+if (nrow(.exp_tab)) {
+  .s <- .exp_tab %>%
+    dplyr::summarise(features = dplyr::n(),
+                     median_exponent = round(stats::median(exponent), 3),
+                     q25 = round(stats::quantile(exponent, .25), 3),
+                     q75 = round(stats::quantile(exponent, .75), 3),
+                     within_0.8_1.2 = sum(exponent >= 0.8 & exponent <= 1.2),
+                     below_0.8 = sum(exponent < 0.8),
+                     above_1.2 = sum(exponent > 1.2))
+  print(knitr::kable(.s, row.names = FALSE,
+    caption = paste0("Fitted exponent of each feature on matched total IgG at ",
+      VIS, ". An exponent near 1 means the residual is interpretable as ",
+      "'per unit antibody'; far from 1 means it is not, and the normalisation ",
+      "language has to be qualified.")))
+  print(knitr::kable(utils::head(as.data.frame(.exp_tab[order(abs(.exp_tab$exponent - 1),
+                                                              decreasing = TRUE), ]), 15),
+    row.names = FALSE,
+    caption = "Features whose exponent is furthest from 1 — where 'per antibody' is loosest."))
+  cat(sprintf(paste0("\n**Reading this.** If the median exponent is close to 1 ",
+    "and most features fall in 0.8-1.2, one sentence in Methods settles C7's ",
+    "first half and the normalisation becomes a given, as the reviewer asks. ",
+    "Here the median is **%.3f** with **%d of %d** features in that band.\n\n"),
+    .s$median_exponent, .s$within_0.8_1.2, .s$features))
+}
+```
+
+# 2. Step 2 — Is function linear in antibody?
+
+🧭 *Four fits per endpoint. The spline asks whether linearity is adequate at all;
+the Hill model gives interpretable threshold and saturation parameters; the
+ordinal model asks the same question without assuming a distribution.*
+
+```{r rs-shape, results='asis'}
+shape_row <- function(d, lab) {
+  out <- list(endpoint = lab, n = nrow(d),
+              pct_floor = round(100 * mean(d$at_floor), 1),
+              n_distinct = dplyr::n_distinct(round(d$y, 6)))
+  ## 1. linear, censored-normal
+  if (have_surv) {
+    d$.ev <- d$detect
+    f1 <- tryCatch(survival::survreg(
+      survival::Surv(y, .ev, type = "left") ~ ab, data = d, dist = "gaussian"),
+      error = function(e) NULL)
+    out$linear_slope <- if (is.null(f1)) NA_real_ else
+      round(unname(stats::coef(f1)["ab"]), 3)
+    out$linear_AIC <- if (is.null(f1)) NA_real_ else round(stats::AIC(f1), 1)
+  }
+  ## 2. spline in log antibody -- curvature of any form
+  if (have_mgcv) {
+    g0 <- tryCatch(mgcv::gam(y ~ ab, data = d), error = function(e) NULL)
+    g1 <- tryCatch(mgcv::gam(y ~ s(ab, k = 5), data = d), error = function(e) NULL)
+    if (!is.null(g0) && !is.null(g1)) {
+      out$spline_edf <- round(sum(summary(g1)$edf), 2)
+      out$spline_vs_linear_p <- signif(
+        tryCatch(stats::anova(g0, g1, test = "F")$`Pr(>F)`[2],
+                 error = function(e) NA_real_), 3)
+      out$spline_dR2 <- round(summary(g1)$r.sq - summary(g0)$r.sq, 3)
+    }
+  }
+  ## 3. Hill / 4-parameter logistic on the log-antibody scale
+  ## y = lo + (hi - lo) / (1 + exp(-slope * (ab - ec50)))
+  hill <- tryCatch(stats::nls(
+    y ~ lo + (hi - lo) / (1 + exp(-sl * (ab - ec50))),
+    data = d,
+    start = list(lo = min(d$y), hi = max(d$y),
+                 sl = 2, ec50 = stats::median(d$ab)),
+    control = stats::nls.control(maxiter = 200, warnOnly = TRUE)),
+    error = function(e) NULL)
+  if (!is.null(hill)) {
+    cf <- stats::coef(hill)
+    out$hill_slope <- round(unname(cf["sl"]), 2)
+    out$hill_ec50  <- round(unname(cf["ec50"]), 3)
+    out$hill_AIC   <- round(stats::AIC(hill), 1)
+    out$ec50_in_range <- cf["ec50"] >= min(d$ab) && cf["ec50"] <= max(d$ab)
+  }
+  as.data.frame(out, stringsAsFactors = FALSE)
+}
+if (length(FR)) {
+  st <- dplyr::bind_rows(lapply(names(FR), function(k) shape_row(FR[[k]], k)))
+  print(knitr::kable(st, row.names = FALSE,
+    caption = paste0("Response shape per endpoint. `linear_slope` is the ",
+      "exponent of function on antibody -- above 1 is cooperative, which is the ",
+      "threshold the reviewer posits. `spline_vs_linear_p` tests whether ",
+      "linearity is adequate. `hill_slope` and `hill_ec50` locate the curve; an ",
+      "EC50 outside the observed antibody range means the threshold is not ",
+      "actually crossed in this cohort.")))
+  cat("\n**The mechanistic predictions being tested**\n\n")
+  for (pr in PAIRS) cat(sprintf("- **%s** (%s antibody): %s\n", pr$label, pr$ag, pr$predict))
+  cat("\n")
+}
+```
+
+```{r rs-curves, fig.width=9, fig.height=4.6}
+if (length(FR)) {
+  dd <- dplyr::bind_rows(lapply(names(FR), function(k) {
+    x <- FR[[k]]; x$endpoint <- k; x[, c("endpoint","ab","y","arm","at_floor")]
+  }))
+  p <- ggplot2::ggplot(dd, ggplot2::aes(ab, y)) +
+    ggplot2::geom_point(ggplot2::aes(colour = arm, shape = at_floor),
+                        alpha = 0.6, size = 1.8) +
+    ggplot2::geom_smooth(method = "gam", formula = y ~ s(x, k = 5),
+                         se = TRUE, colour = "black", linewidth = 0.7) +
+    ggplot2::facet_wrap(~ endpoint, scales = "free") +
+    ggplot2::scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 4),
+                                name = "at floor") +
+    ggplot2::labs(x = "log10 antigen-specific total IgG",
+                  y = "log10 functional readout",
+                  title = "Function against antibody quantity, with a flexible smooth",
+                  subtitle = paste0("Crosses are observations at the assay floor. ",
+                    "A smooth that flattens at the left is the threshold C7 describes; ",
+                    "one that flattens at the right is saturation.")) +
+    ggplot2::theme_bw(base_size = 11)
+  print(p)
+  ggplot2::ggsave(file.path(OUT, "shape_curves.png"), p, width = 9, height = 4.6, dpi = 200)
+}
+```
+
+# 3. Step 3 — Censoring or hurdle? The decisive test
+
+🧭 *Tobit assumes a latent graded response exists below the detection limit and
+that ONE linear predictor governs both whether a value is at the floor and how
+large it is above it. A hurdle allows those to differ. If they do differ, the
+floor is structural and Tobit is the wrong likelihood.*
+
+```{r rs-hurdle, results='asis'}
+hurdle_row <- function(d, lab) {
+  o <- list(endpoint = lab)
+  ## detectability
+  g <- tryCatch(stats::glm(detect ~ ab, data = d, family = stats::binomial()),
+                error = function(e) NULL)
+  ## magnitude GIVEN detectable
+  dpos <- d[d$detect == 1L, , drop = FALSE]
+  m <- if (nrow(dpos) >= 20L)
+    tryCatch(stats::lm(y ~ ab, data = dpos), error = function(e) NULL) else NULL
+  o$n_detect <- sum(d$detect); o$n_floor <- sum(!d$detect)
+  o$detect_slope <- if (is.null(g)) NA_real_ else
+    round(unname(stats::coef(g)["ab"]), 3)
+  o$detect_p <- if (is.null(g)) NA_real_ else
+    signif(summary(g)$coefficients["ab", 4], 3)
+  o$magnitude_slope <- if (is.null(m)) NA_real_ else
+    round(unname(stats::coef(m)["ab"]), 3)
+  o$magnitude_p <- if (is.null(m)) NA_real_ else
+    signif(summary(m)$coefficients["ab", 4], 3)
+  ## AIC comparison against the single-equation censored model
+  if (have_surv) {
+    d$.ev <- d$detect
+    f1 <- tryCatch(survival::survreg(
+      survival::Surv(y, .ev, type = "left") ~ ab, data = d, dist = "gaussian"),
+      error = function(e) NULL)
+    o$AIC_censored <- if (is.null(f1)) NA_real_ else round(stats::AIC(f1), 1)
+    o$AIC_hurdle <- if (is.null(g) || is.null(m)) NA_real_ else
+      round(stats::AIC(g) + stats::AIC(m), 1)
+  }
+  as.data.frame(o, stringsAsFactors = FALSE)
+}
+if (length(FR)) {
+  hz <- dplyr::bind_rows(lapply(names(FR), function(k) hurdle_row(FR[[k]], k)))
+  print(knitr::kable(hz, row.names = FALSE,
+    caption = paste0("Two-part (hurdle) fit against the single-equation censored ",
+      "model. `detect_slope` is the log-odds of ANY detectable response per log10 ",
+      "antibody; `magnitude_slope` is the increase in response among those above ",
+      "the floor. If these are materially different -- one strong and one weak -- ",
+      "a single linear predictor cannot serve both, and the floor is structural ",
+      "rather than a measurement artefact.")))
+  cat(paste0("\n**Note on the AIC columns.** They are NOT directly comparable: ",
+    "the hurdle likelihood is factorised over a different sample decomposition ",
+    "than the censored one. Read them as a rough guide and rely on the ",
+    "calibration check below, which is a like-for-like comparison.\n\n"))
+}
+```
+
+```{r rs-calibration, results='asis'}
+## The like-for-like test: does the censored model predict the RIGHT NUMBER of
+## floor observations within strata of antibody? If it under-predicts at low
+## antibody and over-predicts at high, the floor is not simple censoring.
+if (length(FR) && have_surv) {
+  cal <- dplyr::bind_rows(lapply(names(FR), function(k) {
+    d <- FR[[k]]; d$.ev <- d$detect
+    f1 <- tryCatch(survival::survreg(
+      survival::Surv(y, .ev, type = "left") ~ ab, data = d, dist = "gaussian"),
+      error = function(e) NULL)
+    if (is.null(f1)) return(NULL)
+    mu <- stats::predict(f1, type = "response")
+    sg <- f1$scale
+    d$p_floor_pred <- stats::pnorm((d$lod - mu) / sg)
+    d$stratum <- dplyr::ntile(d$ab, 4)
+    d %>% dplyr::group_by(stratum) %>%
+      dplyr::summarise(endpoint = k, n = dplyr::n(),
+                       ab_median = round(stats::median(ab), 2),
+                       observed_floor = round(mean(!detect), 3),
+                       predicted_floor = round(mean(p_floor_pred), 3),
+                       difference = round(mean(!detect) - mean(p_floor_pred), 3),
+                       .groups = "drop")
+  }))
+  if (!is.null(cal) && nrow(cal)) {
+    print(knitr::kable(cal[, c("endpoint","stratum","n","ab_median",
+                               "observed_floor","predicted_floor","difference")],
+      row.names = FALSE,
+      caption = paste0("Calibration of the censored model's floor probability, ",
+        "by quartile of antibody. Under correct censoring the observed and ",
+        "predicted proportions agree in every stratum. A systematic pattern in ",
+        "`difference` -- positive at low antibody, negative at high -- is the ",
+        "signature of a biological threshold that the censored model cannot ",
+        "represent.")))
+    .mx <- max(abs(cal$difference), na.rm = TRUE)
+    cat(sprintf(paste0("\nLargest absolute miscalibration: **%.3f**. Below about ",
+      "0.05 the censored model is adequate; a run of same-signed differences ",
+      "across adjacent strata matters more than any single value.\n\n"), .mx))
+  }
+}
+```
+
+# 4. Step 4 — Does the curve shift by arm? (quantity versus quality)
+
+🧭 *The sharp version of C7's question. Quantity moves subjects ALONG a curve;
+quality SHIFTS the curve. If the arms share a curve, maternal vaccination acts
+through quantity alone. If EC50 or the slope differs, the same antibody achieves
+function differently — which is quality, stated without relying on a residual.*
+
+```{r rs-armshift, results='asis'}
+if (length(FR)) {
+  sh <- dplyr::bind_rows(lapply(names(FR), function(k) {
+    d <- FR[[k]]
+    o <- list(endpoint = k)
+    ## shared vs arm-specific slope, on the detectability part
+    g0 <- tryCatch(stats::glm(detect ~ ab + arm, data = d, family = stats::binomial()),
+                   error = function(e) NULL)
+    g1 <- tryCatch(stats::glm(detect ~ ab * arm, data = d, family = stats::binomial()),
+                   error = function(e) NULL)
+    if (!is.null(g0) && !is.null(g1))
+      o$detect_interaction_p <- signif(
+        tryCatch(stats::anova(g0, g1, test = "LRT")[["Pr(>Chi)"]][2],
+                 error = function(e) NA_real_), 3)
+    ## and on the magnitude part
+    dpos <- d[d$detect == 1L, , drop = FALSE]
+    if (nrow(dpos) >= 30L &&
+        all(table(dpos$arm) >= params$min_per_arm)) {
+      m0 <- stats::lm(y ~ ab + arm, data = dpos)
+      m1 <- stats::lm(y ~ ab * arm, data = dpos)
+      o$magnitude_interaction_p <- signif(stats::anova(m0, m1)$`Pr(>F)`[2], 3)
+      o$arm_main_effect <- round(unname(stats::coef(m0)["armTdaP"]), 3)
+      o$arm_main_p <- signif(summary(m0)$coefficients["armTdaP", 4], 3)
+    }
+    as.data.frame(o, stringsAsFactors = FALSE)
+  }))
+  print(knitr::kable(sh, row.names = FALSE,
+    caption = paste0("Does the antibody-to-function relationship differ between ",
+      "maternal arms? `*_interaction_p` tests a difference in SLOPE (a different ",
+      "curve shape); `arm_main_effect` is a vertical shift at equal antibody -- ",
+      "the same antibody achieving more or less function, which is quality in ",
+      "the reviewer's sense.")))
+  cat(paste0("\n**How to read the three outcomes.**\n\n",
+    "- Interaction null AND arm main effect null: the arms share one curve. ",
+    "Maternal vaccination acts through QUANTITY alone, and the per-antibody ",
+    "analyses should find little -- which is what A4 and A6 report.\n",
+    "- Interaction null, arm main effect present: curves are parallel but ",
+    "offset. Same antibody, different function: QUALITY, and a clean claim.\n",
+    "- Interaction present: the curves differ in shape, and no single ",
+    "'quality per unit antibody' number describes the difference. Report the ",
+    "curves, not a ratio.\n\n"))
+}
+```
+
+```{r rs-armcurves, fig.width=9, fig.height=4.6}
+if (length(FR)) {
+  dd <- dplyr::bind_rows(lapply(names(FR), function(k) {
+    x <- FR[[k]]; x$endpoint <- k; x[, c("endpoint","ab","y","arm","at_floor")]
+  }))
+  p2 <- ggplot2::ggplot(dd, ggplot2::aes(ab, y, colour = arm, fill = arm)) +
+    ggplot2::geom_point(alpha = 0.5, size = 1.6) +
+    ggplot2::geom_smooth(method = "gam", formula = y ~ s(x, k = 4),
+                         se = TRUE, alpha = 0.15, linewidth = 0.7) +
+    ggplot2::facet_wrap(~ endpoint, scales = "free") +
+    ggplot2::labs(x = "log10 antigen-specific total IgG",
+                  y = "log10 functional readout",
+                  title = "One curve or two?",
+                  subtitle = paste0("Overlapping curves mean maternal vaccination ",
+                    "acts through quantity; separated curves mean the same ",
+                    "antibody achieves different function.")) +
+    ggplot2::theme_bw(base_size = 11)
+  print(p2)
+  ggplot2::ggsave(file.path(OUT, "arm_curves.png"), p2, width = 9, height = 4.6, dpi = 200)
+}
+```
+
+# 5. Step 5 — Ordinal alternative, and why PTNA in particular
+
+🧭 *A serial-dilution titre is ordinal by construction: treating it as continuous
+asserts that adjacent two-fold steps are metrically equal. For an endpoint with
+eight distinct values that assertion is doing real work, and a proportional-odds
+model removes it.*
+
+```{r rs-ordinal, results='asis'}
+if (length(FR) && have_mass) {
+  orow <- dplyr::bind_rows(lapply(names(FR), function(k) {
+    d <- FR[[k]]
+    nl <- dplyr::n_distinct(round(d$y, 6))
+    o <- list(endpoint = k, n_distinct = nl,
+              suitable = nl <= 15)
+    if (nl <= 15 && nl >= 3) {
+      d$yo <- factor(round(d$y, 6), ordered = TRUE)
+      fit <- tryCatch(MASS::polr(yo ~ ab + arm, data = d, Hess = TRUE),
+                      error = function(e) NULL)
+      if (!is.null(fit)) {
+        ct <- summary(fit)$coefficients
+        o$OR_per_log10_ab <- round(exp(unname(ct["ab", "Value"])), 2)
+        o$p_ab <- signif(2 * stats::pnorm(abs(ct["ab", "t value"]),
+                                          lower.tail = FALSE), 3)
+        o$OR_arm_TdaP <- if ("armTdaP" %in% rownames(ct))
+          round(exp(unname(ct["armTdaP", "Value"])), 2) else NA_real_
+      }
+    }
+    as.data.frame(o, stringsAsFactors = FALSE)
+  }))
+  print(knitr::kable(orow, row.names = FALSE,
+    caption = paste0("Proportional-odds fit where the readout is coarse enough ",
+      "to be treated as a ladder. `suitable` marks endpoints with at most 15 ",
+      "distinct values; above that, binning would discard real resolution and ",
+      "the continuous or hurdle model is preferable. The odds ratio is per log10 ",
+      "of antigen-specific antibody.")))
+  cat(paste0("\n**Recommendation.** Use the ordinal model as PRIMARY for any ",
+    "endpoint flagged `suitable` -- PTNA is expected to be, at eight distinct ",
+    "values -- and as a robustness check elsewhere. For SBA in the ",
+    "tetanus-toxoid arm specifically, where the readout collapses to 10-13 ",
+    "distinct values and 83% sit at the floor, the continuous model is close to ",
+    "a fiction and detectability carries nearly all the information.\n\n"))
+}
+```
+
+# 6. Verdict and what it implies
+
+```{r rs-verdict, results='asis'}
+cat(paste0(
+"Read the five steps as a decision sequence.\n\n",
+"**1. Exponent near 1?** If yes, C7's first half is answered in one Methods ",
+"sentence and the normalisation becomes a given, exactly as the reviewer asks. ",
+"If not, the per-antibody language needs qualifying wherever it appears -- and ",
+"it is much better to have found that here than to have it found for you.\n\n",
+"**2. Spline significant, or Hill slope above 1?** Then function is not linear ",
+"in quantity and the reviewer is right on the substance. For SBA this is the ",
+"predicted direction: C1q binds IgG hexamers, so complement killing should be ",
+"cooperative in surface antibody density. Report it as a mechanistic finding, ",
+"not a modelling nuisance.\n\n",
+"**3. Floor miscalibrated by antibody stratum, or detectability and magnitude ",
+"slopes materially different?** Then the floor is a biological threshold rather ",
+"than a measurement limit, and the chapter should use a hurdle model. This ",
+"changes A6: its Fc-receptor result would become a statement about crossing the ",
+"threshold rather than about scaling the response -- which is a sharper claim, ",
+"and closer to what C7 is reaching for.\n\n",
+"**4. Arm curves separated?** That is quality, expressed as a curve shift rather ",
+"than a residual, and it is the strongest available answer to C7. Curves that ",
+"coincide are equally informative: maternal vaccination then acts through ",
+"quantity alone, which is consistent with what A4 and A6 already conclude from ",
+"the other direction.\n\n",
+"**5. Ordinal where the ladder is coarse.** PTNA at eight values should be ",
+"proportional-odds; its coefficients become odds ratios, which the A1 unit ",
+"convention needs one extra sentence to cover.\n\n",
+"**One caution.** Steps 3 and 4 can change reported numbers, not only framing. ",
+"If the hurdle model displaces the censored-normal, A6's FcgR estimates must be ",
+"re-fitted and the response letter written after, not before. Steps 1 and 2 are ",
+"cheap and tell you whether that is even in play -- do those first and decide ",
+"on the evidence.\n\n"))
+```

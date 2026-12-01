@@ -1,0 +1,3090 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+<meta name="author" content="Scot Zens and Anja Saso" />
+
+<meta name="date" content="2026-09-22" />
+
+<title>Phase 08 (Part A, rev1) — Within-Arm Responder Status and Its Determinants</title>
+
+<script src="site_libs/header-attrs-2.31/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/readable.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/default.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">GaPs Mat→Infant Serology</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Overview</a>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Data &amp; Methods
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="C0_data_harmonisation.html">C0 · Data Harmonisation &amp; IgG Standardisation</a>
+    </li>
+  </ul>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Results
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="C1_arm_contrast.html">C1 · Arm Contrast (Results A)</a>
+    </li>
+    <li>
+      <a href="C2_antibody_chain.html">C2 · Antibody Chain (Results B)</a>
+    </li>
+    <li>
+      <a href="C3_responder_phenotype.html">C3 · Responder Phenotype (Results C)</a>
+    </li>
+    <li>
+      <a href="#">─── Forward Prediction (Results D–E) ───</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_PTNA.html">C4 · PTNA prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_SBA.html">C4 · SBA prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_WTIgG.html">C4 · WT IgG prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction.html">C4 · Interaction &amp; Deming</a>
+    </li>
+    <li>
+      <a href="C5_concurrent_models.html">C5 · Concurrent Models (Results F)</a>
+    </li>
+    <li>
+      <a href="C6_responder_in_model.html">C6 · Responder in Model (Results J)</a>
+    </li>
+    <li>
+      <a href="C7_effector_pathway.html">C7 · Effector Pathway (Results H)</a>
+    </li>
+    <li>
+      <a href="C8_subclass_balance.html">C8 · Subclass Balance (Results I)</a>
+    </li>
+    <li>
+      <a href="CK_block_ladder.html">CK · Block Ladder (Results K)</a>
+    </li>
+  </ul>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Phase 08 (Part A, rev1) — Within-Arm
+Responder Status and Its Determinants</h1>
+<h3 class="subtitle"><p>Reviewer response A3 (comments C20, C21, C22):
+the Low/High maternal responder split, the clinical-covariate screen,
+and the serological signature are re-derived SEPARATELY within the
+Tdap-IPV arm and within the TT arm, so neither the class definition nor
+its predictors are circular with vaccine allocation. TT is included in
+addition to the reviewer’s explicit ask (Tdap-IPV only) to test which
+findings generalise across arms versus which are
+vaccine-response-specific; see “Why TT is included” below.</p></h3>
+<h4 class="author">Scot Zens and Anja Saso</h4>
+<h4 class="date">2026-09-22</h4>
+
+</div>
+
+
+<hr />
+<div id="why-this-branch-exists-a3-c20-c21-c22" class="section level1">
+<h1>Why this branch exists (A3 / C20, C21, C22)</h1>
+<p>C19 flagged the v24 construct as circular: the Low/High maternal
+responder class is built by Blom-standardising each mother’s PT/FHA/PRN
+IgG <strong>against the whole cohort</strong>, so a Tdap-IPV mother is
+ranked against TT mothers who received no pertussis antigen at all.
+Vaccine arm alone then classified the resulting Low/High split at AUC
+0.78 — largely because the class <em>is</em> the arm — and the
+manuscript went on to use arm-adjusted covariate and serology models on
+top of that same circular class.</p>
+<p>Three specific fixes were requested:</p>
+<ul>
+<li><strong>C20</strong> — define the Low/High class <em>within</em> the
+Tdap-IPV group, not across both arms.</li>
+<li><strong>C21</strong> — run the clinical-covariate univariate
+regressions in the Tdap-IPV group only.</li>
+<li><strong>C22</strong> — run the penalised (elastic-net) serology
+model in Tdap-IPV only, treating <strong>pre-vaccination</strong>
+serology as the predictor of real policy interest (measurable without a
+vaccination study).</li>
+</ul>
+<p>This branch implements all three by re-running
+<code>build_maternal_responder_class()</code>, the clinical screen, and
+the serology signature <strong>separately on each arm’s own subset of
+<code>data_raw</code></strong>, so every rank, threshold, and
+cross-validated fit is internal to that arm. Nothing in
+<code>R/C1_serology_helpers.R</code>,
+<code>R/C4_within_visit_helpers.R</code>, or
+<code>R/C3_responder_helpers.R</code> is changed — only which rows of
+<code>data_raw</code> are handed to them.</p>
+<div id="why-tt-is-included" class="section level2">
+<h2>Why TT is included</h2>
+<p>The reviewer’s ask (C20–C22) is scoped to Tdap-IPV. We additionally
+re-run the identical pipeline within the <strong>TT arm</strong>, for a
+reason worth stating explicitly in the response letter: TT mothers
+received no pertussis-antigen vaccine, so any within-arm Low/High spread
+in their pertussis-specific IgG reflects <strong>pre-existing /
+naturally-acquired exposure</strong>, not a vaccine response. Running
+the same within-arm procedure on TT therefore does two things at
+once:</p>
+<ol style="list-style-type: decimal">
+<li>It is a <strong>negative-control-flavoured generalisability
+check</strong>: a clinical or serological predictor that recurs in both
+arms is more likely to be a general “good responder” trait rather than
+an artefact of the Tdap-IPV boost; a predictor that only appears in
+Tdap-IPV is more likely to be specifically about the vaccine
+response.</li>
+<li>If TT shows <em>any</em> real internal structure, it extends the
+manuscript’s biological story (naturally-acquired pertussis-antibody
+variation predicting X) — a finding volunteered to the reviewer rather
+than required by the comment.</li>
+</ol>
+<p><strong>Caveat carried through the whole document:</strong> TT is the
+smaller, unboosted arm. Its within-arm Low/High split has a different
+biological meaning than Tdap-IPV’s, and — depending on how many TT
+mothers have complete serology — the classifier may fall back from PAM
+(k-medoids) to the transparent tertile rule (the engine does this
+automatically below 20 complete subjects). Read TT results as
+exploratory/generalisability context, not as confirmatory of the
+Tdap-IPV findings.</p>
+<pre class="r"><code>RESP_FEATS &lt;- params$responder_features
+MAT_VIS    &lt;- params$maternal_visits
+
+arm_tbl &lt;- subject_maternal_arm(data_raw)
+
+# ---- reference only: the POOLED (v24) class, kept solely to quantify how
+# much reclassification the within-arm redefinition produces. It is not used
+# in any model below. ----
+cls_pooled &lt;- build_maternal_responder_class(
+  data_raw, MAT_VIS, RESP_FEATS,
+  breadth_thresh = params$breadth_thresh, has_cluster = has_cluster)
+
+pooled_arm_auc &lt;- auc_binary(
+  as.numeric(merge(cls_pooled, arm_tbl, by = &quot;subject_accession&quot;)$arm_name == &quot;TdaP&quot;),
+  merge(cls_pooled, arm_tbl, by = &quot;subject_accession&quot;)$responder)
+
+# ---- the actual A3 fix: build the class from each arm&#39;s OWN data ----
+data_arms &lt;- list(
+  TdaP = dplyr::filter(data_raw, arm_name == &quot;TdaP&quot;),
+  TT   = dplyr::filter(data_raw, arm_name == &quot;TT&quot;))
+
+cls_arms &lt;- lapply(names(data_arms), function(a)
+  build_maternal_responder_class(
+    data_arms[[a]], MAT_VIS, RESP_FEATS,
+    breadth_thresh = params$breadth_thresh, has_cluster = has_cluster))
+names(cls_arms) &lt;- names(data_arms)
+for (a in names(cls_arms)) cls_arms[[a]]$arm_name &lt;- a
+
+if (!is.null(nt) &amp;&amp; exists(&quot;nt_log_manual&quot;, mode = &quot;function&quot;)) {
+  for (a in names(cls_arms)) {
+    nt &lt;- tryCatch(
+      nt_log_manual(nt, sprintf(&quot;Mothers with within-arm Low/High class (%s)&quot;, a),
+                    nrow(cls_arms[[a]]), stratum = a),
+      error = function(e1) tryCatch(
+        nt_log_manual(nt, sprintf(&quot;Mothers with within-arm Low/High class (%s)&quot;, a),
+                      nrow(cls_arms[[a]])),
+        error = function(e2) nt))
+  }
+}
+
+cat(sprintf(paste0(&quot;Pooled (v24) reference: arm alone classified the pooled Low/High split at &quot;,
+                   &quot;AUC = **%.3f** (method: %s). Within-arm classification method used — &quot;,
+                   &quot;TdaP: **%s** (n = %d); TT: **%s** (n = %d).\n\n&quot;),
+            pooled_arm_auc, unique(cls_pooled$method)[1],
+            unique(cls_arms$TdaP$method)[1], nrow(cls_arms$TdaP),
+            unique(cls_arms$TT$method)[1],   nrow(cls_arms$TT)))</code></pre>
+<pre><code>## Pooled (v24) reference: arm alone classified the pooled Low/High split at AUC = **0.780** (method: PAM). Within-arm classification method used — TdaP: **PAM** (n = 130); TT: **PAM** (n = 153).</code></pre>
+<hr />
+</div>
+</div>
+<div id="reclassification-pooled-v24-vs-within-arm-class"
+class="section level1">
+<h1>Reclassification: pooled (v24) vs within-arm class</h1>
+<p>🧭 <em>Directly answers C19/C20: how much of the original Low/High
+label was just “is this mother in Tdap-IPV”, and what does the class
+look like once that is removed?</em></p>
+<pre class="r"><code>reclass_tbl &lt;- function(pooled, cls_a, arm_label) {
+  p &lt;- pooled[pooled$subject_accession %in% cls_a$subject_accession,
+              c(&quot;subject_accession&quot;, &quot;responder&quot;)]
+  names(p)[2] &lt;- &quot;pooled_v24&quot;
+  m &lt;- merge(p, cls_a[, c(&quot;subject_accession&quot;, &quot;responder&quot;)], by = &quot;subject_accession&quot;)
+  names(m)[3] &lt;- &quot;within_arm&quot;
+  tab &lt;- table(pooled_v24 = m$pooled_v24, within_arm = m$within_arm)
+  list(tab = tab, n = nrow(m),
+       pct_relabelled = round(100 * mean(as.character(m$pooled_v24) !=
+                                         as.character(m$within_arm)), 1))
+}
+
+for (a in names(cls_arms)) {
+  rc &lt;- reclass_tbl(cls_pooled, cls_arms[[a]], a)
+  print(knitr::kable(as.data.frame.matrix(rc$tab),
+        caption = sprintf(&quot;Table Z1-%s. Pooled (v24) vs within-arm Low/High class, %s mothers.&quot;, a, a)))
+  cat(sprintf(&quot;\n**%s:** %d/%d mothers (%.1f%%) carry a different label under the within-arm &quot;,
+              a, round(rc$pct_relabelled / 100 * rc$n), rc$n, rc$pct_relabelled))
+  cat(&quot;definition than under the pooled v24 definition.\n\n&quot;)
+}</code></pre>
+<table>
+<caption>Table Z1-TdaP. Pooled (v24) vs within-arm Low/High class, TdaP
+mothers.</caption>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="right">Low</th>
+<th align="right">High</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Low</td>
+<td align="right">20</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">High</td>
+<td align="right">60</td>
+<td align="right">50</td>
+</tr>
+</tbody>
+</table>
+<p><strong>TdaP:</strong> 60/130 mothers (46.2%) carry a different label
+under the within-arm definition than under the pooled v24
+definition.</p>
+<table>
+<caption>Table Z1-TT. Pooled (v24) vs within-arm Low/High class, TT
+mothers.</caption>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="right">Low</th>
+<th align="right">High</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Low</td>
+<td align="right">74</td>
+<td align="right">35</td>
+</tr>
+<tr class="even">
+<td align="left">High</td>
+<td align="right">0</td>
+<td align="right">44</td>
+</tr>
+</tbody>
+</table>
+<p><strong>TT:</strong> 35/153 mothers (22.9%) carry a different label
+under the within-arm definition than under the pooled v24
+definition.</p>
+<p>Under the pooled definition, Tdap-IPV mothers were classified almost
+entirely by the fact that they received the vaccine (that is the AUC =
+0.78 relationship reported in the manuscript). The table(s) above show
+what happens once each arm supplies its own ranking: within Tdap-IPV,
+mothers who were uniformly “High” under the pooled score should now
+split into a genuine Low/High contrast internal to the vaccinated group
+— which is the whole point of C20. The TT panel shows the analogous
+internal split among unvaccinated-for-pertussis mothers.</p>
+<hr />
+</div>
+<div id="per-antigen-decomposition-within-each-arm"
+class="section level1">
+<h1>Per-antigen decomposition, within each arm</h1>
+<p>🧭 <em>Parallels the original Table D1/Figure D1, but computed from
+each arm’s own Blom ranks so the antigen contributions are not inflated
+by the other arm.</em></p>
+<pre class="r"><code>.blom_d &lt;- function(x) { r &lt;- rank(x, na.last = &quot;keep&quot;); n &lt;- sum(!is.na(x)); stats::qnorm((r - 3/8) / (n + 1/4)) }
+
+score_decomp &lt;- function(data_raw_arm, cls, resp_feats, mat_vis) {
+  dec &lt;- data_raw_arm %&gt;%
+    dplyr::filter(visit_name %in% mat_vis, as.character(feature) %in% resp_feats) %&gt;%
+    dplyr::group_by(subject_accession, feature, visit_name) %&gt;%
+    dplyr::summarise(v = mean(log_assay_value, na.rm = TRUE), .groups = &quot;drop&quot;) %&gt;%
+    dplyr::mutate(key = paste(feature, visit_name, sep = &quot;@&quot;)) %&gt;%
+    dplyr::group_by(key) %&gt;% dplyr::mutate(z = .blom_d(v)) %&gt;% dplyr::ungroup() %&gt;%
+    dplyr::group_by(subject_accession, feature) %&gt;%
+    dplyr::summarise(antigen_z = mean(z, na.rm = TRUE), .groups = &quot;drop&quot;)
+  decm &lt;- dec %&gt;% dplyr::inner_join(cls[, c(&quot;subject_accession&quot;, &quot;responder&quot;, &quot;score&quot;)],
+                                    by = &quot;subject_accession&quot;)
+  per_ant &lt;- decm %&gt;% dplyr::group_by(feature) %&gt;%
+    dplyr::summarise(
+      n         = sum(is.finite(antigen_z)),
+      mean_Low  = round(mean(antigen_z[responder == &quot;Low&quot;],  na.rm = TRUE), 3),
+      mean_High = round(mean(antigen_z[responder == &quot;High&quot;], na.rm = TRUE), 3),
+      diff      = round(mean(antigen_z[responder == &quot;High&quot;], na.rm = TRUE) -
+                        mean(antigen_z[responder == &quot;Low&quot;],  na.rm = TRUE), 3),
+      AUC       = round(auc_binary(antigen_z, responder), 3),
+      loading   = round(stats::cor(antigen_z, score, use = &quot;complete.obs&quot;), 3),
+      p         = tryCatch(signif(stats::wilcox.test(antigen_z ~ responder)$p.value, 3),
+                           error = function(e) NA_real_),
+      .groups   = &quot;drop&quot;) %&gt;%
+    dplyr::arrange(dplyr::desc(diff))
+  list(decm = decm, per_ant = per_ant)
+}
+
+decomp_arms &lt;- lapply(names(cls_arms), function(a)
+  score_decomp(data_arms[[a]], cls_arms[[a]], RESP_FEATS, MAT_VIS))
+names(decomp_arms) &lt;- names(cls_arms)</code></pre>
+<pre class="r"><code>for (a in names(decomp_arms)) {
+  pa &lt;- decomp_arms[[a]]$per_ant
+  print(knitr::kable(pa,
+    caption = sprintf(paste0(&quot;Table D1-%s. Per-antigen decomposition of the WITHIN-%s responder &quot;,
+      &quot;categories (Blom-z averaged over the maternal visits, ranked within %s mothers only).&quot;),
+      a, a, a)))
+  top &lt;- pa$feature[which.max(pa$diff)]
+  cat(sprintf(paste0(&quot;\n**%s:** largest High-vs-Low gap is **%s** (\u0394z = %.3f, AUC = %.3f); &quot;,
+                     &quot;loadings: %s.\n\n&quot;),
+              a, top, pa$diff[pa$feature == top], pa$AUC[pa$feature == top],
+              paste(sprintf(&quot;%s %.2f&quot;, pa$feature, pa$loading), collapse = &quot;, &quot;)))
+}</code></pre>
+<table>
+<caption>Table D1-TdaP. Per-antigen decomposition of the WITHIN-TdaP
+responder categories (Blom-z averaged over the maternal visits, ranked
+within TdaP mothers only).</caption>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="right">n</th>
+<th align="right">mean_Low</th>
+<th align="right">mean_High</th>
+<th align="right">diff</th>
+<th align="right">AUC</th>
+<th align="right">loading</th>
+<th align="right">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PRN_IgG</td>
+<td align="right">130</td>
+<td align="right">-0.442</td>
+<td align="right">0.763</td>
+<td align="right">1.206</td>
+<td align="right">0.907</td>
+<td align="right">0.821</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG</td>
+<td align="right">130</td>
+<td align="right">-0.423</td>
+<td align="right">0.669</td>
+<td align="right">1.092</td>
+<td align="right">0.914</td>
+<td align="right">0.845</td>
+<td align="right">0</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_IgG</td>
+<td align="right">130</td>
+<td align="right">-0.393</td>
+<td align="right">0.599</td>
+<td align="right">0.992</td>
+<td align="right">0.898</td>
+<td align="right">0.827</td>
+<td align="right">0</td>
+</tr>
+</tbody>
+</table>
+<p><strong>TdaP:</strong> largest High-vs-Low gap is
+<strong>PRN_IgG</strong> (Δz = 1.206, AUC = 0.907); loadings: PRN_IgG
+0.82, PT_IgG 0.84, FHA_IgG 0.83.</p>
+<table>
+<caption>Table D1-TT. Per-antigen decomposition of the WITHIN-TT
+responder categories (Blom-z averaged over the maternal visits, ranked
+within TT mothers only).</caption>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="right">n</th>
+<th align="right">mean_Low</th>
+<th align="right">mean_High</th>
+<th align="right">diff</th>
+<th align="right">AUC</th>
+<th align="right">loading</th>
+<th align="right">p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PT_IgG</td>
+<td align="right">153</td>
+<td align="right">-0.720</td>
+<td align="right">0.665</td>
+<td align="right">1.385</td>
+<td align="right">0.925</td>
+<td align="right">0.825</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_IgG</td>
+<td align="right">153</td>
+<td align="right">-0.700</td>
+<td align="right">0.637</td>
+<td align="right">1.337</td>
+<td align="right">0.916</td>
+<td align="right">0.875</td>
+<td align="right">0</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_IgG</td>
+<td align="right">153</td>
+<td align="right">-0.631</td>
+<td align="right">0.612</td>
+<td align="right">1.243</td>
+<td align="right">0.888</td>
+<td align="right">0.835</td>
+<td align="right">0</td>
+</tr>
+</tbody>
+</table>
+<p><strong>TT:</strong> largest High-vs-Low gap is
+<strong>PT_IgG</strong> (Δz = 1.385, AUC = 0.925); loadings: PT_IgG
+0.82, FHA_IgG 0.88, PRN_IgG 0.83.</p>
+<pre class="r"><code>decm_all &lt;- dplyr::bind_rows(lapply(names(decomp_arms), function(a)
+  dplyr::mutate(decomp_arms[[a]]$decm, arm_name = a)))
+ggplot(decm_all, aes(responder, antigen_z, fill = responder)) +
+  geom_violin(alpha = .5, color = NA) +
+  geom_boxplot(width = .16, outlier.size = .5) +
+  facet_grid(arm_name ~ feature) +
+  scale_fill_manual(values = c(Low = &quot;#c0297a&quot;, High = &quot;#1b5aa0&quot;), guide = &quot;none&quot;) +
+  labs(x = NULL, y = &quot;antigen Blom-z (within-arm)&quot;) +
+  theme_bw(base_size = 10)</code></pre>
+<div class="figure">
+<img src="C3_responder_phenotype_rev1_files/figure-html/score-decomp-fig-1.png" alt="Figure D1. Per-antigen Blom-standardised maternal response (within-arm rank) by within-arm responder class, faceted by arm and antigen." width="672" />
+<p class="caption">
+Figure D1. Per-antigen Blom-standardised maternal response (within-arm
+rank) by within-arm responder class, faceted by arm and antigen.
+</p>
+</div>
+<hr />
+</div>
+<div id="clinical-covariates-within-each-arm" class="section level1">
+<h1>Clinical Covariates — within each arm</h1>
+<p>Same ten <code>clin_assess</code> covariates as v24. Screened against
+the within-arm responder <strong>score</strong> (linear) and within-arm
+<strong>class</strong> (logistic), separately in the
+<strong>Tdap-IPV</strong> and <strong>TT</strong> mothers. There is no
+“Overall” or arm-adjusted stratum in this branch — pooling would mix two
+different score definitions, which is exactly what C20 asked us to stop
+doing.</p>
+<table style="width:100%;">
+<caption>Clinical covariates screened (identical list to v24).</caption>
+<colgroup>
+<col width="42%" />
+<col width="28%" />
+<col width="28%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Label</th>
+<th align="left">Variable</th>
+<th align="left">Type</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Birth Weight</td>
+<td align="left">birth_weight</td>
+<td align="left">continuous (cont + tertile)</td>
+</tr>
+<tr class="even">
+<td align="left">Infant Sex</td>
+<td align="left">infant_sex</td>
+<td align="left">categorical (2 level)</td>
+</tr>
+<tr class="odd">
+<td align="left">Delivery Mode</td>
+<td align="left">delivery_mode</td>
+<td align="left">categorical (2 level)</td>
+</tr>
+<tr class="even">
+<td align="left">Parity</td>
+<td align="left">parity</td>
+<td align="left">categorical (2 level)</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">gestational_age_vaccination</td>
+<td align="left">continuous (cont + tertile)</td>
+</tr>
+<tr class="even">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">vaccine_birth_interval_days</td>
+<td align="left">continuous (cont + tertile)</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">gestational_age_birth</td>
+<td align="left">continuous (cont + tertile)</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">maternal_age</td>
+<td align="left">continuous (cont + tertile)</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">maternal_bmi</td>
+<td align="left">continuous (cont + tertile)</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">maternal_Hb</td>
+<td align="left">continuous (cont + tertile)</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>prep_covariates &lt;- function(cls_a) {
+  data &lt;- merge(cls_a, clin, by = &quot;subject_accession&quot;, all.x = TRUE)
+  if (&quot;infant_sex&quot; %in% names(data)) data$infant_sex &lt;- factor(data$infant_sex)
+  if (&quot;delivery_mode&quot; %in% names(data) &amp;&amp; requireNamespace(&quot;forcats&quot;, quietly = TRUE)) {
+    dm &lt;- factor(data$delivery_mode)
+    data$delivery_mode &lt;- forcats::fct_collapse(dm,
+      vaginal  = grep(&quot;(?i)vag|normal|spontan|SVD&quot;, levels(dm), value = TRUE, perl = TRUE),
+      cesarean = grep(&quot;(?i)ces|csec|section|C/S&quot;,   levels(dm), value = TRUE, perl = TRUE))
+    data$delivery_mode &lt;- tryCatch(stats::relevel(forcats::fct_drop(data$delivery_mode),
+                                                   ref = &quot;vaginal&quot;),
+                                   error = function(e) data$delivery_mode)
+  }
+  if (&quot;parity&quot; %in% names(data))
+    data$parity &lt;- factor(ifelse(data$parity == 0, &quot;nulliparous&quot;, &quot;parous&quot;),
+                          levels = c(&quot;nulliparous&quot;, &quot;parous&quot;))
+  # Tertile cut-points are computed WITHIN this arm&#39;s own covariate
+  # distribution, consistent with re-deriving everything else within-arm.
+  for (v in cont_vars) if (v %in% names(data)) data[[paste0(v, &quot;_T&quot;)]] &lt;- make_tertile(data[[v]])
+  data
+}
+
+data_arms_full &lt;- lapply(cls_arms, prep_covariates)
+
+for (a in names(data_arms_full)) {
+  d &lt;- data_arms_full[[a]]
+  cat(sprintf(&quot;**%s:** merged analysis frame %d mothers x %d columns; Low = %d, High = %d; &quot;,
+              a, nrow(d), ncol(d), sum(d$responder == &quot;Low&quot;), sum(d$responder == &quot;High&quot;)))
+  cat(sprintf(&quot;in clin_assess: %d/%d.\n\n&quot;, sum(!is.na(d$maternal_age)), nrow(d)))
+}</code></pre>
+<pre><code>## **TdaP:** merged analysis frame 130 mothers x 24 columns; Low = 80, High = 50; in clin_assess: 97/130.
+## 
+## **TT:** merged analysis frame 153 mothers x 24 columns; Low = 74, High = 79; in clin_assess: 114/153.</code></pre>
+<pre class="r"><code>screen_score &lt;- lapply(data_arms_full, function(d)
+  run_clinical_screen(d, &quot;score&quot;, covariates_named_list, cat_vars,
+                      mode = &quot;lm&quot;, alpha = params$alpha))
+screen_class &lt;- lapply(data_arms_full, function(d)
+  run_clinical_screen(d, &quot;responder&quot;, covariates_named_list, cat_vars,
+                      mode = &quot;logit&quot;, alpha = params$alpha))</code></pre>
+<div id="predicting-the-responder-score-linear-within-each-arm"
+class="section level2">
+<h2>Predicting the responder SCORE (linear), within each arm</h2>
+<pre class="r"><code>for (a in names(screen_score)) show_univ(screen_score[[a]], paste0(a, &quot; — score&quot;))</code></pre>
+<div id="tdap-score" class="section level4">
+<h4>TdaP — score</h4>
+<table style="width:100%;">
+<caption>Univariate screen (within-arm) — TdaP — score</caption>
+<colgroup>
+<col width="46%" />
+<col width="13%" />
+<col width="3%" />
+<col width="17%" />
+<col width="4%" />
+<col width="11%" />
+<col width="3%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Covariate</th>
+<th align="left">Form</th>
+<th align="right">n</th>
+<th align="left">R2 / pseudo-R2</th>
+<th align="left">AUC</th>
+<th align="left">p (model)</th>
+<th align="left"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Birth Weight</td>
+<td align="left">continuous</td>
+<td align="right">96</td>
+<td align="left">0.009</td>
+<td align="left">—</td>
+<td align="left">0.352</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Birth Weight</td>
+<td align="left">tertile</td>
+<td align="right">96</td>
+<td align="left">0.013</td>
+<td align="left">—</td>
+<td align="left">0.538</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Infant Sex</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.011</td>
+<td align="left">—</td>
+<td align="left">0.312</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Delivery Mode</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.016</td>
+<td align="left">—</td>
+<td align="left">0.219</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Parity</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.001</td>
+<td align="left">—</td>
+<td align="left">0.807</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.000</td>
+<td align="left">—</td>
+<td align="left">0.957</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.011</td>
+<td align="left">—</td>
+<td align="left">0.59</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.002</td>
+<td align="left">—</td>
+<td align="left">0.669</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.015</td>
+<td align="left">—</td>
+<td align="left">0.501</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.003</td>
+<td align="left">—</td>
+<td align="left">0.602</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.016</td>
+<td align="left">—</td>
+<td align="left">0.461</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.007</td>
+<td align="left">—</td>
+<td align="left">0.414</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.018</td>
+<td align="left">—</td>
+<td align="left">0.416</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.000</td>
+<td align="left">—</td>
+<td align="left">0.883</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.002</td>
+<td align="left">—</td>
+<td align="left">0.904</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.005</td>
+<td align="left">—</td>
+<td align="left">0.477</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.012</td>
+<td align="left">—</td>
+<td align="left">0.558</td>
+<td align="left">ns</td>
+</tr>
+</tbody>
+</table>
+<p><em>No covariate reached p &lt; 0.05 in this arm.</em></p>
+</div>
+<div id="tt-score" class="section level4">
+<h4>TT — score</h4>
+<table style="width:100%;">
+<caption>Univariate screen (within-arm) — TT — score</caption>
+<colgroup>
+<col width="46%" />
+<col width="13%" />
+<col width="4%" />
+<col width="16%" />
+<col width="4%" />
+<col width="11%" />
+<col width="3%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Covariate</th>
+<th align="left">Form</th>
+<th align="right">n</th>
+<th align="left">R2 / pseudo-R2</th>
+<th align="left">AUC</th>
+<th align="left">p (model)</th>
+<th align="left"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Birth Weight</td>
+<td align="left">continuous</td>
+<td align="right">112</td>
+<td align="left">0.005</td>
+<td align="left">—</td>
+<td align="left">0.448</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Birth Weight</td>
+<td align="left">tertile</td>
+<td align="right">112</td>
+<td align="left">0.009</td>
+<td align="left">—</td>
+<td align="left">0.595</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Infant Sex</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.026</td>
+<td align="left">—</td>
+<td align="left">0.0853</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Delivery Mode</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.007</td>
+<td align="left">—</td>
+<td align="left">0.385</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Parity</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.025</td>
+<td align="left">—</td>
+<td align="left">0.0959</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.020</td>
+<td align="left">—</td>
+<td align="left">0.136</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.006</td>
+<td align="left">—</td>
+<td align="left">0.731</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.043</td>
+<td align="left">—</td>
+<td align="left">0.0266</td>
+<td align="left">*</td>
+</tr>
+<tr class="odd">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.031</td>
+<td align="left">—</td>
+<td align="left">0.17</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.031</td>
+<td align="left">—</td>
+<td align="left">0.0609</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.041</td>
+<td align="left">—</td>
+<td align="left">0.0971</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.002</td>
+<td align="left">—</td>
+<td align="left">0.604</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.059</td>
+<td align="left">—</td>
+<td align="left">0.0348</td>
+<td align="left">*</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">113</td>
+<td align="left">0.004</td>
+<td align="left">—</td>
+<td align="left">0.49</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">113</td>
+<td align="left">0.002</td>
+<td align="left">—</td>
+<td align="left">0.885</td>
+<td align="left">ns</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">continuous</td>
+<td align="right">113</td>
+<td align="left">0.010</td>
+<td align="left">—</td>
+<td align="left">0.297</td>
+<td align="left">ns</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">tertile</td>
+<td align="right">113</td>
+<td align="left">0.013</td>
+<td align="left">—</td>
+<td align="left">0.49</td>
+<td align="left">ns</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Selected (p &lt; 0.05):</strong> Interval: Vaccination to
+Delivery (days); Maternal Age at Vaccination</p>
+<table style="width:100%;">
+<caption>Multivariable model (lm, within-arm) — TT — score</caption>
+<colgroup>
+<col width="38%" />
+<col width="15%" />
+<col width="13%" />
+<col width="13%" />
+<col width="13%" />
+<col width="5%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Predictor</th>
+<th align="right">est</th>
+<th align="right">SE</th>
+<th align="right">stat</th>
+<th align="right">p</th>
+<th align="left">sig</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">(Intercept)</td>
+<td align="right">-0.9320289</td>
+<td align="right">0.3472207</td>
+<td align="right">-2.684255</td>
+<td align="right">0.0083932</td>
+<td align="left">**</td>
+</tr>
+<tr class="even">
+<td align="left">vaccine_birth_interval_days</td>
+<td align="right">0.0108299</td>
+<td align="right">0.0049554</td>
+<td align="right">2.185456</td>
+<td align="right">0.0309758</td>
+<td align="left">*</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal_age_TT2 (mid)</td>
+<td align="right">0.4505780</td>
+<td align="right">0.1745185</td>
+<td align="right">2.581836</td>
+<td align="right">0.0111422</td>
+<td align="left">*</td>
+</tr>
+<tr class="even">
+<td align="left">maternal_age_TT3 (high)</td>
+<td align="right">0.2114785</td>
+<td align="right">0.1747072</td>
+<td align="right">1.210474</td>
+<td align="right">0.2286915</td>
+<td align="left">ns</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div id="predicting-the-lowhigh-class-logistic-within-each-arm"
+class="section level2">
+<h2>Predicting the Low/High CLASS (logistic), within each arm</h2>
+<pre class="r"><code>for (a in names(screen_class)) show_univ(screen_class[[a]], paste0(a, &quot; — class&quot;))</code></pre>
+<div id="tdap-class" class="section level4">
+<h4>TdaP — class</h4>
+<table style="width:100%;">
+<caption>Univariate screen (within-arm) — TdaP — class</caption>
+<colgroup>
+<col width="45%" />
+<col width="13%" />
+<col width="3%" />
+<col width="16%" />
+<col width="6%" />
+<col width="11%" />
+<col width="3%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Covariate</th>
+<th align="left">Form</th>
+<th align="right">n</th>
+<th align="left">R2 / pseudo-R2</th>
+<th align="left">AUC</th>
+<th align="left">p (model)</th>
+<th align="left"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Birth Weight</td>
+<td align="left">continuous</td>
+<td align="right">96</td>
+<td align="left">0.274</td>
+<td align="left">0.566</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Birth Weight</td>
+<td align="left">tertile</td>
+<td align="right">96</td>
+<td align="left">0.280</td>
+<td align="left">0.587</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Infant Sex</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.292</td>
+<td align="left">0.620</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Delivery Mode</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.263</td>
+<td align="left">0.511</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Parity</td>
+<td align="left">categorical</td>
+<td align="right">97</td>
+<td align="left">0.261</td>
+<td align="left">0.500</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.263</td>
+<td align="left">0.526</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.266</td>
+<td align="left">0.550</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.265</td>
+<td align="left">0.552</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.266</td>
+<td align="left">0.551</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.264</td>
+<td align="left">0.532</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.275</td>
+<td align="left">0.571</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.269</td>
+<td align="left">0.578</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.273</td>
+<td align="left">0.574</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.261</td>
+<td align="left">0.498</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.266</td>
+<td align="left">0.544</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">continuous</td>
+<td align="right">97</td>
+<td align="left">0.261</td>
+<td align="left">0.502</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">tertile</td>
+<td align="right">97</td>
+<td align="left">0.262</td>
+<td align="left">0.524</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+</tbody>
+</table>
+<p><em>No covariate reached p &lt; 0.05 in this arm.</em></p>
+</div>
+<div id="tt-class" class="section level4">
+<h4>TT — class</h4>
+<table style="width:100%;">
+<caption>Univariate screen (within-arm) — TT — class</caption>
+<colgroup>
+<col width="45%" />
+<col width="13%" />
+<col width="4%" />
+<col width="16%" />
+<col width="6%" />
+<col width="10%" />
+<col width="3%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Covariate</th>
+<th align="left">Form</th>
+<th align="right">n</th>
+<th align="left">R2 / pseudo-R2</th>
+<th align="left">AUC</th>
+<th align="left">p (model)</th>
+<th align="left"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Birth Weight</td>
+<td align="left">continuous</td>
+<td align="right">112</td>
+<td align="left">0.268</td>
+<td align="left">0.511</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Birth Weight</td>
+<td align="left">tertile</td>
+<td align="right">112</td>
+<td align="left">0.269</td>
+<td align="left">0.519</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Infant Sex</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.269</td>
+<td align="left">0.580</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Delivery Mode</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.257</td>
+<td align="left">0.519</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Parity</td>
+<td align="left">categorical</td>
+<td align="right">114</td>
+<td align="left">0.270</td>
+<td align="left">0.575</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.256</td>
+<td align="left">0.540</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.258</td>
+<td align="left">0.539</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.262</td>
+<td align="left">0.557</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.257</td>
+<td align="left">0.535</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.263</td>
+<td align="left">0.583</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.283</td>
+<td align="left">0.612</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">114</td>
+<td align="left">0.260</td>
+<td align="left">0.575</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">114</td>
+<td align="left">0.271</td>
+<td align="left">0.594</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">continuous</td>
+<td align="right">113</td>
+<td align="left">0.269</td>
+<td align="left">0.539</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">tertile</td>
+<td align="right">113</td>
+<td align="left">0.263</td>
+<td align="left">0.535</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">continuous</td>
+<td align="right">113</td>
+<td align="left">0.271</td>
+<td align="left">0.564</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">tertile</td>
+<td align="right">113</td>
+<td align="left">0.269</td>
+<td align="left">0.564</td>
+<td align="left">—</td>
+<td align="left">—</td>
+</tr>
+</tbody>
+</table>
+<p><em>No covariate reached p &lt; 0.05 in this arm.</em></p>
+<p>Note there is deliberately no arm-adjusted model here: arm is
+constant inside each branch, so the v24 “does anything predict the class
+beyond the arm?” question is now answered directly by whichever
+covariates are <code>Selected</code> above — anything that clears
+<code>p &lt; r params$alpha</code> within Tdap-IPV mothers is, by
+construction, a signal beyond vaccine allocation. This is the C21
+fix.</p>
+</div>
+</div>
+<div id="generalisable-vs-arm-specific-covariates"
+class="section level2">
+<h2>Generalisable vs arm-specific covariates</h2>
+<p>🧭 <em>Directly informs the “generalisable” question raised for the
+response letter: does a covariate that matters in Tdap-IPV also matter
+in TT (a general maternal trait), or only in Tdap-IPV
+(vaccine-response-specific)?</em></p>
+<pre class="r"><code>all_rows &lt;- dplyr::bind_rows(lapply(names(screen_class), function(a)
+  dplyr::mutate(screen_class[[a]]$univ_table, Arm = a)))
+
+disp &lt;- all_rows %&gt;%
+  dplyr::mutate(cell = ifelse(is.na(auc), &quot;\u2014&quot;,
+                              sprintf(&quot;%.2f%s&quot;, auc, ifelse(sig %in% c(&quot;*&quot;,&quot;**&quot;,&quot;***&quot;), sig, &quot;&quot;)))) %&gt;%
+  dplyr::select(Label, Form, Arm, cell) %&gt;%
+  tidyr::pivot_wider(names_from = Arm, values_from = cell)
+print(knitr::kable(disp,
+      caption = &quot;Table B-cross. Within-arm univariate class AUC (with significance stars), Tdap-IPV vs TT, side by side.&quot;))</code></pre>
+<table>
+<caption>Table B-cross. Within-arm univariate class AUC (with
+significance stars), Tdap-IPV vs TT, side by side.</caption>
+<thead>
+<tr class="header">
+<th align="left">Label</th>
+<th align="left">Form</th>
+<th align="left">TdaP</th>
+<th align="left">TT</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Birth Weight</td>
+<td align="left">continuous</td>
+<td align="left">0.57</td>
+<td align="left">0.51</td>
+</tr>
+<tr class="even">
+<td align="left">Birth Weight</td>
+<td align="left">tertile</td>
+<td align="left">0.59</td>
+<td align="left">0.52</td>
+</tr>
+<tr class="odd">
+<td align="left">Infant Sex</td>
+<td align="left">categorical</td>
+<td align="left">0.62</td>
+<td align="left">0.58</td>
+</tr>
+<tr class="even">
+<td align="left">Delivery Mode</td>
+<td align="left">categorical</td>
+<td align="left">0.51</td>
+<td align="left">0.52</td>
+</tr>
+<tr class="odd">
+<td align="left">Parity</td>
+<td align="left">categorical</td>
+<td align="left">0.50</td>
+<td align="left">0.57</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">continuous</td>
+<td align="left">0.53</td>
+<td align="left">0.54</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Vaccine</td>
+<td align="left">tertile</td>
+<td align="left">0.55</td>
+<td align="left">0.54</td>
+</tr>
+<tr class="even">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">continuous</td>
+<td align="left">0.55</td>
+<td align="left">0.56</td>
+</tr>
+<tr class="odd">
+<td align="left">Interval: Vaccination to Delivery (days)</td>
+<td align="left">tertile</td>
+<td align="left">0.55</td>
+<td align="left">0.54</td>
+</tr>
+<tr class="even">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">continuous</td>
+<td align="left">0.53</td>
+<td align="left">0.58</td>
+</tr>
+<tr class="odd">
+<td align="left">Gestational Age at Delivery</td>
+<td align="left">tertile</td>
+<td align="left">0.57</td>
+<td align="left">0.61</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">continuous</td>
+<td align="left">0.58</td>
+<td align="left">0.58</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Age at Vaccination</td>
+<td align="left">tertile</td>
+<td align="left">0.57</td>
+<td align="left">0.59</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">continuous</td>
+<td align="left">0.50</td>
+<td align="left">0.54</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal BMI at Vaccination</td>
+<td align="left">tertile</td>
+<td align="left">0.54</td>
+<td align="left">0.54</td>
+</tr>
+<tr class="even">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">continuous</td>
+<td align="left">0.50</td>
+<td align="left">0.56</td>
+</tr>
+<tr class="odd">
+<td align="left">Maternal Haemoglobin</td>
+<td align="left">tertile</td>
+<td align="left">0.52</td>
+<td align="left">0.56</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>wide_auc &lt;- all_rows %&gt;%
+  dplyr::mutate(cov_form = paste0(Label, &quot; (&quot;, Form, &quot;)&quot;)) %&gt;%
+  dplyr::select(cov_form, Arm, auc) %&gt;%
+  tidyr::pivot_wider(names_from = Arm, values_from = auc)
+
+if (all(c(&quot;TdaP&quot;, &quot;TT&quot;) %in% names(wide_auc)) &amp;&amp; any(complete.cases(wide_auc[, c(&quot;TdaP&quot;,&quot;TT&quot;)]))) {
+  p &lt;- ggplot(wide_auc, aes(TdaP, TT)) +
+    geom_hline(yintercept = 0.5, linetype = &quot;dashed&quot;, color = &quot;grey70&quot;) +
+    geom_vline(xintercept = 0.5, linetype = &quot;dashed&quot;, color = &quot;grey70&quot;) +
+    geom_abline(slope = 1, intercept = 0, linetype = &quot;dotted&quot;, color = &quot;grey50&quot;) +
+    geom_point(size = 2.4, color = &quot;#1b5aa0&quot;) +
+    coord_equal(xlim = c(0.3, 1), ylim = c(0.3, 1)) +
+    labs(x = &quot;univariate AUC — Tdap-IPV&quot;, y = &quot;univariate AUC — TT&quot;,
+         title = &quot;Covariate predictive value: Tdap-IPV vs TT&quot;) +
+    theme_bw(base_size = 10)
+  # ggrepel is optional; fall back to plain (possibly overlapping) text labels
+  # if it is not installed, mirroring how forcats/cluster/glmnet are guarded
+  # elsewhere in this pipeline.
+  if (requireNamespace(&quot;ggrepel&quot;, quietly = TRUE)) {
+    p &lt;- p + ggrepel::geom_text_repel(aes(label = cov_form), size = 2.8,
+                                       max.overlaps = 20, na.rm = TRUE)
+  } else {
+    p &lt;- p + geom_text(aes(label = cov_form), size = 2.5, vjust = -0.7, na.rm = TRUE)
+  }
+  print(p)
+} else {
+  cat(&quot;*Not enough covariates with an AUC in both arms to plot a cross-arm comparison.*\n\n&quot;)
+}</code></pre>
+<div class="figure">
+<img src="C3_responder_phenotype_rev1_files/figure-html/cross-arm-scatter-1.png" alt="Figure B-cross. Univariate AUC for each covariate, Tdap-IPV (x) vs TT (y). Points near the diagonal (and away from AUC 0.5) indicate a generalisable predictor; points off the diagonal indicate an arm-specific one." width="672" />
+<p class="caption">
+Figure B-cross. Univariate AUC for each covariate, Tdap-IPV (x) vs TT
+(y). Points near the diagonal (and away from AUC 0.5) indicate a
+generalisable predictor; points off the diagonal indicate an
+arm-specific one.
+</p>
+</div>
+<hr />
+</div>
+</div>
+<div id="maternal-serological-signature-within-each-arm"
+class="section level1">
+<h1>Maternal Serological Signature — within each arm</h1>
+<p>🧭 *This is the C22 fix. Assembled exactly as in v24 — all antigen x
+analyte maternal features, excluding the 3 responder-defining features
+and any ACT/PENTAMER feature — but built from each arm’s own
+<code>data_raw</code> subset, and the elastic net is fit <strong>without
+forcing an arm term</strong> (arm is constant within a branch, so there
+is nothing left for it to adjust for). Pre-vaccination (PregEarly)
+serology is presented first and is the primary model per C22
+(“pre-vaccination serology is the only thing that can realistically be
+used to inform policy”); the all-maternal-visit model is
+secondary/confirmatory.</p>
+<pre class="r"><code>.excl_anti &lt;- { .av &lt;- unique(as.character(data_raw$feature)); .av[sub(&quot;_.*$&quot;, &quot;&quot;, toupper(.av)) %in% c(&quot;ACT&quot;, &quot;PENTAMER&quot;)] }
+.excl &lt;- union(RESP_FEATS, .excl_anti)
+
+W_all_arms  &lt;- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, MAT_VIS, exclude_feats = .excl, min_coverage = params$min_coverage))
+W_base_arms &lt;- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, params$baseline_visit, exclude_feats = .excl,
+                                 min_coverage = params$min_coverage))
+
+for (a in names(W_all_arms)) {
+  cat(sprintf(paste0(&quot;**%s:** serology predictor matrices — all maternal visits = **%d features**; &quot;,
+                     &quot;pre-vaccination (%s) baseline = **%d features** (coverage threshold %.0f%%, &quot;,
+                     &quot;computed within %s mothers only).\n\n&quot;),
+              a, ncol(W_all_arms[[a]]) - 1, params$baseline_visit, ncol(W_base_arms[[a]]) - 1,
+              100 * params$min_coverage, a))
+}</code></pre>
+<pre><code>## **TdaP:** serology predictor matrices — all maternal visits = **86 features**; pre-vaccination (PregEarly) baseline = **43 features** (coverage threshold 60%, computed within TdaP mothers only).
+## 
+## **TT:** serology predictor matrices — all maternal visits = **86 features**; pre-vaccination (PregEarly) baseline = **43 features** (coverage threshold 60%, computed within TT mothers only).</code></pre>
+<div id="univariate-auc-of-each-serology-feature-within-each-arm"
+class="section level2">
+<h2>Univariate AUC of each serology feature, within each arm</h2>
+<pre class="r"><code>su_arms &lt;- lapply(names(W_all_arms), function(a)
+  serology_univariate_auc(W_all_arms[[a]], cls_arms[[a]]))
+names(su_arms) &lt;- names(W_all_arms)
+
+for (a in names(su_arms)) {
+  su &lt;- su_arms[[a]]
+  su$base_feature &lt;- sub(&quot;@.*$&quot;, &quot;&quot;, su$feature)
+  cls_map &lt;- classify_feature(unique(su$base_feature))
+  su_disp &lt;- su %&gt;%
+    dplyr::left_join(cls_map, by = c(&quot;base_feature&quot; = &quot;feature&quot;)) %&gt;%
+    dplyr::mutate(auc = round(auc, 3), p = signif(p, 3), p_BH = signif(p_BH, 3)) %&gt;%
+    dplyr::select(feature, antigen, analyte_class, n, auc, p, p_BH)
+  print(knitr::kable(utils::head(su_disp, 20),
+        caption = sprintf(&quot;Table C1-%s. Top maternal serology features by univariate AUC for the WITHIN-%s Low/High class.&quot;, a, a)))
+}</code></pre>
+<table>
+<caption>Table C1-TdaP. Top maternal serology features by univariate AUC
+for the WITHIN-TdaP Low/High class.</caption>
+<colgroup>
+<col width="26%" />
+<col width="10%" />
+<col width="24%" />
+<col width="5%" />
+<col width="8%" />
+<col width="12%" />
+<col width="12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="left">antigen</th>
+<th align="left">analyte_class</th>
+<th align="right">n</th>
+<th align="right">auc</th>
+<th align="right">p</th>
+<th align="right">p_BH</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG1@PregEarly"
+class="email">PRN_IgG1@PregEarly</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">111</td>
+<td align="right">0.854</td>
+<td align="right">0.00e+00</td>
+<td align="right">0.00e+00</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG1@MatBirth"
+class="email">PT_IgG1@MatBirth</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">114</td>
+<td align="right">0.841</td>
+<td align="right">0.00e+00</td>
+<td align="right">0.00e+00</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG1@MatBirth"
+class="email">PRN_IgG1@MatBirth</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">114</td>
+<td align="right">0.817</td>
+<td align="right">0.00e+00</td>
+<td align="right">4.00e-07</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG1@PregEarly"
+class="email">FHA_IgG1@PregEarly</a></td>
+<td align="left">FHA</td>
+<td align="left">IgG subclass</td>
+<td align="right">111</td>
+<td align="right">0.789</td>
+<td align="right">3.00e-07</td>
+<td align="right">6.60e-06</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG1@PregEarly"
+class="email">PT_IgG1@PregEarly</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">111</td>
+<td align="right">0.769</td>
+<td align="right">1.90e-06</td>
+<td align="right">3.22e-05</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_ADCD@MatBirth"
+class="email">PRN_ADCD@MatBirth</a></td>
+<td align="left">PRN</td>
+<td align="left">effector function</td>
+<td align="right">111</td>
+<td align="right">0.768</td>
+<td align="right">2.30e-06</td>
+<td align="right">3.30e-05</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_ADCD@MatBirth"
+class="email">PT_ADCD@MatBirth</a></td>
+<td align="left">PT</td>
+<td align="left">effector function</td>
+<td align="right">111</td>
+<td align="right">0.761</td>
+<td align="right">4.50e-06</td>
+<td align="right">5.50e-05</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_ADCD@PregEarly"
+class="email">FHA_ADCD@PregEarly</a></td>
+<td align="left">FHA</td>
+<td align="left">effector function</td>
+<td align="right">109</td>
+<td align="right">0.751</td>
+<td align="right">1.00e-05</td>
+<td align="right">1.07e-04</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG3@MatBirth"
+class="email">PT_IgG3@MatBirth</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">111</td>
+<td align="right">0.737</td>
+<td align="right">2.69e-05</td>
+<td align="right">2.57e-04</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG2@MatBirth"
+class="email">PRN_IgG2@MatBirth</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">107</td>
+<td align="right">0.727</td>
+<td align="right">7.64e-05</td>
+<td align="right">6.57e-04</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_ADCD@PregEarly"
+class="email">PRN_ADCD@PregEarly</a></td>
+<td align="left">PRN</td>
+<td align="left">effector function</td>
+<td align="right">109</td>
+<td align="right">0.722</td>
+<td align="right">9.38e-05</td>
+<td align="right">7.34e-04</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG3@MatBirth"
+class="email">PRN_IgG3@MatBirth</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">111</td>
+<td align="right">0.712</td>
+<td align="right">1.81e-04</td>
+<td align="right">1.30e-03</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG2@MatBirth"
+class="email">PT_IgG2@MatBirth</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">107</td>
+<td align="right">0.700</td>
+<td align="right">4.95e-04</td>
+<td align="right">3.28e-03</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG3@PregEarly"
+class="email">PT_IgG3@PregEarly</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">108</td>
+<td align="right">0.689</td>
+<td align="right">9.80e-04</td>
+<td align="right">6.02e-03</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG4@PregEarly"
+class="email">PT_IgG4@PregEarly</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">111</td>
+<td align="right">0.682</td>
+<td align="right">1.30e-03</td>
+<td align="right">7.48e-03</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG3@PregEarly"
+class="email">PRN_IgG3@PregEarly</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">108</td>
+<td align="right">0.679</td>
+<td align="right">1.75e-03</td>
+<td align="right">8.87e-03</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG4@MatBirth"
+class="email">PRN_IgG4@MatBirth</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">114</td>
+<td align="right">0.676</td>
+<td align="right">1.57e-03</td>
+<td align="right">8.46e-03</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG1@MatBirth"
+class="email">FHA_IgG1@MatBirth</a></td>
+<td align="left">FHA</td>
+<td align="left">IgG subclass</td>
+<td align="right">114</td>
+<td align="right">0.671</td>
+<td align="right">2.18e-03</td>
+<td align="right">1.04e-02</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG4@PregEarly"
+class="email">PRN_IgG4@PregEarly</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">111</td>
+<td align="right">0.665</td>
+<td align="right">3.52e-03</td>
+<td align="right">1.59e-02</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG3@MatBirth"
+class="email">TT_IgG3@MatBirth</a></td>
+<td align="left">TT</td>
+<td align="left">IgG subclass</td>
+<td align="right">111</td>
+<td align="right">0.663</td>
+<td align="right">3.88e-03</td>
+<td align="right">1.67e-02</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Table C1-TT. Top maternal serology features by univariate AUC
+for the WITHIN-TT Low/High class.</caption>
+<colgroup>
+<col width="26%" />
+<col width="10%" />
+<col width="24%" />
+<col width="5%" />
+<col width="8%" />
+<col width="12%" />
+<col width="12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="left">antigen</th>
+<th align="left">analyte_class</th>
+<th align="right">n</th>
+<th align="right">auc</th>
+<th align="right">p</th>
+<th align="right">p_BH</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG1@MatBirth"
+class="email">PRN_IgG1@MatBirth</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">131</td>
+<td align="right">0.838</td>
+<td align="right">0.00e+00</td>
+<td align="right">0.00e+00</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG1@PregEarly"
+class="email">PRN_IgG1@PregEarly</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">131</td>
+<td align="right">0.833</td>
+<td align="right">0.00e+00</td>
+<td align="right">0.00e+00</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG1@MatBirth"
+class="email">PT_IgG1@MatBirth</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">131</td>
+<td align="right">0.816</td>
+<td align="right">0.00e+00</td>
+<td align="right">0.00e+00</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG1@PregEarly"
+class="email">FHA_IgG1@PregEarly</a></td>
+<td align="left">FHA</td>
+<td align="left">IgG subclass</td>
+<td align="right">131</td>
+<td align="right">0.779</td>
+<td align="right">0.00e+00</td>
+<td align="right">8.00e-07</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_IgG1@MatBirth"
+class="email">FHA_IgG1@MatBirth</a></td>
+<td align="left">FHA</td>
+<td align="left">IgG subclass</td>
+<td align="right">131</td>
+<td align="right">0.775</td>
+<td align="right">1.00e-07</td>
+<td align="right">1.00e-06</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG1@PregEarly"
+class="email">PT_IgG1@PregEarly</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">131</td>
+<td align="right">0.750</td>
+<td align="right">8.00e-07</td>
+<td align="right">1.14e-05</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG3@MatBirth"
+class="email">PT_IgG3@MatBirth</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">128</td>
+<td align="right">0.673</td>
+<td align="right">7.62e-04</td>
+<td align="right">7.28e-03</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG3@MatBirth"
+class="email">PRN_IgG3@MatBirth</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">128</td>
+<td align="right">0.665</td>
+<td align="right">1.32e-03</td>
+<td align="right">1.14e-02</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FIM_IgG@MatBirth"
+class="email">FIM_IgG@MatBirth</a></td>
+<td align="left">FIM</td>
+<td align="left">IgG total</td>
+<td align="right">153</td>
+<td align="right">0.660</td>
+<td align="right">6.45e-04</td>
+<td align="right">7.13e-03</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FIM_IgG@PregEarly"
+class="email">FIM_IgG@PregEarly</a></td>
+<td align="left">FIM</td>
+<td align="left">IgG total</td>
+<td align="right">153</td>
+<td align="right">0.660</td>
+<td align="right">6.63e-04</td>
+<td align="right">7.13e-03</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG2@MatBirth"
+class="email">PT_IgG2@MatBirth</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">126</td>
+<td align="right">0.655</td>
+<td align="right">2.73e-03</td>
+<td align="right">1.95e-02</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_ADCD@MatBirth"
+class="email">FHA_ADCD@MatBirth</a></td>
+<td align="left">FHA</td>
+<td align="left">effector function</td>
+<td align="right">128</td>
+<td align="right">0.654</td>
+<td align="right">2.65e-03</td>
+<td align="right">1.95e-02</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG3@PregEarly"
+class="email">PT_IgG3@PregEarly</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">128</td>
+<td align="right">0.650</td>
+<td align="right">3.47e-03</td>
+<td align="right">2.29e-02</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG3@PregEarly"
+class="email">PRN_IgG3@PregEarly</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">128</td>
+<td align="right">0.647</td>
+<td align="right">4.13e-03</td>
+<td align="right">2.54e-02</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG4@MatBirth"
+class="email">PRN_IgG4@MatBirth</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">131</td>
+<td align="right">0.643</td>
+<td align="right">4.91e-03</td>
+<td align="right">2.82e-02</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_ADCD@PregEarly"
+class="email">TT_ADCD@PregEarly</a></td>
+<td align="left">TT</td>
+<td align="left">effector function</td>
+<td align="right">131</td>
+<td align="right">0.358</td>
+<td align="right">5.24e-03</td>
+<td align="right">2.82e-02</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG2@PregEarly"
+class="email">PRN_IgG2@PregEarly</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">126</td>
+<td align="right">0.637</td>
+<td align="right">7.88e-03</td>
+<td align="right">3.98e-02</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG2@PregEarly"
+class="email">PT_IgG2@PregEarly</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">126</td>
+<td align="right">0.634</td>
+<td align="right">9.42e-03</td>
+<td align="right">4.26e-02</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG2@MatBirth"
+class="email">PRN_IgG2@MatBirth</a></td>
+<td align="left">PRN</td>
+<td align="left">IgG subclass</td>
+<td align="right">126</td>
+<td align="right">0.633</td>
+<td align="right">1.01e-02</td>
+<td align="right">4.35e-02</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG4@MatBirth"
+class="email">PT_IgG4@MatBirth</a></td>
+<td align="left">PT</td>
+<td align="left">IgG subclass</td>
+<td align="right">131</td>
+<td align="right">0.633</td>
+<td align="right">8.92e-03</td>
+<td align="right">4.26e-02</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>top_arms &lt;- dplyr::bind_rows(lapply(names(su_arms), function(a) {
+  t &lt;- utils::head(su_arms[[a]], 15); t$arm_name &lt;- a; t
+}))
+top_arms &lt;- top_arms %&gt;%
+  dplyr::group_by(arm_name) %&gt;%
+  dplyr::mutate(feature = factor(feature, levels = rev(feature))) %&gt;%
+  dplyr::ungroup()
+ggplot(top_arms, aes(auc, feature, fill = auc &gt;= 0.5)) +
+  geom_vline(xintercept = 0.5, linetype = &quot;dashed&quot;, color = &quot;grey60&quot;) +
+  geom_col() +
+  facet_wrap(~ arm_name, scales = &quot;free_y&quot;) +
+  scale_fill_manual(values = c(`TRUE` = &quot;#1b5aa0&quot;, `FALSE` = &quot;#c0297a&quot;),
+                    labels = c(`TRUE` = &quot;higher \u2192 High&quot;, `FALSE` = &quot;higher \u2192 Low&quot;),
+                    name = NULL) +
+  labs(x = &quot;univariate AUC (within-arm class = High)&quot;, y = NULL,
+       title = &quot;Maternal serology features ranked by within-arm responder-class AUC&quot;) +
+  theme_bw(base_size = 10)</code></pre>
+<div class="figure">
+<img src="C3_responder_phenotype_rev1_files/figure-html/serology-univ-plot-1.png" alt="Figure C1. Top-15 maternal serology features by univariate AUC for the within-arm responder class, Tdap-IPV vs TT." width="672" />
+<p class="caption">
+Figure C1. Top-15 maternal serology features by univariate AUC for the
+within-arm responder class, Tdap-IPV vs TT.
+</p>
+</div>
+</div>
+<div
+id="penalised-elastic-net-signature-within-each-arm-pre-vaccination-first"
+class="section level2">
+<h2>Penalised (elastic-net) signature, within each arm — pre-vaccination
+first</h2>
+<pre class="r"><code>if (!has_glmnet) {
+  cat(&quot;&gt; **glmnet is not installed**, so the penalised model is skipped. &quot;,
+      &quot;Install `glmnet` to run the cross-validated signature; the univariate AUC &quot;,
+      &quot;ranking above still indicates which features carry signal.\n\n&quot;)
+  en_base_arms &lt;- en_all_arms &lt;- setNames(vector(&quot;list&quot;, length(data_arms)), names(data_arms))
+} else {
+  en_base_arms &lt;- lapply(names(data_arms), function(a)
+    elastic_net_signature(W_base_arms[[a]], cls_arms[[a]], arm_tbl = NULL,
+                          alpha = params$en_alpha, nfolds = params$en_folds, seed = params$seed))
+  en_all_arms  &lt;- lapply(names(data_arms), function(a)
+    elastic_net_signature(W_all_arms[[a]],  cls_arms[[a]], arm_tbl = NULL,
+                          alpha = params$en_alpha, nfolds = params$en_folds, seed = params$seed))
+  names(en_base_arms) &lt;- names(en_all_arms) &lt;- names(data_arms)
+
+  for (a in names(en_base_arms)) {
+    cmp &lt;- data.frame(
+      model = c(sprintf(&quot;pre-vaccination serology only (%s) — PRIMARY per C22&quot;, params$baseline_visit),
+                &quot;all maternal-visit serology — secondary/confirmatory&quot;),
+      cv_auc = c(if (isTRUE(en_base_arms[[a]]$ok)) round(en_base_arms[[a]]$cv_auc, 3) else NA,
+                 if (isTRUE(en_all_arms[[a]]$ok))  round(en_all_arms[[a]]$cv_auc, 3)  else NA),
+      n_features_selected = c(if (isTRUE(en_base_arms[[a]]$ok)) nrow(en_base_arms[[a]]$coefs) - 1L else NA_integer_,
+                              if (isTRUE(en_all_arms[[a]]$ok))  nrow(en_all_arms[[a]]$coefs)  - 1L else NA_integer_),
+      stringsAsFactors = FALSE)
+    print(knitr::kable(cmp,
+          caption = sprintf(&quot;Table C2-%s. Cross-validated AUC within %s mothers only (no arm term — arm is constant in this branch).&quot;, a, a)))
+
+    if (isTRUE(en_all_arms[[a]]$ok) &amp;&amp; nrow(en_all_arms[[a]]$coefs) &gt; 1) {
+      co &lt;- en_all_arms[[a]]$coefs[en_all_arms[[a]]$coefs$term != &quot;(Intercept)&quot;, , drop = FALSE]
+      co &lt;- co[order(-abs(co$coef)), , drop = FALSE]
+      co$coef &lt;- round(co$coef, 3)
+      print(knitr::kable(co, row.names = FALSE,
+            caption = sprintf(&quot;Table C3-%s. Non-zero elastic-net coefficients, all-maternal-visit model, %s mothers (standardised features).&quot;, a, a)))
+    }
+    if (isTRUE(en_base_arms[[a]]$ok) &amp;&amp; nrow(en_base_arms[[a]]$coefs) &gt; 1) {
+      cob &lt;- en_base_arms[[a]]$coefs[en_base_arms[[a]]$coefs$term != &quot;(Intercept)&quot;, , drop = FALSE]
+      cob &lt;- cob[order(-abs(cob$coef)), , drop = FALSE]
+      cob$coef &lt;- round(cob$coef, 3)
+      print(knitr::kable(cob, row.names = FALSE,
+            caption = sprintf(&quot;Table C3b-%s. Non-zero elastic-net coefficients, PRE-VACCINATION-ONLY model, %s mothers (standardised features).&quot;, a, a)))
+    }
+  }
+}</code></pre>
+<table>
+<caption>Table C2-TdaP. Cross-validated AUC within TdaP mothers only (no
+arm term — arm is constant in this branch).</caption>
+<colgroup>
+<col width="68%" />
+<col width="8%" />
+<col width="22%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">model</th>
+<th align="right">cv_auc</th>
+<th align="right">n_features_selected</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">pre-vaccination serology only (PregEarly) — PRIMARY per
+C22</td>
+<td align="right">0.830</td>
+<td align="right">8</td>
+</tr>
+<tr class="even">
+<td align="left">all maternal-visit serology —
+secondary/confirmatory</td>
+<td align="right">0.897</td>
+<td align="right">12</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Table C3-TdaP. Non-zero elastic-net coefficients,
+all-maternal-visit model, TdaP mothers (standardised
+features).</caption>
+<thead>
+<tr class="header">
+<th align="left">term</th>
+<th align="right">coef</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG1@PregEarly"
+class="email">PRN_IgG1@PregEarly</a></td>
+<td align="right">0.434</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG1@MatBirth"
+class="email">PT_IgG1@MatBirth</a></td>
+<td align="right">0.274</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG1@MatBirth"
+class="email">PRN_IgG1@MatBirth</a></td>
+<td align="right">0.234</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG1@PregEarly"
+class="email">FHA_IgG1@PregEarly</a></td>
+<td align="right">0.157</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG3@MatBirth"
+class="email">PT_IgG3@MatBirth</a></td>
+<td align="right">0.140</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG2@MatBirth"
+class="email">PRN_IgG2@MatBirth</a></td>
+<td align="right">0.115</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_ADCD@MatBirth"
+class="email">PT_ADCD@MatBirth</a></td>
+<td align="right">0.106</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_ADCD@PregEarly"
+class="email">FHA_ADCD@PregEarly</a></td>
+<td align="right">0.080</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG1@PregEarly"
+class="email">PT_IgG1@PregEarly</a></td>
+<td align="right">0.064</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG2@MatBirth"
+class="email">PT_IgG2@MatBirth</a></td>
+<td align="right">0.051</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG4@PregEarly"
+class="email">PT_IgG4@PregEarly</a></td>
+<td align="right">0.041</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG3@PregEarly"
+class="email">PT_IgG3@PregEarly</a></td>
+<td align="right">0.026</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Table C3b-TdaP. Non-zero elastic-net coefficients,
+PRE-VACCINATION-ONLY model, TdaP mothers (standardised
+features).</caption>
+<thead>
+<tr class="header">
+<th align="left">term</th>
+<th align="right">coef</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG1@PregEarly"
+class="email">PRN_IgG1@PregEarly</a></td>
+<td align="right">0.577</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG1@PregEarly"
+class="email">FHA_IgG1@PregEarly</a></td>
+<td align="right">0.215</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_ADCD@PregEarly"
+class="email">FHA_ADCD@PregEarly</a></td>
+<td align="right">0.159</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG4@PregEarly"
+class="email">PT_IgG4@PregEarly</a></td>
+<td align="right">0.108</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG1@PregEarly"
+class="email">PT_IgG1@PregEarly</a></td>
+<td align="right">0.094</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG3@PregEarly"
+class="email">PT_IgG3@PregEarly</a></td>
+<td align="right">0.078</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_ADCD@PregEarly"
+class="email">PRN_ADCD@PregEarly</a></td>
+<td align="right">0.059</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG4@PregEarly"
+class="email">PRN_IgG4@PregEarly</a></td>
+<td align="right">0.031</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Table C2-TT. Cross-validated AUC within TT mothers only (no arm
+term — arm is constant in this branch).</caption>
+<colgroup>
+<col width="68%" />
+<col width="8%" />
+<col width="22%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">model</th>
+<th align="right">cv_auc</th>
+<th align="right">n_features_selected</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">pre-vaccination serology only (PregEarly) — PRIMARY per
+C22</td>
+<td align="right">0.845</td>
+<td align="right">25</td>
+</tr>
+<tr class="even">
+<td align="left">all maternal-visit serology —
+secondary/confirmatory</td>
+<td align="right">0.852</td>
+<td align="right">14</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Table C3-TT. Non-zero elastic-net coefficients,
+all-maternal-visit model, TT mothers (standardised features).</caption>
+<thead>
+<tr class="header">
+<th align="left">term</th>
+<th align="right">coef</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG1@MatBirth"
+class="email">PT_IgG1@MatBirth</a></td>
+<td align="right">0.348</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG1@PregEarly"
+class="email">PRN_IgG1@PregEarly</a></td>
+<td align="right">0.327</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG1@MatBirth"
+class="email">PRN_IgG1@MatBirth</a></td>
+<td align="right">0.305</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_ADCD@PregEarly"
+class="email">TT_ADCD@PregEarly</a></td>
+<td align="right">-0.149</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG1@PregEarly"
+class="email">PT_IgG1@PregEarly</a></td>
+<td align="right">0.112</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG1@PregEarly"
+class="email">FHA_IgG1@PregEarly</a></td>
+<td align="right">0.074</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:DT_ADCD@PregEarly"
+class="email">DT_ADCD@PregEarly</a></td>
+<td align="right">-0.069</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG3@MatBirth"
+class="email">PT_IgG3@MatBirth</a></td>
+<td align="right">0.066</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_IgG1@MatBirth"
+class="email">FHA_IgG1@MatBirth</a></td>
+<td align="right">0.054</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FIM_IgG@PregEarly"
+class="email">FIM_IgG@PregEarly</a></td>
+<td align="right">0.038</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG4@MatBirth"
+class="email">PRN_IgG4@MatBirth</a></td>
+<td align="right">0.032</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG2@MatBirth"
+class="email">PT_IgG2@MatBirth</a></td>
+<td align="right">0.025</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV3_ADCD@PregEarly"
+class="email">IPV3_ADCD@PregEarly</a></td>
+<td align="right">-0.021</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG3@MatBirth"
+class="email">PRN_IgG3@MatBirth</a></td>
+<td align="right">0.003</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Table C3b-TT. Non-zero elastic-net coefficients,
+PRE-VACCINATION-ONLY model, TT mothers (standardised
+features).</caption>
+<thead>
+<tr class="header">
+<th align="left">term</th>
+<th align="right">coef</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG1@PregEarly"
+class="email">PRN_IgG1@PregEarly</a></td>
+<td align="right">0.995</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FIM_IgG@PregEarly"
+class="email">FIM_IgG@PregEarly</a></td>
+<td align="right">0.397</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG1@PregEarly"
+class="email">PT_IgG1@PregEarly</a></td>
+<td align="right">0.396</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PT_IgG2@PregEarly"
+class="email">PT_IgG2@PregEarly</a></td>
+<td align="right">0.390</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PT_IgG3@PregEarly"
+class="email">PT_IgG3@PregEarly</a></td>
+<td align="right">0.309</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_IgG2@PregEarly"
+class="email">DT_IgG2@PregEarly</a></td>
+<td align="right">-0.238</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV1_IgG2@PregEarly"
+class="email">IPV1_IgG2@PregEarly</a></td>
+<td align="right">-0.237</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:PRN_IgG4@PregEarly"
+class="email">PRN_IgG4@PregEarly</a></td>
+<td align="right">0.211</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG@PregEarly"
+class="email">TT_IgG@PregEarly</a></td>
+<td align="right">-0.194</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:DT_ADCD@PregEarly"
+class="email">DT_ADCD@PregEarly</a></td>
+<td align="right">-0.193</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_IgG3@PregEarly"
+class="email">TT_IgG3@PregEarly</a></td>
+<td align="right">-0.185</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG1@PregEarly"
+class="email">TT_IgG1@PregEarly</a></td>
+<td align="right">-0.171</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:PRN_IgG3@PregEarly"
+class="email">PRN_IgG3@PregEarly</a></td>
+<td align="right">0.166</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV3_ADCD@PregEarly"
+class="email">IPV3_ADCD@PregEarly</a></td>
+<td align="right">-0.125</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV1_IgG3@PregEarly"
+class="email">IPV1_IgG3@PregEarly</a></td>
+<td align="right">-0.119</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV1_ADCD@PregEarly"
+class="email">IPV1_ADCD@PregEarly</a></td>
+<td align="right">-0.118</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:TT_ADCD@PregEarly"
+class="email">TT_ADCD@PregEarly</a></td>
+<td align="right">-0.115</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:FHA_IgG3@PregEarly"
+class="email">FHA_IgG3@PregEarly</a></td>
+<td align="right">0.106</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_IgG1@PregEarly"
+class="email">FHA_IgG1@PregEarly</a></td>
+<td align="right">0.091</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:TT_IgG4@PregEarly"
+class="email">TT_IgG4@PregEarly</a></td>
+<td align="right">0.071</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV1_IgG1@PregEarly"
+class="email">IPV1_IgG1@PregEarly</a></td>
+<td align="right">-0.057</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV2_ADCD@PregEarly"
+class="email">IPV2_ADCD@PregEarly</a></td>
+<td align="right">-0.052</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:FHA_IgG2@PregEarly"
+class="email">FHA_IgG2@PregEarly</a></td>
+<td align="right">0.023</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="mailto:IPV1_IgG4@PregEarly"
+class="email">IPV1_IgG4@PregEarly</a></td>
+<td align="right">-0.013</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="mailto:IPV2_IgG4@PregEarly"
+class="email">IPV2_IgG4@PregEarly</a></td>
+<td align="right">-0.001</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>if (has_glmnet) {
+  roc_arms &lt;- dplyr::bind_rows(lapply(names(en_base_arms), function(a) {
+    if (!isTRUE(en_base_arms[[a]]$ok)) return(NULL)
+    pr &lt;- as.numeric(predict(en_base_arms[[a]]$cv, newx = en_base_arms[[a]]$X,
+                             s = &quot;lambda.min&quot;, type = &quot;response&quot;))
+    rp &lt;- roc_points(pr, en_base_arms[[a]]$y); rp$arm_name &lt;- a; rp
+  }))
+  if (!is.null(roc_arms) &amp;&amp; nrow(roc_arms)) {
+    ggplot(roc_arms, aes(fpr, tpr, color = arm_name)) +
+      geom_abline(slope = 1, intercept = 0, linetype = &quot;dashed&quot;, color = &quot;grey70&quot;) +
+      geom_path(linewidth = 1) +
+      scale_color_manual(values = c(TdaP = &quot;#1b5aa0&quot;, TT = &quot;#c0297a&quot;)) +
+      labs(x = &quot;false-positive rate&quot;, y = &quot;true-positive rate&quot;, color = &quot;arm&quot;,
+           title = &quot;Pre-vaccination serology — in-sample ROC, by arm&quot;) +
+      coord_equal() + theme_bw(base_size = 10)
+  }
+}</code></pre>
+<div class="figure">
+<img src="C3_responder_phenotype_rev1_files/figure-html/en-roc-1.png" alt="Figure C2. In-sample ROC for the pre-vaccination-only elastic net, by arm (optimistic; compare CV-AUC in Table C2). This is the policy-relevant model per C22." width="672" />
+<p class="caption">
+Figure C2. In-sample ROC for the pre-vaccination-only elastic net, by
+arm (optimistic; compare CV-AUC in Table C2). This is the
+policy-relevant model per C22.
+</p>
+</div>
+</div>
+<div id="generalisable-vs-arm-specific-serology-signal"
+class="section level2">
+<h2>Generalisable vs arm-specific serology signal</h2>
+<pre class="r"><code>if (has_glmnet) {
+  top_feat &lt;- function(en) {
+    if (!isTRUE(en$ok) || nrow(en$coefs) &lt;= 1) return(NA_character_)
+    co &lt;- en$coefs[en$coefs$term != &quot;(Intercept)&quot;, , drop = FALSE]
+    co$term[which.max(abs(co$coef))]
+  }
+  cmp_arms &lt;- data.frame(
+    arm = names(en_base_arms),
+    cv_auc_baseline = vapply(en_base_arms, function(e) if (isTRUE(e$ok)) round(e$cv_auc, 3) else NA_real_, numeric(1)),
+    cv_auc_all      = vapply(en_all_arms,  function(e) if (isTRUE(e$ok)) round(e$cv_auc, 3) else NA_real_, numeric(1)),
+    top_baseline_feature = vapply(en_base_arms, top_feat, character(1)),
+    stringsAsFactors = FALSE)
+  print(knitr::kable(cmp_arms,
+        caption = &quot;Table C-cross. Baseline (pre-vaccination) vs all-visit CV-AUC, and the top baseline feature, Tdap-IPV vs TT.&quot;))
+  cat(&quot;\nA baseline feature (or feature family — e.g. IgG subclass, Fc-receptor binding) that &quot;,
+      &quot;recurs as top-ranked in **both** arms supports a generalisable pre-existing-serology trait; &quot;,
+      &quot;one that only surfaces in Tdap-IPV is more likely tied to the vaccine response itself.\n\n&quot;)
+} else {
+  cat(&quot;*glmnet not installed — cross-arm serology comparison skipped.*\n\n&quot;)
+}</code></pre>
+<table>
+<caption>Table C-cross. Baseline (pre-vaccination) vs all-visit CV-AUC,
+and the top baseline feature, Tdap-IPV vs TT.</caption>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="left">arm</th>
+<th align="right">cv_auc_baseline</th>
+<th align="right">cv_auc_all</th>
+<th align="left">top_baseline_feature</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="left">TdaP</td>
+<td align="right">0.830</td>
+<td align="right">0.897</td>
+<td align="left"><a href="mailto:PRN_IgG1@PregEarly"
+class="email">PRN_IgG1@PregEarly</a></td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">TT</td>
+<td align="right">0.845</td>
+<td align="right">0.852</td>
+<td align="left"><a href="mailto:PRN_IgG1@PregEarly"
+class="email">PRN_IgG1@PregEarly</a></td>
+</tr>
+</tbody>
+</table>
+<p>A baseline feature (or feature family — e.g. IgG subclass,
+Fc-receptor binding) that recurs as top-ranked in <strong>both</strong>
+arms supports a generalisable pre-existing-serology trait; one that only
+surfaces in Tdap-IPV is more likely tied to the vaccine response
+itself.</p>
+<hr />
+</div>
+</div>
+<div id="synthesis" class="section level1">
+<h1>Synthesis Questions to Address</h1>
+<ol style="list-style-type: decimal">
+<li><strong>Within Tdap-IPV mothers, is anything beyond vaccination
+itself predictive?</strong> With the class now defined and modelled
+entirely within the vaccinated group (Tables B and C above), which
+clinical covariates or serology features clear 0.05, and does the
+pre-vaccination serology model (Table C2-TdaP, the C22-requested model)
+recover most of the all-visit CV-AUC?</li>
+<li><strong>Does the same structure hold in TT?</strong> Compare Table
+B-cross and Table C-cross. A predictor significant in both arms is a
+generalisable maternal trait; one significant only in Tdap-IPV is
+arm/vaccine-specific. Read TT effect sizes cautiously given its smaller,
+unboosted sample and the possible PAM-to-tertile fallback noted in “Why
+TT is included.”</li>
+<li><strong>How much did the within-arm redefinition actually
+change?</strong> Table Z1-TdaP / Z1-TT quantify reclassification
+relative to the pooled v24 labels — this is the concrete number for the
+response letter.</li>
+<li><strong>Continuous vs threshold, within-arm.</strong> For any
+significant continuous covariate, did the continuous or tertile form win
+in each arm (Tables B, “Form” column), and is that consistent between
+arms?</li>
+<li><strong>Baseline predictivity, within-arm (the clean policy
+test).</strong> Table C2/Figure C2 — does the pre-vaccination model
+alone predict who becomes a High responder within Tdap-IPV? If TT shows
+a comparable pre-vaccination signal, that argues the trait predates any
+vaccine and is a property of the mother’s baseline pertussis-antibody
+status, not the vaccine response.</li>
+<li><strong>Mechanistic reading, per arm.</strong> For Tdap-IPV: is “Low
+responder” (a) a clinical phenotype, (b) a pre-existing serological
+trait, or (c) largely unpredictable from measured covariates, now that
+arm can no longer do the work? For TT: is there any real internal
+structure at all, or is the within-arm split noise around a floor
+response?</li>
+</ol>
+<hr />
+</div>
+<div id="global-naccounting" class="section level1">
+<h1>Global Participant Accounting</h1>
+<pre class="r"><code>manual_acct &lt;- function() {
+  for (a in names(data_arms_full)) {
+    d &lt;- data_arms_full[[a]]
+    cat(sprintf(&quot;**%s** mothers analysed: **%d** (Low = %d, High = %d); classification method: %s.\n\n&quot;,
+                a, nrow(d), sum(d$responder == &quot;Low&quot;), sum(d$responder == &quot;High&quot;),
+                unique(cls_arms[[a]]$method)[1]))
+  }
+}
+
+if (!is.null(nt) &amp;&amp; exists(&quot;nt_render&quot;, mode = &quot;function&quot;)) {
+  ok &lt;- tryCatch({ nt_render(nt, caption = &quot;Participant accounting for Phase 08, rev1 (within-arm).&quot;); TRUE },
+                 error = function(e) FALSE)
+  if (!ok) manual_acct()
+} else {
+  manual_acct()
+}</code></pre>
+<p><em>No models logged.</em></p>
+<hr />
+<p><em>Phase 08 branch, rev1 — addresses reviewer comments C20, C21, C22
+(analysis register item A3). The maternal Low/High class, the
+clinical-covariate screen, and the elastic-net serology signature are
+each re-derived separately within the Tdap-IPV arm and within the TT
+arm, using the unmodified Phase 07/08 engines
+(<code>R/C4_within_visit_helpers.R</code>,
+<code>R/C3_responder_helpers.R</code>) applied to an arm-filtered
+<code>data_raw</code>. TT is included beyond the reviewer’s explicit
+ask, as a generalisability check — see “Why TT is included.” No
+infant-arm analysis anywhere in this document. Knit both formats
+with</em>
+<code>rmarkdown::render("C3_responder_phenotype_rev1.Rmd", output_format = "all")</code>.</p>
+</div>
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

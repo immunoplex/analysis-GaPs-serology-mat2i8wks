@@ -1,0 +1,366 @@
+---
+title: "Maternal-arm effect panels — clean build"
+subtitle: |
+  A deliberately self-contained rebuild. It shares no code, no figure
+  directory and no cache with C1_arm_contrast.Rmd or the bubbles children, so
+  nothing left over from those can affect it. Reads only the canonical
+  analysis dataset.
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+params:
+  out_dir: "output/bubbles_clean"   # figures written here, as real files
+  min_per_arm: 8                    # minimum n per arm for a testable cell
+  p_adjust: "BH"                    # BH or bonferroni
+  make_bubble: true                 # also render the bubble form
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: readable
+    self_contained: true            # figures embedded as base64 IN the .html
+    df_print: kable
+---
+
+```{r clean-setup, include=FALSE}
+## =============================================================================
+## WHY THIS FILE EXISTS
+##
+## The standardized panels in C1_arm_contrast.Rmd could not be made to render,
+## and the cause turned out to be environmental rather than analytical: knitr
+## could not overwrite the PNGs in that document's figure directory, so stale
+## images persisted and the HTML kept displaying them. Rather than keep
+## unpicking that, this document starts clean.
+##
+## THREE THINGS IT DOES DIFFERENTLY, each removing one failure mode:
+##
+##  1. A FRESH, UNIQUE FIGURE DIRECTORY PER RUN, stamped with the time. A locked
+##     or stale file from a previous run cannot be in it, because it did not
+##     exist a moment ago. This is the specific fault that defeated the last
+##     several attempts.
+##  2. CACHE OFF, explicitly. A cached chunk does not redraw its figures.
+##  3. EVERY PANEL ALSO SAVED WITH ggsave() to params$out_dir, as PNG and PDF.
+##     So the figures exist as inspectable files independently of knitr's
+##     figure handling, and the HTML embeds them besides.
+##
+## It defines its own effect computation rather than borrowing
+## compute_arm_effect(), so there is no dependency on a document that is itself
+## under repair.
+##
+## SIGN CONVENTION, fixed here and stated in every caption:
+##     effect = median(Tdap-IPV) - median(TT)
+## so POSITIVE means HIGHER WITH Tdap-IPV. The older code computed
+## median(TT) - median(TdaP) and then flipped it at plotting time, which is two
+## places to get a sign wrong.
+## =============================================================================
+library(dplyr); library(tidyr); library(ggplot2)
+
+## fresh directory per run -- nothing legacy can live here
+.stamp <- format(Sys.time(), "%Y%m%d-%H%M%S")
+.figdir <- file.path("figs_clean", .stamp)
+dir.create(.figdir, recursive = TRUE, showWarnings = FALSE)
+
+knitr::opts_chunk$set(
+  echo = FALSE, message = FALSE, warning = FALSE,
+  cache = FALSE,                                  # never reuse a chunk
+  fig.path = paste0(.figdir, "/"),
+  dev = "png", dpi = 150, fig.width = 9, fig.height = 5.5)
+```
+
+```{r clean-bootstrap, include=FALSE}
+.load_resolver <- function() {
+  for (rel in c("R/shared_utils.R", "R/find_proj_file.R")) {
+    cand <- c(rel, file.path("..", rel), file.path("analysis", rel))
+    if (requireNamespace("here", quietly = TRUE))
+      cand <- c(here::here(rel), here::here(file.path("analysis", rel)), cand)
+    hit <- cand[file.exists(cand)]
+    if (length(hit)) source(hit[1], local = FALSE)
+  }
+  if (exists("shared_utils", mode = "function")) return(get("shared_utils"))
+  if (exists("find_proj_file", mode = "function")) return(get("find_proj_file"))
+  stop("Cannot locate R/shared_utils.R or R/find_proj_file.R.", call. = FALSE)
+}
+pf <- .load_resolver()
+source(pf("config/endpoints.R"),               local = FALSE, encoding = "UTF-8")
+source(pf("R/C0_build_analysis_dataset.R"),    local = FALSE, encoding = "UTF-8")
+source(pf("R/C1_arm_effect_plots.R"),          local = FALSE, encoding = "UTF-8")
+
+OUT <- params$out_dir
+dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
+```
+
+```{r clean-preflight, results='asis'}
+## Writability, checked before anything is computed. A knit that cannot write
+## its figures leaves old ones in place and the document looks like it worked.
+.probe_ok <- function(d) {
+  p <- file.path(d, ".probe")
+  isTRUE(tryCatch({ writeLines("x", p); unlink(p); TRUE },
+                  error = function(e) FALSE, warning = function(w) FALSE))
+}
+.w1 <- .probe_ok(.figdir); .w2 <- .probe_ok(OUT)
+print(knitr::kable(data.frame(
+  path = c(.figdir, OUT),
+  purpose = c("knitr figures (fresh this run)", "saved PNG/PDF copies"),
+  writable = c(.w1, .w2)), row.names = FALSE,
+  caption = "Output paths. Both must be writable."))
+if (!.w1 || !.w2)
+  stop("Output path not writable. Close anything holding files open in these ",
+       "directories, pause folder sync, and restart R.", call. = FALSE)
+cat(sprintf("\nFigures for this run go to `%s` — created moments ago, so no ",
+            "legacy file can be in it.\n\n", .figdir))
+```
+
+# 1. Data
+
+```{r clean-data, results='asis'}
+ad <- load_analysis_dataset()
+ad_manifest(ad)
+
+VISITS  <- BUBBLE_VISITS
+ARMS    <- if (exists("MATERNAL_ARMS")) MATERNAL_ARMS else c("TdaP", "TT")
+PANEL_U <- BUBBLE_INCLUDE_FEATURE                        # untransformed panel
+PANEL_S <- if (exists("BUBBLE_INCLUDE_FEATURE_WO"))      # per-antibody panel
+  BUBBLE_INCLUDE_FEATURE_WO else setdiff(PANEL_U, BUBBLE_IGGLIST)
+
+## Long frame, one row per subject x visit x feature x scale. `value` is the
+## quantity to test: raw for untransformed, resid_within for per-antibody.
+.mk <- function(features, value_col, label) {
+  d <- ad %>%
+    dplyr::filter(feature %in% features, arm_name %in% ARMS,
+                  visit_name %in% VISITS) %>%
+    dplyr::distinct(subject_accession, visit_name, feature, .keep_all = TRUE)
+  d$value <- d[[value_col]]
+  d %>% dplyr::filter(is.finite(value)) %>%
+    dplyr::transmute(subject_accession, visit_name, infant_arm,
+                     arm_name = factor(as.character(arm_name),
+                                       levels = c("TT", "TdaP")),
+                     antigen = as.character(antigen),
+                     analyte = as.character(analyte),
+                     feature = as.character(feature),
+                     value, scale = label)
+}
+dat <- dplyr::bind_rows(
+  .mk(PANEL_U, "log_assay_value", "untransformed"),
+  .mk(PANEL_S, "resid_within",    "per-antibody"))
+
+print(knitr::kable(
+  dat %>% dplyr::group_by(scale) %>%
+    dplyr::summarise(rows = dplyr::n(),
+                     features = dplyr::n_distinct(feature),
+                     antigens = dplyr::n_distinct(antigen),
+                     analytes = dplyr::n_distinct(analyte),
+                     subjects = dplyr::n_distinct(subject_accession),
+                     .groups = "drop"),
+  row.names = FALSE,
+  caption = paste0("Input per scale. The per-antibody panel excludes total IgG ",
+    "and whole-bacterium readouts: neither can be expressed net of itself.")))
+```
+
+# 2. Effect computation
+
+```{r clean-effects}
+## Wilcoxon rank-sum per antigen x analyte, Tdap-IPV vs TT.
+##
+## effect = median(Tdap-IPV) - median(TT), so positive = higher with Tdap-IPV.
+## One sign convention, applied once, carried through to the plots unchanged.
+arm_effects <- function(d, min_per_arm = 8L, method = "BH") {
+  out <- d %>%
+    dplyr::group_by(antigen, analyte) %>%
+    dplyr::summarise(
+      n_TT   = sum(arm_name == "TT"),
+      n_TdaP = sum(arm_name == "TdaP"),
+      med_TT   = stats::median(value[arm_name == "TT"],   na.rm = TRUE),
+      med_TdaP = stats::median(value[arm_name == "TdaP"], na.rm = TRUE),
+      p_value = if (sum(arm_name == "TT") >= min_per_arm &&
+                    sum(arm_name == "TdaP") >= min_per_arm)
+        suppressWarnings(stats::wilcox.test(value[arm_name == "TdaP"],
+                                            value[arm_name == "TT"])$p.value)
+        else NA_real_,
+      .groups = "drop") %>%
+    dplyr::mutate(effect_size = med_TdaP - med_TT)
+  out$p_adj <- stats::p.adjust(out$p_value, method = method)
+  out$significant <- !is.na(out$p_adj) & out$p_adj < 0.05
+  out
+}
+```
+
+```{r clean-embed-helper, include=FALSE}
+## EMBED A SAVED PNG DIRECTLY INTO THE HTML.
+##
+## ggsave() demonstrably writes correct files, yet the figures do not appear in
+## the HTML. The delivery chain has two independent links, either of which can
+## fail silently:
+##   1. knitr's own figure device writing into fig.path, and
+##   2. pandoc embedding those files when self_contained is honoured.
+##
+## Rather than keep guessing which link is broken, this bypasses both: read the
+## PNG that ggsave already produced, base64-encode it, and emit an <img> tag
+## whose src IS the image. The picture is then literally inside the HTML text --
+## no file reference to go stale, no pandoc step to skip, nothing that depends
+## on a figure directory being writable at the right moment.
+##
+## xfun ships with knitr, so this adds no dependency.
+embed_png <- function(path, width = 900, alt = "") {
+  if (!file.exists(path)) {
+    cat(sprintf("\n*Figure file missing: `%s`*\n\n", path)); return(invisible(FALSE))
+  }
+  sz <- file.size(path)
+  if (!is.finite(sz) || sz < 1000) {
+    cat(sprintf("\n*Figure file suspiciously small (%s bytes): `%s`*\n\n",
+                sz, path)); return(invisible(FALSE))
+  }
+  uri <- tryCatch(xfun::base64_uri(path), error = function(e) NULL)
+  if (is.null(uri)) {
+    cat(sprintf("\n*Could not encode `%s`*\n\n", path)); return(invisible(FALSE))
+  }
+  cat(sprintf('\n<img src="%s" width="%d" alt="%s" />\n\n', uri, width, alt))
+  invisible(TRUE)
+}
+```
+
+# 3. Panels
+
+```{r clean-panels, results='asis', fig.show='hide'}
+## fig.show='hide' -- knitr's figure device is deliberately not used for
+## display. Each panel is saved with ggsave() and then embedded as a data URI
+## by embed_png(), so the HTML carries the image itself.
+saved <- list(); checks <- list(); embedded <- list()
+
+for (sc in unique(dat$scale)) {
+  cat(sprintf("\n\n## %s {.tabset}\n\n", sc))
+  for (vs in VISITS) {
+    cat(sprintf("\n\n### %s {.tabset}\n\n", vs))
+    strata <- if (identical(vs, VISITS[1])) list(`all infants` = NULL)
+              else list(`wP` = "wP", `aP` = "aP")
+    for (nm in names(strata)) {
+      cat(sprintf("\n\n#### %s\n\n", nm))
+      d <- dat %>% dplyr::filter(scale == sc, visit_name == vs)
+      if (!is.null(strata[[nm]]))
+        d <- d %>% dplyr::filter(infant_arm == strata[[nm]])
+      if (!nrow(d) || dplyr::n_distinct(d$arm_name) < 2) {
+        cat("*Both arms not present.*\n\n"); next
+      }
+      st <- arm_effects(d, params$min_per_arm, params$p_adjust)
+
+      ## state what the panel contains BEFORE drawing it, so an empty or thin
+      ## panel is never a mystery
+      ck <- data.frame(scale = sc, visit = vs, stratum = nm,
+                       cells = nrow(st),
+                       antigens = dplyr::n_distinct(st$antigen),
+                       analytes = dplyr::n_distinct(st$analyte),
+                       testable = sum(!is.na(st$p_value)),
+                       significant = sum(st$significant),
+                       eff_min = round(min(st$effect_size, na.rm = TRUE), 3),
+                       eff_max = round(max(st$effect_size, na.rm = TRUE), 3),
+                       stringsAsFactors = FALSE)
+      checks[[length(checks) + 1]] <- ck
+      print(knitr::kable(ck, row.names = FALSE,
+        caption = "What this panel contains."))
+
+      ## effect_size is ALREADY oriented so positive = higher with Tdap-IPV, so
+      ## pass it through unflipped; arm_effect_tile() negates internally for the
+      ## old convention, so hand it the negated value to cancel that out.
+      st_plot <- st; st_plot$effect_size <- -st$effect_size
+      base <- sprintf("%s_%s_%s", gsub("[^A-Za-z0-9]+", "", sc), vs,
+                      gsub("[^A-Za-z0-9]+", "", nm))
+
+      p_tile <- arm_effect_tile(
+        st_plot,
+        standstat = if (identical(sc, "per-antibody")) "standardized" else "untransformed",
+        analyte_order = if (exists("ANALYTE_ORDER_BUBBLE")) ANALYTE_ORDER_BUBBLE else NULL,
+        antigen_order = if (exists("ANTIGEN_ORDER_BUBBLE")) ANTIGEN_ORDER_BUBBLE else NULL,
+        title = sprintf("%s — %s, %s", sc, vs, nm))
+      for (ext in c("png", "pdf")) {
+        f <- file.path(OUT, sprintf("tile_%s.%s", base, ext))
+        ok <- isTRUE(tryCatch({ ggplot2::ggsave(f, p_tile, width = 9,
+                                                height = 5.5, dpi = 200); TRUE },
+                              error = function(e) FALSE))
+        saved[[length(saved) + 1]] <- data.frame(file = f, form = "tile",
+                                                 saved = ok, stringsAsFactors = FALSE)
+      }
+      ## embed the PNG we just wrote, rather than relying on the knitr device
+      .ok_emb <- embed_png(file.path(OUT, sprintf("tile_%s.png", base)),
+                           alt = sprintf("tile %s", base))
+      embedded[[length(embedded) + 1]] <- data.frame(
+        panel = base, form = "tile", embedded = isTRUE(.ok_emb),
+        stringsAsFactors = FALSE)
+
+      if (isTRUE(params$make_bubble)) {
+        p_bub <- arm_effect_bubble(
+          st_plot,
+          standstat = if (identical(sc, "per-antibody")) "standardized" else "untransformed",
+          analyte_order = if (exists("ANALYTE_ORDER_BUBBLE")) ANALYTE_ORDER_BUBBLE else NULL,
+          antigen_order = if (exists("ANTIGEN_ORDER_BUBBLE")) ANTIGEN_ORDER_BUBBLE else NULL,
+          title = sprintf("%s — %s, %s (bubble)", sc, vs, nm))
+        for (ext in c("png", "pdf")) {
+          f <- file.path(OUT, sprintf("bubble_%s.%s", base, ext))
+          ok <- isTRUE(tryCatch({ ggplot2::ggsave(f, p_bub, width = 9,
+                                                  height = 5.5, dpi = 200); TRUE },
+                                error = function(e) FALSE))
+          saved[[length(saved) + 1]] <- data.frame(file = f, form = "bubble",
+                                                   saved = ok, stringsAsFactors = FALSE)
+        }
+        .ok_emb <- embed_png(file.path(OUT, sprintf("bubble_%s.png", base)),
+                             alt = sprintf("bubble %s", base))
+        embedded[[length(embedded) + 1]] <- data.frame(
+          panel = base, form = "bubble", embedded = isTRUE(.ok_emb),
+          stringsAsFactors = FALSE)
+      }
+    }
+  }
+}
+```
+
+# 4. What was produced
+
+```{r clean-manifest, results='asis'}
+if (length(checks))
+  print(knitr::kable(do.call(rbind, checks), row.names = FALSE,
+    caption = paste0("Every panel and its contents. Compare the per-antibody ",
+      "rows with the untransformed ones: fewer significant cells and a narrower ",
+      "effect range is the expected result, since removing matched total IgG ",
+      "removes antibody quantity.")))
+
+if (length(saved)) {
+  sv <- do.call(rbind, saved)
+  sv$exists <- file.exists(sv$file)
+  sv$size_kb <- ifelse(sv$exists, round(file.size(sv$file) / 1024, 1), NA_real_)
+  print(knitr::kable(sv, row.names = FALSE,
+    caption = paste0("Files written to `", OUT, "`. Every row should show ",
+      "saved = TRUE, exists = TRUE and a non-trivial size. These are real files ",
+      "independent of knitr's figure handling: if the HTML ever fails to show a ",
+      "panel again, open the file and you will know immediately whether the ",
+      "problem is the plot or the container.")))
+  bad <- sv[!sv$saved | !sv$exists, , drop = FALSE]
+  if (nrow(bad))
+    cat(sprintf("\n> **%d file(s) failed to write.** That is a filesystem ",
+                "problem, not an analysis one: check locks and folder sync.\n\n",
+                nrow(bad)))
+  else
+    cat(sprintf("\nAll %d files written.\n\n", nrow(sv)))
+}
+if (length(embedded)) {
+  eb <- do.call(rbind, embedded)
+  print(knitr::kable(
+    as.data.frame(table(form = eb$form, embedded = eb$embedded)),
+    row.names = FALSE,
+    caption = paste0("Figures embedded directly into this HTML as base64 data ",
+      "URIs. Each image is inside the document text, so it does not depend on ",
+      "the figure directory, on pandoc's self-containment step, or on any file ",
+      "remaining in place.")))
+  if (any(!eb$embedded))
+    print(knitr::kable(eb[!eb$embedded, , drop = FALSE], row.names = FALSE,
+      caption = "Panels that could NOT be embedded."))
+}
+cat(sprintf("\nknitr's own figure device was not used for display ",
+            "(fig.show = 'hide'); figures come from `%s`.\n\n", OUT))
+```
+
+# 5. If a panel still looks wrong
+
+| Symptom | What it means |
+|---|---|
+| Section 4 shows `saved = FALSE` | filesystem, not analysis. Close viewers, pause sync, restart R |
+| A panel's table shows `cells = 0` | no data for that scale/visit/stratum; check the section 1 table |
+| `testable` much lower than `cells` | too few subjects per arm in those cells, not a plotting fault |
+| The HTML shows no image but the file in `output/bubbles_clean` is correct | the HTML container, not the plot. `self_contained: true` is set here, so this should not occur |
+| Per-antibody panel paler than untransformed | expected. Removing matched total IgG removes antibody quantity, which is where most of the maternal effect is |

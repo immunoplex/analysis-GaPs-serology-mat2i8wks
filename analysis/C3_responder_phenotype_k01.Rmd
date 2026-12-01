@@ -1,0 +1,706 @@
+---
+title: "C3 k01 — Maternal Pertussis Response: Three Scores and What Drives Them"
+subtitle: |
+  Refactor of the C3 responder analysis. Replaces the High/Low responder class
+  with three continuous scores (breadth, log2 fold-change, PC1 composite),
+  rebuilds the modelling foundations (Step 2), and partitions the variance of
+  each score among arm, timing, clinical, baseline-level and pre-vaccination
+  serology blocks (Step 3).
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    df_print: kable
+    theme: readable
+    code_folding: hide
+params:
+  visit_from:        "PregEarly"                  # pre-vaccination draw
+  visit_to:          "MatBirth"                   # delivery draw
+  defining:          !r c("PT", "FHA", "PRN")     # defining pertussis antigens (total IgG)
+  breadth_ref_q:     0.75                         # a mother is 'broad' for an antigen if her delivery IgG exceeds this quantile of PRE-vaccination IgG (all mothers)
+  min_coverage:      0.6                          # serology feature kept if measured in >= 60% of mothers
+  include_ipv:       TRUE                         # decided: IPV stays in the predictor pool (own antigen class)
+  en_alpha:          0.5
+  cv_repeats:        4
+  cv_outer_k:        5
+  cv_inner_k:        5
+  lambda_rules:      !r c("lambda.min", "lambda.1se")   # first = primary; second = conservative sensitivity
+  alpha:             0.05
+  seed:              20261013
+  use_cache:         TRUE
+  out_dir:           "output/C3_k01"
+  fig_dir:           "figures"
+---
+
+```{r global-opts, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, echo = TRUE,
+                      fig.width = 10, dpi = 110)
+```
+
+```{r bootstrap}
+library(here); library(dplyr); library(tidyr); library(ggplot2); library(patchwork)
+select <- dplyr::select; filter <- dplyr::filter; mutate <- dplyr::mutate
+
+source(here("R/shared_utils.R"))
+source(shared_utils("config/endpoints.R"),          encoding = "UTF-8")
+source(shared_utils("R/C1_serology_helpers.R"),     encoding = "UTF-8")
+source(shared_utils("R/C4_within_visit_helpers.R"), encoding = "UTF-8")
+source(shared_utils("R/C3_responder_helpers.R"),    encoding = "UTF-8")
+
+stopifnot(requireNamespace("glmnet", quietly = TRUE))
+OUT <- here(params$out_dir); FIG <- here(params$fig_dir)
+dir.create(OUT, showWarnings = FALSE, recursive = TRUE)
+dir.create(file.path(OUT, "cache"), showWarnings = FALSE)
+
+data_raw <- load_serology_data(shared_utils("data/d_set.RData"))
+.e <- new.env(); load(shared_utils("data/clin_assess.RData"), envir = .e)
+clin <- as.data.frame(.e$clin_assess)
+
+ARM_COL <- c(TdaP = "#1b5aa0", TT = "#c0297a")
+LOG2_10 <- log2(10)                       # log_assay_value is log10 -> x LOG2_10 = log2
+DEF     <- params$defining
+V_FROM  <- params$visit_from; V_TO <- params$visit_to
+```
+
+# What this document does
+
+| Step | Content | Where |
+|---|---|---|
+| **1** | Define three continuous scores — **A** breadth, **B** mean log2 fold-change, **C** PC1 composite — and show each against the three defining antigens and by vaccine arm | Part 1 |
+| **2** | Rebuild the modelling foundations: preprocessing inside cross-validation, nested penalty selection (`lambda.min`, 1-SE sensitivity), one multiplicity method, repaired clinical screen, fixed covariate coding | Part 2 |
+| **3** | Partition the variance of each score among **Arm / Timing / Clinical / Baseline level / Pre-vaccination serology** blocks (cross-validated Shapley R²), per arm and pooled | Part 3 |
+| Appendix | Every individual model: univariate rankings, clinical screens, elastic-net coefficients (also as CSV in `output/C3_k01/`) | Part 4 |
+
+Scores are defined **once, on all mothers**, so the two arms sit on a common scale in the figures.
+The modelling is then run **within Tdap-IPV (primary), within TT (negative control: these mothers
+received no pertussis antigen), and pooled with an Arm block**.
+
+---
+
+# Summary of findings (plain language)
+
+*Written from the first full run (4 CV repeats × 5 folds). Numbers are cross-validated R² unless stated; R² ≈ 0 or below means "no better than guessing the average".*
+
+1. **The three scores mostly measure the vaccine arm.** Tdap-IPV mothers have a median **~20-fold** rise (log2 ≈ 4.3) in PT/FHA/PRN IgG from the early-pregnancy draw to delivery; TT mothers have none (median 1.03-fold). 107 of 130 Tdap-IPV mothers have all three antigens above the pre-vaccination reference (breadth 3/3), against 10 of 153 TT mothers. When both arms are modelled together, **arm alone explains 56–73% of each score** and everything else adds almost nothing.
+
+2. **Within Tdap-IPV, only the size of the rise (Score B) is predictable, and the predictor is the mother's own starting level.** Baseline PT/FHA/PRN IgG gives a cross-validated R² of ~0.13 (clinical-record set, n = 97) to ~0.17 (all 130 mothers; baseline alone 0.24) (Spearman ρ with the rise: PT −0.57, FHA −0.53, PRN −0.34). The relationship is **negative: mothers who start higher rise less** (a ceiling and/or regression-to-the-mean effect). The baseline-adjusted version of B (B-adj) is **not predictable by anything** (R² ≈ −0.04), which confirms that once starting level is accounted for there is no remaining pre-vaccination signal.
+
+3. **Breadth (A) and the composite (C) are not predictable within Tdap-IPV** (R² −0.04 and −0.07). For A this is largely a measurement problem, not a biological one: with the pre-vaccination reference, 82% of Tdap-IPV mothers sit at the ceiling (3/3 antigens), so there is almost no variance left to explain (Figure 1). See "Limitations"; the recommended fix is a different reference for breadth.
+
+4. **TT mothers behave as a sensible negative control.** Their change score is unpredictable (R² −0.01), and their breadth score is explained almost entirely by their own pre-vaccination level (R² 0.62), i.e. it just reflects who started high — nothing was added by vaccination.
+
+5. **Clinical and timing variables explain essentially nothing.** Across all three scores, scopes and both penalty rules, the Clinical and Timing blocks contribute ≈ 0 or slightly negative CV-R². No clinical covariate reaches BH q < 0.05 for any score in Tdap-IPV (smallest q = 0.59, 0.75 and 0.72 for A, B, C). Vaccination-to-delivery interval does not drive the scores.
+
+6. **Other pre-vaccination serology (FIM, TT, DT, IPV, IgG2/IgG4/effector features) adds nothing beyond baseline level.** A few univariate hits exist (e.g. PT IgG2 vs B, ρ −0.30, q = 0.026) but they do not improve out-of-sample prediction (in Tdap-IPV, adding the serology block *lowers* CV-R², i.e. it only adds noise). The one place serology does help is **TT-arm breadth** (Shapley +0.11 on all 153 TT mothers), which is persistence of pre-existing immunity rather than a vaccine response.
+
+**What this means for the co-authors' questions**
+
+| Question | Current answer |
+|---|---|
+| Which score? | **B (log2 fold-change)** is the only one with measurable within-arm structure; A needs a different reference before it can be judged; C adds nothing over B (ρ = 0.89 within Tdap-IPV) while being harder to explain |
+| What drives variance — clinical vs pre-vaccination serology? | Neither, beyond **starting level of the same antigens**. Clinical/timing ≈ 0; non-defining pre-vaccination serology ≈ 0; starting PT/FHA/PRN IgG explains ~13–17% of the rise, in the "higher start → smaller rise" direction |
+| "Maternal production is the main predictor of function at 8 weeks" | Not tested in this document (it needs the infant outcomes). The next step is to carry Scores A/B/C into the `CK_block_ladder` / `C6` infant models |
+
+**Limitations to read before quoting any number**
+
+- *Score A ceiling (above).* A reference that does not saturate in vaccinated mothers is needed.
+- *Score B and baseline are coupled by construction* (change = delivery − baseline). Part 3's B-adj row is the coupling-free check; its null result says the ceiling effect is the whole story.
+- *Small samples:* 97 (Tdap-IPV) and 114 (TT) mothers have clinical data. Modest effects (R² < ~0.05) cannot be detected at this size; "no contribution" means "no detectable contribution".
+- Birth weight, infant sex, delivery mode and gestational age at birth are post-hoc variables (not possible causes); see the note in Part 2.
+- The "all mothers" (no clinical data) decomposition in Table 10 gives the same picture (Tdap-IPV: B full R² 0.17, A −0.03, C −0.04; TT: A 0.69) with n = 130 / 153 and should be preferred when quoting serology-only results.
+
+---
+
+# Part 1 — Step 1: the three scores
+
+## Data
+
+```{r build-wide}
+feat_ig <- paste0(DEF, "_IgG")
+long <- data_raw %>%
+  filter(as.character(feature) %in% feat_ig, visit_name %in% c(V_FROM, V_TO)) %>%
+  group_by(subject_accession, arm_name, feature, visit_name) %>%
+  summarise(v = mean(log_assay_value, na.rm = TRUE), .groups = "drop") %>%
+  mutate(ag  = sub("_IgG$", "", as.character(feature)),
+         vis = ifelse(visit_name == V_FROM, "pre", "post"),
+         v2  = v * LOG2_10) %>%                       # log2 scale
+  select(subject_accession, arm_name, ag, vis, v2)
+
+wide <- long %>%
+  pivot_wider(names_from = c(vis, ag), values_from = v2, names_sep = "_") %>%
+  as.data.frame()
+need <- c(paste0("pre_", DEF), paste0("post_", DEF))
+n_all <- nrow(wide)
+wide  <- wide[complete.cases(wide[, need]), ]
+wide$arm_name <- factor(wide$arm_name, levels = c("TdaP", "TT"))
+for (a in DEF) wide[[paste0("fc_", a)]] <- wide[[paste0("post_", a)]] - wide[[paste0("pre_", a)]]
+```
+
+`r n_all` mothers have at least one defining draw; **`r nrow(wide)`** have all three antigens at both
+`r V_FROM` and `r V_TO` (Tdap-IPV `r sum(wide$arm_name=="TdaP")`, TT `r sum(wide$arm_name=="TT")`) and form the scored set.
+All values below are **log2** (one unit = a doubling); a fold-change is therefore `2^x`.
+
+## Score definitions
+
+```{r scores}
+# ---- A. Breadth (post-vaccination only) -------------------------------------
+# Reference = the pooled PRE-vaccination distribution of each antigen. A mother is
+# 'broad' for an antigen if her delivery IgG exceeds the breadth_ref_q quantile of
+# that reference. breadth_count (0-3) is the headline; breadth_pct (mean percentile
+# of the delivery IgG within the pre-vaccination reference, 0-1) is its continuous
+# companion and is what the models use, because a 4-level count has too little
+# resolution within an arm.
+ref_thr <- sapply(DEF, function(a)
+  unname(quantile(wide[[paste0("pre_", a)]], params$breadth_ref_q)))
+for (a in DEF) {
+  F_ref <- ecdf(wide[[paste0("pre_", a)]])
+  wide[[paste0("above_", a)]] <- wide[[paste0("post_", a)]] > ref_thr[[a]]
+  wide[[paste0("pct_", a)]]   <- F_ref(wide[[paste0("post_", a)]])
+}
+wide$breadth_count <- rowSums(wide[, paste0("above_", DEF)])
+wide$score_A <- rowMeans(wide[, paste0("pct_", DEF)])
+
+# ---- B. Magnitude of change: mean log2 fold-change --------------------------
+wide$score_B <- rowMeans(wide[, paste0("fc_", DEF)])
+
+# ---- C. Composite: first principal component --------------------------------
+pc_vars <- c(paste0("post_", DEF), paste0("fc_", DEF))
+pca <- prcomp(wide[, pc_vars], center = TRUE, scale. = TRUE)
+wide$score_C <- pca$x[, 1]
+if (cor(wide$score_C, wide$score_B) < 0) { pca$rotation[, 1] <- -pca$rotation[, 1]; wide$score_C <- -wide$score_C }
+
+# ---- Sensitivity: baseline-adjusted change (not a 4th headline score) -------
+wide$base_mean <- rowMeans(wide[, paste0("pre_", DEF)])
+wide$score_Badj <- resid(lm(score_B ~ arm_name * base_mean, data = wide))
+
+SCORES <- c(A = "score_A", B = "score_B", C = "score_C", Badj = "score_Badj")
+SCORE_LAB <- c(
+  score_A = "A. Breadth (mean percentile vs pre-vaccination reference)",
+  score_B = "B. Mean log2 fold-change (delivery / pre-vaccination)",
+  score_C = "C. Composite (PC1)",
+  score_Badj = "B-adj. log2 fold-change, baseline-adjusted (sensitivity)")
+```
+
+| Score | Definition | Uses | Notes |
+|---|---|---|---|
+| **A — Breadth** | Number of PT/FHA/PRN with delivery IgG above the `r params$breadth_ref_q*100`th percentile of the pooled pre-vaccination distribution (0–3); modelled as the mean percentile (continuous 0–1) | delivery draw only (pre-vaccination only sets the reference) | Answers Anja's "why use pre and post, not just post?" — this score is post-only |
+| **B — Change** | Mean over PT/FHA/PRN of log2(delivery) − log2(pre-vaccination) = log2 fold-change | both draws | True log2 fold-change. Time is handled in Part 3 (Timing block) and in the time check below |
+| **C — Composite** | PC1 of the six standardised variables: delivery log2 IgG ×3 and log2 fold-change ×3 | both draws | Sign set so higher = larger response |
+| *B-adj* | Residual of B after regressing on mean baseline IgG (arm-specific slopes) | both draws | Removes the "high baseline → small rise" coupling; used as a sensitivity check |
+
+```{r pca-table, results='asis'}
+ve <- summary(pca)$importance
+ld <- as.data.frame(round(pca$rotation[, 1:2], 3)); ld$variable <- rownames(ld)
+print(knitr::kable(ld[, c("variable", "PC1", "PC2")], row.names = FALSE,
+  caption = sprintf("Table 1. PCA loadings for Score C. PC1 explains %.1f%% of the variance (PC2 %.1f%%). Variables are standardised on all %d mothers.",
+                    100 * ve[2, 1], 100 * ve[2, 2], nrow(wide))))
+```
+
+```{r score-by-arm, results='asis'}
+summ <- bind_rows(lapply(names(SCORES), function(k) {
+  s <- SCORES[[k]]
+  wide %>% group_by(arm_name) %>%
+    summarise(median = median(.data[[s]]), q1 = quantile(.data[[s]], .25),
+              q3 = quantile(.data[[s]], .75), .groups = "drop") %>%
+    mutate(score = k,
+           arm_AUC = auc_binary(wide[[s]], droplevels(wide$arm_name)),
+           p_arm = suppressWarnings(wilcox.test(wide[[s]] ~ wide$arm_name)$p.value))
+})) %>% mutate(across(c(median, q1, q3, arm_AUC), ~ round(.x, 3)), p_arm = signif(p_arm, 3))
+print(knitr::kable(summ[, c("score", "arm_name", "median", "q1", "q3", "arm_AUC", "p_arm")],
+  caption = "Table 2. Median (IQR) of each score by arm. arm_AUC = how well the score alone separates Tdap-IPV from TT (0.5 = not at all); the closer to 1, the more the pooled score is simply a proxy for arm."))
+
+bc <- wide %>% count(arm_name, breadth_count) %>% group_by(arm_name) %>%
+  mutate(pct = round(100 * n / sum(n), 1))
+print(knitr::kable(bc, caption = "Table 3. Score A headline: number of defining antigens (0–3) with delivery IgG above the pre-vaccination reference threshold, by arm."))
+print(knitr::kable(data.frame(antigen = DEF, threshold_log2 = round(unlist(ref_thr), 2),
+                              fold_vs_1 = round(2^unlist(ref_thr), 1)),
+  caption = sprintf("Table 3b. Breadth thresholds (%gth percentile of pooled pre-vaccination log2 IgG).", 100 * params$breadth_ref_q)))
+```
+
+## Figures: each score against the three antigens, and by arm
+
+Each figure has: (top) the distribution of the score by arm; (middle) the score against each
+antigen's **pre-vaccination** IgG; (bottom) the score against each antigen's **delivery** IgG.
+Lines are linear fits within arm.
+
+```{r fig-fun}
+fig_score <- function(df, sc, lab, extra = NULL) {
+  top <- ggplot(df, aes(.data[[sc]], fill = arm_name, colour = arm_name)) +
+    geom_density(alpha = .35, linewidth = .6) +
+    geom_rug(alpha = .35, linewidth = .3, show.legend = FALSE) +
+    scale_fill_manual(values = ARM_COL, name = "Arm") +
+    scale_colour_manual(values = ARM_COL, name = "Arm") +
+    labs(x = lab, y = "density", title = "Distribution by arm") + theme_bw(base_size = 10)
+  if (!is.null(extra)) top <- top | extra
+  mk <- function(vis, a) {
+    ggplot(df, aes(.data[[paste0(vis, "_", a)]], .data[[sc]], colour = arm_name)) +
+      geom_point(alpha = .55, size = 1.2) +
+      geom_smooth(method = "lm", se = FALSE, linewidth = .7) +
+      scale_colour_manual(values = ARM_COL, guide = "none") +
+      labs(x = sprintf("%s IgG, %s (log2)", a, if (vis == "pre") "pre-vaccination" else "delivery"),
+           y = if (a == DEF[1]) "score" else NULL) +
+      theme_bw(base_size = 9)
+  }
+  mid <- wrap_plots(lapply(DEF, function(a) mk("pre", a)), nrow = 1)
+  bot <- wrap_plots(lapply(DEF, function(a) mk("post", a)), nrow = 1)
+  (top / mid / bot) + plot_layout(heights = c(1.1, 1, 1), guides = "collect") +
+    plot_annotation(title = lab)
+}
+save_fig <- function(p, stem, w = 10, h = 9) {
+  ggsave(file.path(FIG, paste0(stem, ".png")), p, width = w, height = h, dpi = 200)
+  ggsave(file.path(FIG, paste0(stem, ".pdf")), p, width = w, height = h)
+  p
+}
+```
+
+```{r fig-A, fig.height=9, fig.cap="Figure 1. Score A (breadth). Top right: number of defining antigens above the pre-vaccination reference threshold, by arm."}
+cnt_plot <- ggplot(wide, aes(factor(breadth_count), fill = arm_name)) +
+  geom_bar(position = position_dodge(preserve = "single"), alpha = .8) +
+  scale_fill_manual(values = ARM_COL, guide = "none") +
+  labs(x = "antigens above reference (of 3)", y = "mothers", title = "Breadth count") +
+  theme_bw(base_size = 10)
+save_fig(fig_score(wide, "score_A", SCORE_LAB[["score_A"]], extra = cnt_plot), "C3_k01_fig1_score_A_breadth")
+```
+
+```{r fig-B, fig.height=9, fig.cap="Figure 2. Score B (mean log2 fold-change). Note the negative slope against pre-vaccination IgG in the middle row: mothers who start high rise less (baseline coupling / ceiling)."}
+save_fig(fig_score(wide, "score_B", SCORE_LAB[["score_B"]]) , "C3_k01_fig2_score_B_log2FC")
+```
+
+```{r fig-C, fig.height=9, fig.cap="Figure 3. Score C (PC1 composite)."}
+save_fig(fig_score(wide, "score_C", SCORE_LAB[["score_C"]]), "C3_k01_fig3_score_C_PC1")
+```
+
+```{r fig-scree, fig.height=3.2, fig.cap="Figure 4. Score C construction: scree plot and the PC1 / PC2 plane coloured by arm."}
+sc_df <- data.frame(PC = factor(seq_along(pca$sdev)), var = 100 * pca$sdev^2 / sum(pca$sdev^2))
+p1 <- ggplot(sc_df, aes(PC, var)) + geom_col(fill = "grey55") +
+  labs(y = "% variance") + theme_bw(base_size = 9)
+p2 <- ggplot(data.frame(PC1 = wide$score_C, PC2 = pca$x[, 2], arm = wide$arm_name),
+             aes(PC1, PC2, colour = arm)) + geom_point(alpha = .6) +
+  scale_colour_manual(values = ARM_COL) + theme_bw(base_size = 9)
+p1 | p2
+```
+
+```{r score-corr, results='asis'}
+cm <- round(cor(wide[, unname(SCORES)], method = "spearman"), 2)
+dimnames(cm) <- list(names(SCORES), names(SCORES))
+print(knitr::kable(cm, caption = "Table 4. Spearman correlation between the scores (all mothers). High correlation means the scores are largely redundant on this dataset; within-arm correlations are in Table 4b."))
+wc <- bind_rows(lapply(levels(wide$arm_name), function(a) {
+  m <- round(cor(wide[wide$arm_name == a, unname(SCORES)], method = "spearman"), 2)
+  data.frame(arm = a, pair = c("A~B", "A~C", "B~C"),
+             rho = c(m["score_A", "score_B"], m["score_A", "score_C"], m["score_B", "score_C"]))
+}))
+print(knitr::kable(wc, caption = "Table 4b. Within-arm Spearman correlations between scores."))
+```
+
+## Time check for Score B
+
+The sampling interval between pre-vaccination and delivery draws is not recorded directly; the
+closest measure is the **vaccination-to-delivery interval** (`vaccine_birth_interval_days`, `r sum(!is.na(clin$vaccine_birth_interval_days))` mothers).
+
+```{r time-check, results='asis'}
+tc <- wide %>% left_join(clin[, c("subject_accession", "vaccine_birth_interval_days")], by = "subject_accession") %>%
+  filter(!is.na(vaccine_birth_interval_days))
+tt <- bind_rows(lapply(levels(tc$arm_name), function(a) {
+  d <- tc[tc$arm_name == a, ]
+  bind_rows(lapply(c("score_A", "score_B", "score_C"), function(s) {
+    ct <- suppressWarnings(cor.test(d[[s]], d$vaccine_birth_interval_days, method = "spearman"))
+    data.frame(arm = a, score = s, n = nrow(d), rho = round(unname(ct$estimate), 3), p = signif(ct$p.value, 3))
+  }))
+}))
+print(knitr::kable(tt, caption = "Table 5. Spearman correlation of each score with vaccination-to-delivery interval (days), by arm."))
+```
+
+```{r fig-time, fig.height=3.4, fig.cap="Figure 5. Score B against the vaccination-to-delivery interval, by arm."}
+ggplot(tc, aes(vaccine_birth_interval_days, score_B, colour = arm_name)) +
+  geom_point(alpha = .6) + geom_smooth(method = "loess", se = TRUE, linewidth = .7) +
+  scale_colour_manual(values = ARM_COL, name = "Arm") +
+  labs(x = "vaccination-to-delivery interval (days)", y = "mean log2 fold-change") +
+  theme_bw(base_size = 10)
+```
+
+---
+
+# Part 2 — Step 2: foundations
+
+Problems in `C3_responder_phenotype_rev2` and how k01 handles them:
+
+| Issue (from the review of rev2) | k01 treatment |
+|---|---|
+| Blom ranks, PAM clustering and median imputation were done **before** cross-validation, leaking information into the folds | The serology matrix is kept on its raw log scale. Median imputation, constant-column removal and scaling are estimated **inside each training fold** only |
+| Elastic-net CV-AUC was read at `lambda.min` from the same folds that chose it (optimistic) | Penalty is chosen by an **inner** 5-fold CV on the training fold only, (`lambda.min` primary; the more conservative 1-SE rule is run as a sensitivity, Table 11); performance is scored on the held-out outer fold, so penalty selection never sees the data it is scored on. The whole outer CV is repeated `r params$cv_repeats` times with different splits |
+| High/Low dichotomy lost information | All models use the continuous scores; Score A also reported as a 0–3 count |
+| Clinical logistic screen returned NA p-values | Not needed (scores are continuous → `lm`); the patched `fit_one()` in `C3_responder_helpers.R` is still what runs |
+| BH in some tables, Bonferroni in others (Dimitri C65) | **BH throughout** this document (screen q-values, univariate serology q-values) |
+| `include_ipv` disagreed between code (TRUE) and notes ("out") | Resolved by parameter: `include_ipv = ` `r params$include_ipv` — IPV stays in the pool as its own antigen class. *Decision to confirm with co-authors* |
+| Parity coded `"NA"` was counted as "parous" in rev2's `prep_covariates` | Recoded to missing |
+| Clinical data cover ~75% of mothers | Clinical-containing models use the mothers with a clinical record (sporadic missing values median-imputed in-fold); a second run **without** clinical/timing blocks uses all mothers |
+| Predictor pool contained the defining antigens' own IgG/IgG1/IgG3 | Excluded (as rev2 S3). The defining antigens' **pre-vaccination total IgG** enters only as its own named *Baseline* block so the ceiling effect is visible rather than hidden |
+
+```{r data-audit}
+clin2 <- clin
+clin2$parity_chr <- as.character(clin2$parity)
+clin2$parous <- ifelse(clin2$parity_chr %in% c("NA", ""), NA, as.numeric(clin2$parity_chr != "0"))
+clin2$cesarean <- ifelse(is.na(clin2$delivery_mode), NA,
+                         as.numeric(grepl("aes|esar|section", as.character(clin2$delivery_mode), ignore.case = TRUE)))
+clin2$male <- ifelse(is.na(clin2$infant_sex), NA, as.numeric(as.character(clin2$infant_sex) == "Male"))
+
+TIMING_VARS   <- c("vaccine_birth_interval_days", "gestational_age_vaccination")
+CLINICAL_VARS <- c("maternal_age", "maternal_bmi", "maternal_Hb", "parous",
+                   "cesarean", "male", "birth_weight", "gestational_age_birth")
+
+dat <- wide %>% left_join(clin2[, c("subject_accession", TIMING_VARS, CLINICAL_VARS)],
+                          by = "subject_accession")
+dat$has_clin <- dat$subject_accession %in% clin2$subject_accession
+
+# pre-vaccination serology pool (raw log10; scaled inside folds). Exclusions per rev2 S3.
+excl <- build_predictor_exclusions(data_raw, strip_antigens = DEF,
+                                   strip_analytes = c("IgG", "IgG1", "IgG3"),
+                                   include_ipv = params$include_ipv)
+W <- build_maternal_serology_matrix(data_raw, V_FROM, exclude_feats = excl,
+                                    min_coverage = params$min_coverage, standardize = FALSE)
+sero_cols <- setdiff(names(W), "subject_accession")
+dat <- dat %>% left_join(W, by = "subject_accession")
+```
+
+```{r audit-tbl, results='asis'}
+aud <- data.frame(
+  quantity = c("Scored mothers", "  Tdap-IPV", "  TT", "With a clinical record", "  Tdap-IPV", "  TT",
+               "Pre-vaccination serology features in pool"),
+  n = c(nrow(dat), sum(dat$arm_name == "TdaP"), sum(dat$arm_name == "TT"),
+        sum(dat$has_clin), sum(dat$has_clin & dat$arm_name == "TdaP"),
+        sum(dat$has_clin & dat$arm_name == "TT"), length(sero_cols)))
+print(knitr::kable(aud, caption = "Table 6. Analysis sets."))
+mis <- data.frame(variable = c(TIMING_VARS, CLINICAL_VARS),
+  missing_pct_of_clinical_record_set = round(100 * sapply(c(TIMING_VARS, CLINICAL_VARS),
+      function(v) mean(is.na(dat[dat$has_clin, v]))), 1))
+print(knitr::kable(mis, caption = "Table 7. Missingness of clinical / timing covariates among mothers with a clinical record (median-imputed within folds)."))
+cg <- describe_predictor_pool(W)
+print(knitr::kable(cg, caption = "Table 8. Composition of the pre-vaccination serology block by antigen class."))
+```
+
+**Caveat on the Clinical block.** Birth weight, infant sex, delivery mode and gestational age at birth
+are known only at or after delivery and cannot cause the maternal response. They are kept so the
+block matches what was screened previously and what the co-authors asked about ("clinical variables"),
+but a large share attributed to them would be association, not driver.
+
+```{r engine}
+# ---- penalised regression with in-fold preprocessing ------------------------
+en_fit <- function(Xtr, ytr, alpha, inner_k, seed) {
+  Xtr <- as.matrix(Xtr)
+  med <- apply(Xtr, 2, function(v) { m <- median(v, na.rm = TRUE); if (is.finite(m)) m else 0 })
+  for (j in seq_len(ncol(Xtr))) Xtr[!is.finite(Xtr[, j]), j] <- med[j]
+  sdv  <- apply(Xtr, 2, sd); keep <- which(sdv > 1e-8)
+  if (!length(keep)) return(list(const = mean(ytr)))
+  mu <- colMeans(Xtr[, keep, drop = FALSE]); sg <- sdv[keep]
+  Z <- sweep(sweep(Xtr[, keep, drop = FALSE], 2, mu), 2, sg, "/")
+  dup <- ncol(Z) == 1; if (dup) Z <- cbind(Z, Z)
+  set.seed(seed)
+  fit <- glmnet::cv.glmnet(Z, ytr, alpha = alpha, nfolds = inner_k)
+  list(fit = fit, med = med, keep = keep, mu = mu, sg = sg, dup = dup, names = colnames(Xtr))
+}
+en_predict <- function(o, Xte, rule = "lambda.min") {
+  if (!is.null(o$const)) return(rep(o$const, nrow(Xte)))
+  Xte <- as.matrix(Xte)
+  for (j in seq_len(ncol(Xte))) Xte[!is.finite(Xte[, j]), j] <- o$med[j]
+  Z <- sweep(sweep(Xte[, o$keep, drop = FALSE], 2, o$mu), 2, o$sg, "/")
+  if (o$dup) Z <- cbind(Z, Z)
+  as.numeric(predict(o$fit, Z, s = rule))
+}
+
+# repeated outer-CV R2 for one predictor matrix (same fold ids for every subset)
+cv_r2 <- function(X, y, folds, alpha, inner_k, seed, rule = "lambda.min") {
+  vapply(seq_along(folds), function(r) {
+    f <- folds[[r]]; oof <- numeric(length(y))
+    for (k in sort(unique(f))) {
+      te <- f == k
+      o <- en_fit(X[!te, , drop = FALSE], y[!te], alpha, inner_k, seed + 1000 * r + k)
+      oof[te] <- en_predict(o, X[te, , drop = FALSE], rule)
+    }
+    1 - sum((y - oof)^2) / sum((y - mean(y))^2)
+  }, numeric(1))
+}
+
+# Shapley decomposition of the CV R2 across predictor blocks
+block_shapley <- function(blocks, y, R, K, alpha, inner_k, seed, rule = "lambda.min") {
+  nb <- length(blocks); n <- length(y)
+  set.seed(seed)
+  folds <- lapply(seq_len(R), function(r) sample(rep(seq_len(K), length.out = n)))
+  M <- 2^nb
+  v <- matrix(0, M, R)                              # row m+1 = subset with bitmask m; v(empty)=0
+  for (m in seq_len(M - 1)) {
+    idx <- which(bitwAnd(m, 2^(seq_len(nb) - 1)) > 0)
+    v[m + 1, ] <- cv_r2(do.call(cbind, blocks[idx]), y, folds, alpha, inner_k, seed, rule)
+  }
+  shap <- matrix(0, nb, R)
+  for (i in seq_len(nb)) {
+    bi <- 2^(i - 1)
+    for (m in 0:(M - 1)) {
+      if (bitwAnd(m, bi) > 0) next
+      s <- sum(bitwAnd(m, 2^(seq_len(nb) - 1)) > 0)
+      w <- factorial(s) * factorial(nb - s - 1) / factorial(nb)
+      shap[i, ] <- shap[i, ] + w * (v[m + bi + 1, ] - v[m + 1, ])
+    }
+  }
+  full <- M - 1
+  data.frame(block = names(blocks),
+             shapley   = rowMeans(shap),
+             shapley_sd = apply(shap, 1, sd),
+             alone     = sapply(seq_len(nb), function(i) mean(v[2^(i - 1) + 1, ])),
+             unique    = sapply(seq_len(nb), function(i) mean(v[full + 1, ] - v[full - 2^(i - 1) + 1, ])),
+             full_R2   = mean(v[full + 1, ]),
+             full_R2_sd = sd(v[full + 1, ]),
+             stringsAsFactors = FALSE)
+}
+
+make_blocks <- function(dd, with_clin, with_arm) {
+  B <- list()
+  if (with_arm) B$Arm <- matrix(as.numeric(dd$arm_name == "TdaP"), ncol = 1,
+                                dimnames = list(NULL, "arm_TdaP"))
+  if (with_clin) {
+    B$Timing   <- as.matrix(dd[, TIMING_VARS])
+    B$Clinical <- as.matrix(dd[, CLINICAL_VARS])
+  }
+  B$Baseline <- as.matrix(dd[, paste0("pre_", DEF)])
+  B$Serology <- as.matrix(dd[, sero_cols])
+  B
+}
+```
+
+---
+
+# Part 3 — Step 3: what drives each score?
+
+**Method.** For each score and each scope, five (pooled) or four (within-arm) predictor blocks:
+
+| Block | Contents |
+|---|---|
+| **Arm** | vaccine arm (pooled scope only) |
+| **Timing** | vaccination-to-delivery interval; gestational age at vaccination |
+| **Clinical** | maternal age, BMI, haemoglobin, parity, delivery mode, infant sex, birth weight, gestational age at birth |
+| **Baseline** | pre-vaccination total IgG of PT, FHA, PRN (log2) |
+| **Serology** | all other pre-vaccination analytes (FIM, TT, DT, IPV, and the non-IgG/IgG1/IgG3 analytes of PT/FHA/PRN: IgG2, IgG4, FcγR, ADCD, …) |
+
+Every subset of blocks is fitted by cross-validated elastic net (`r params$cv_repeats` repeats × `r params$cv_outer_k`-fold, penalty by inner CV on the training fold, `lambda.min`), giving a **cross-validated R²** per subset.
+The **Shapley value** of a block is its average marginal gain in CV-R² over all orderings of the blocks, so the block values **sum to the full-model CV-R²** and no block is favoured by entry order. `alone` is the CV-R² of the block by itself; `unique` is the loss when only that block is removed from the full model. CV-R² can be slightly negative (the model predicts worse than the mean); negative values are kept, not truncated.
+
+```{r run-shapley}
+cache_f <- file.path(OUT, "cache", "shapley_k01.rds")
+scopes <- list(TdaP = "TdaP", TT = "TT", Pooled = c("TdaP", "TT"))
+sets   <- c(clinical_set = TRUE, all_mothers = FALSE)       # with_clin flag
+
+if (params$use_cache && file.exists(cache_f)) {
+  shap_tbl <- readRDS(cache_f)
+} else {
+  res <- list(); t0 <- Sys.time()
+  for (rl in params$lambda_rules) for (sc in unname(SCORES)) for (scp in names(scopes)) for (st in names(sets)) {
+    d <- dat[dat$arm_name %in% scopes[[scp]], ]
+    wc <- sets[[st]]
+    if (wc) d <- d[d$has_clin, ]
+    y <- d[[sc]]
+    B <- make_blocks(d, with_clin = wc, with_arm = (scp == "Pooled"))
+    r <- block_shapley(B, y, params$cv_repeats, params$cv_outer_k, params$en_alpha,
+                       params$cv_inner_k, params$seed, rl)
+    r$rule <- rl; r$score <- sc; r$scope <- scp; r$set <- st; r$n <- length(y)
+    res[[paste(rl, sc, scp, st)]] <- r
+    message(sprintf("[%s] %s %s / %s / %s done", format(Sys.time() - t0, digits = 3), rl, sc, scp, st))
+  }
+  shap_tbl <- bind_rows(res)
+  saveRDS(shap_tbl, cache_f)
+}
+shap_tbl <- shap_tbl %>%
+  mutate(share_pct = ifelse(full_R2 > 0.02, 100 * shapley / full_R2, NA_real_),
+         score_key = names(SCORES)[match(score, SCORES)])
+write.csv(shap_tbl, file.path(OUT, "step3_block_shapley_all.csv"), row.names = FALSE)
+PRIMARY <- params$lambda_rules[1]
+shap_sens <- shap_tbl
+shap_tbl  <- shap_tbl %>% filter(rule == PRIMARY)
+```
+
+## Headline: full-model cross-validated R² and block contributions
+
+```{r shap-fig, fig.height=8.5, fig.cap="Figure 6. Cross-validated Shapley R² by block (bars sum to the full-model R²). Rows: scope. Columns: score. Error bars: SD across CV repeats. Solid = mothers with a clinical record (all blocks); the 'all mothers' version without Timing/Clinical is in Table 10."}
+pf <- shap_tbl %>% filter(set == "clinical_set") %>%
+  mutate(block = factor(block, levels = c("Arm", "Timing", "Clinical", "Baseline", "Serology")),
+         scope = factor(scope, levels = c("TdaP", "TT", "Pooled")),
+         score_key = factor(score_key, levels = names(SCORES)))
+BLK_COL <- c(Arm = "#7f7f7f", Timing = "#e6a100", Clinical = "#4c9f70",
+             Baseline = "#8c4fa3", Serology = "#1b5aa0")
+fl <- pf %>% distinct(scope, score_key, full_R2, n)
+ggplot(pf, aes(block, shapley, fill = block)) +
+  geom_hline(yintercept = 0, colour = "grey50") +
+  geom_col() + geom_errorbar(aes(ymin = shapley - shapley_sd, ymax = shapley + shapley_sd), width = .25) +
+  geom_text(data = fl, aes(x = Inf, y = Inf, label = sprintf("full R² = %.2f\nn = %d", full_R2, n)),
+            inherit.aes = FALSE, hjust = 1.05, vjust = 1.2, size = 3) +
+  facet_grid(scope ~ score_key, scales = "free_y") +
+  scale_fill_manual(values = BLK_COL, guide = "none") +
+  labs(x = NULL, y = "Shapley share of cross-validated R²") +
+  theme_bw(base_size = 10) + theme(axis.text.x = element_text(angle = 40, hjust = 1))
+ggsave(file.path(FIG, "C3_k01_fig6_variance_blocks.png"), width = 10, height = 8.5, dpi = 200)
+ggsave(file.path(FIG, "C3_k01_fig6_variance_blocks.pdf"), width = 10, height = 8.5)
+```
+
+```{r shap-tbl, results='asis'}
+show <- shap_tbl %>% filter(set == "clinical_set") %>%
+  transmute(score = score_key, scope, n, block,
+            shapley = round(shapley, 3), sd = round(shapley_sd, 3),
+            share_pct = round(share_pct, 0), alone = round(alone, 3),
+            unique = round(unique, 3), full_R2 = round(full_R2, 3)) %>%
+  arrange(score, scope, desc(shapley))
+print(knitr::kable(show, row.names = FALSE,
+  caption = "Table 9. Block contributions to each score, mothers with a clinical record. share_pct = Shapley / full R² (shown only when full R² > 0.02)."))
+show2 <- shap_tbl %>% filter(set == "all_mothers") %>%
+  transmute(score = score_key, scope, n, block, shapley = round(shapley, 3),
+            share_pct = round(share_pct, 0), alone = round(alone, 3), full_R2 = round(full_R2, 3)) %>%
+  arrange(score, scope, desc(shapley))
+print(knitr::kable(show2, row.names = FALSE,
+  caption = "Table 10. Same decomposition on ALL scored mothers, using only Arm / Baseline / Serology blocks (no clinical or timing data needed)."))
+```
+
+```{r shap-sens, results='asis'}
+sens <- shap_sens %>% distinct(rule, score, scope, set, n, full_R2) %>%
+  filter(set == "clinical_set") %>%
+  mutate(score = names(SCORES)[match(score, SCORES)], full_R2 = round(full_R2, 3)) %>%
+  tidyr::pivot_wider(names_from = rule, values_from = full_R2)
+print(knitr::kable(sens, caption = "Table 11. Full-model cross-validated R2 under the primary penalty rule (lambda.min) and the conservative 1-SE rule. A large gap means the signal is real but modest enough that heavy shrinkage erases it."))
+```
+
+---
+
+# Part 4 — Appendix: individual model output
+
+Everything here is also written to `output/C3_k01/` as CSV. Predictors are standardised, so
+elastic-net coefficients are comparable within a model.
+
+## 4a. Univariate rankings (Spearman, BH within each model)
+
+```{r univ}
+univ_one <- function(d, sc, blocks) {
+  rows <- lapply(names(blocks), function(b) {
+    M <- blocks[[b]]
+    bind_rows(lapply(colnames(M), function(v) {
+      ok <- is.finite(M[, v]) & is.finite(d[[sc]])
+      if (sum(ok) < 10 || sd(M[ok, v]) == 0) return(NULL)
+      ct <- suppressWarnings(cor.test(M[ok, v], d[[sc]][ok], method = "spearman"))
+      data.frame(block = b, predictor = v, n = sum(ok), rho = unname(ct$estimate), p = ct$p.value)
+    }))
+  })
+  out <- bind_rows(rows)
+  out$q_BH <- p.adjust(out$p, method = "BH")
+  out[order(out$p), ]
+}
+univ_all <- list()
+for (sc in unname(SCORES)) for (scp in names(scopes)) {
+  d <- dat[dat$arm_name %in% scopes[[scp]], ]
+  B <- make_blocks(d, with_clin = TRUE, with_arm = (scp == "Pooled"))
+  u <- univ_one(d, sc, B); u$score <- sc; u$scope <- scp
+  univ_all[[paste(sc, scp)]] <- u
+}
+univ_all <- bind_rows(univ_all)
+write.csv(univ_all, file.path(OUT, "step4_univariate_spearman.csv"), row.names = FALSE)
+```
+
+```{r univ-show, results='asis'}
+for (sc in unname(SCORES)) for (scp in names(scopes)) {
+  u <- univ_all %>% filter(score == sc, scope == scp) %>% head(12) %>%
+    mutate(rho = round(rho, 3), p = signif(p, 3), q_BH = signif(q_BH, 3)) %>%
+    select(block, predictor, n, rho, p, q_BH)
+  print(knitr::kable(u, row.names = FALSE,
+    caption = sprintf("Top 12 univariate predictors — %s — %s", SCORE_LAB[[sc]], scp)))
+}
+```
+
+## 4b. Clinical covariate screens (`lm`, BH q across covariates)
+
+Run within each arm (a pooled screen would just re-discover arm).
+
+```{r clin-screen, results='asis'}
+covariates_named_list <- list(
+  "Interval: vaccination to delivery (days)" = "vaccine_birth_interval_days",
+  "Gestational age at vaccination"           = "gestational_age_vaccination",
+  "Maternal age"                             = "maternal_age",
+  "Maternal BMI"                             = "maternal_bmi",
+  "Maternal haemoglobin"                     = "maternal_Hb",
+  "Parity"                                   = "parity_f",
+  "Delivery mode"                            = "delivery_f",
+  "Infant sex"                               = "sex_f",
+  "Birth weight"                             = "birth_weight",
+  "Gestational age at birth"                 = "gestational_age_birth")
+cat_vars_k <- c("parity_f", "delivery_f", "sex_f")
+dat$parity_f   <- factor(ifelse(dat$parous == 1, "parous", "nulliparous"))
+dat$delivery_f <- factor(ifelse(dat$cesarean == 1, "cesarean", "vaginal"))
+dat$sex_f      <- factor(ifelse(dat$male == 1, "male", "female"))
+for (v in setdiff(unname(unlist(covariates_named_list)), cat_vars_k))
+  dat[[paste0(v, "_T")]] <- make_tertile(dat[[v]])
+
+screens <- list(); scr_rows <- list()
+for (sc in unname(SCORES)) for (a in c("TdaP", "TT")) {
+  d <- dat[dat$arm_name == a & dat$has_clin, ]; d$score <- d[[sc]]
+  s <- run_clinical_screen(d, "score", covariates_named_list, cat_vars_k,
+                           mode = "lm", alpha = params$alpha, select_on = "q")
+  screens[[paste(sc, a)]] <- s
+  tb <- s$univ_table; tb$score <- sc; tb$arm <- a
+  scr_rows[[paste(sc, a)]] <- tb
+  print(knitr::kable(
+    transmute(tb, Covariate = Label, Form, n, adj_R2 = round(adj_R2, 3),
+              p = signif(p_model, 3), q_BH = signif(q_model, 3)),
+    caption = sprintf("Clinical screen — %s — %s. %s", SCORE_LAB[[sc]], a,
+      if (length(s$selected)) paste("Selected (q <", params$alpha, "):", paste(names(s$selected), collapse = "; "))
+      else "No covariate reached BH q < 0.05.")))
+}
+write.csv(bind_rows(scr_rows), file.path(OUT, "step4_clinical_screen.csv"), row.names = FALSE)
+saveRDS(screens, file.path(OUT, "step4_clinical_screen_objects.rds"))
+```
+
+## 4c. Full elastic-net models (all blocks, primary penalty)
+
+These are fitted once on all rows of each scope for **description** (in-sample; the honest
+performance figure is the cross-validated R² in Part 3).
+
+```{r full-en, results='asis'}
+full_fits <- list(); coef_rows <- list()
+for (sc in unname(SCORES)) for (scp in names(scopes)) {
+  d <- dat[dat$arm_name %in% scopes[[scp]] & dat$has_clin, ]
+  B <- make_blocks(d, with_clin = TRUE, with_arm = (scp == "Pooled"))
+  X <- do.call(cbind, lapply(names(B), function(b) { m <- B[[b]]; colnames(m) <- paste0(b, "::", colnames(m)); m }))
+  o <- en_fit(X, d[[sc]], params$en_alpha, params$cv_inner_k, params$seed)
+  full_fits[[paste(sc, scp)]] <- o
+  if (!is.null(o$const)) next
+  co <- as.matrix(coef(o$fit$glmnet.fit, s = o$fit[[PRIMARY]]))[-1, 1]
+  co <- co[seq_along(o$keep)]
+  tb <- data.frame(term = colnames(X)[o$keep][match(seq_along(co), seq_along(co))], coef_std = co,
+                   stringsAsFactors = FALSE)
+  if (o$dup) tb <- tb[1, , drop = FALSE]
+  tb <- tb[tb$coef_std != 0, , drop = FALSE]
+  if (!nrow(tb)) { cat(sprintf("\n*%s — %s: the penalty removed every predictor (intercept-only model): nothing is predictable beyond the mean.*\n\n", SCORE_LAB[[sc]], scp)); next }
+  tb$block <- sub("::.*$", "", tb$term); tb$predictor <- sub("^.*::", "", tb$term)
+  tb$score <- sc; tb$scope <- scp
+  tb <- tb[order(-abs(tb$coef_std)), ]
+  coef_rows[[paste(sc, scp)]] <- tb
+  print(knitr::kable(transmute(head(tb, 15), block, predictor, coef_std = round(coef_std, 4)),
+        row.names = FALSE,
+        caption = sprintf("Elastic net — %s — %s (n = %d rows; %d non-zero predictors; top 15)",
+                          SCORE_LAB[[sc]], scp, nrow(d), nrow(tb))))
+  if (scp != "Pooled") {
+    bm <- tb %>% group_by(block) %>% summarise(abs_mass = sum(abs(coef_std)), .groups = "drop") %>%
+      mutate(pct_mass = round(100 * abs_mass / sum(abs_mass), 0)) %>% select(block, pct_mass)
+    print(knitr::kable(bm, caption = "  … share of absolute coefficient mass by block"))
+  }
+}
+coef_all <- bind_rows(coef_rows)
+write.csv(coef_all, file.path(OUT, "step4_elastic_net_coefficients.csv"), row.names = FALSE)
+saveRDS(full_fits, file.path(OUT, "step4_elastic_net_objects.rds"))
+write.csv(dat[, c("subject_accession", "arm_name", "breadth_count", unname(SCORES),
+                  paste0("pre_", DEF), paste0("post_", DEF), paste0("fc_", DEF))],
+          file.path(OUT, "step1_scores_per_mother.csv"), row.names = FALSE)
+```
+
+---
+
+# Reproducibility
+
+```{r session}
+sessionInfo()
+```

@@ -1,0 +1,463 @@
+---
+title: "Maternal Pertussis Response and Pre-Vaccination Status: Five Continuous Scores, Tests of Association and What Survives Penalisation"
+subtitle: |
+  Report on the five continuous scores (A–E) from the C3 responder-phenotype refactor,
+  with the cross-validation results, the rationale for each score and a
+  concordance statement against the responder analysis in the manuscript.
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    df_print: kable
+    theme: readable
+    code_folding: hide
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, echo = TRUE, fig.width = 10, dpi = 110)
+```
+
+```{r bootstrap}
+library(here); library(dplyr); library(tidyr); library(ggplot2); library(patchwork)
+select <- dplyr::select; filter <- dplyr::filter; mutate <- dplyr::mutate
+source(here("R/shared_utils.R"))
+
+OUT <- here("output/C3_k02"); FIG <- here("figures")
+ARM_COL <- c(TdaP = "#1b5aa0", TT = "#c0297a")
+DEF <- c("PT", "FHA", "PRN")
+SC  <- c(A = "score_A", B = "score_B", C = "score_C", D = "score_D", E = "score_E")
+SC_NAME <- c(A = "A  Breadth (percentile)", B = "B  log2 fold-change", C = "C  PC1 composite",
+             D = "D  4-fold-rise breadth", E = "E  Pre-vaccination level")
+
+sc   <- read.csv(file.path(OUT, "step1_scores_per_mother.csv"), stringsAsFactors = FALSE)
+sc$arm_name <- factor(sc$arm_name, levels = c("TdaP", "TT"))
+shap <- read.csv(file.path(OUT, "step3_block_shapley_all.csv"), stringsAsFactors = FALSE)
+univ <- read.csv(file.path(OUT, "step4_univariate_spearman.csv"), stringsAsFactors = FALSE)
+clsc <- read.csv(file.path(OUT, "step4_clinical_screen.csv"), stringsAsFactors = FALSE)
+pool <- read.csv(file.path(OUT, "step3b_E_serology_pools.csv"), stringsAsFactors = FALSE)
+old  <- read.csv(file.path(OUT, "manuscript_class_rebuilt.csv"), stringsAsFactors = FALSE)
+key  <- function(x) { k <- names(SC)[match(x, SC)]; k[x == "score_Badj"] <- "B-adj"; k }
+shap$key <- key(shap$score); univ$key <- key(univ$score); clsc$key <- key(clsc$score)
+fig  <- function(f) knitr::include_graphics(file.path(FIG, f))
+nT <- sum(sc$arm_name == "TdaP"); nC <- sum(sc$arm_name == "TT")
+```
+
+# 1. Bottom line
+
+**Question.** What shapes a mother's pertussis antibody response to vaccination in pregnancy, and what
+shapes the antibody she already has before vaccination? The manuscript answered this with a single
+High/Low "responder" label. Here the label is replaced by **five continuous scores**, each with a stated
+rationale, and each is tested with cross-validated, penalised models in which every preprocessing step
+happens inside the folds.
+
+**Scored set:** `r nrow(sc)` mothers with PT, FHA and PRN IgG at both the pre-vaccination (early pregnancy)
+and delivery draws: Tdap-IPV `r nT`, tetanus-toxoid (TT) `r nC`. The TT arm received no pertussis antigen and
+serves as a **negative control** for the response scores.
+
+| Score | Question it answers | Main finding (Tdap-IPV, primary) | Survives the conservative 1-SE penalty? |
+|---|---|---|---|
+| **A** Breadth (percentile) | Does delivery IgG exceed the pre-vaccination population range, for how many antigens? | Nothing predicts it within arm (R² ≈ −0.04). 82% of Tdap-IPV mothers sit at the ceiling | **No** (nothing to survive) |
+| **B** Mean log2 fold-change | How big is the rise from the mother's own baseline? | R² 0.13 (0.17 on all 130 mothers); entirely her own starting level: higher start, smaller rise | **Largely no**: 0.17 on all mothers falls to 0.02; the baseline effect is not robust to heavy shrinkage |
+| **C** PC1 composite | One number combining delivery level and rise | Nothing predicts it (R² ≈ −0.07) | **No** |
+| **D** ≥4-fold rise per antigen (0–3) | How many antigens show a conventional "responder" rise? | R² 0.08 (0.06 all mothers); starting level only | **No** (0.06 falls to −0.02) |
+| **E** Pre-vaccination level | What shapes pertussis immunity *before* vaccination? | Modest, only from other pre-vaccination serology: 0.25 with all non-defining features, **0.06–0.09** once PT/FHA/PRN features are removed (essentially FIM IgG) | **Mostly no**: 0.01 (Tdap-IPV) and −0.01 (TT) without PT/FHA/PRN features |
+
+Four statements carry the report:
+
+1. **Arm explains most of every response score** (56–80% pooled). Within Tdap-IPV, **clinical and timing
+   variables explain nothing** for any of A–E: no covariate reaches BH q < 0.05 (smallest q 0.58).
+2. **The only thing that predicts how strongly a mother responds is her own starting level**, and in
+   the direction of a ceiling effect / regression to the mean. Removing it (B-adjusted) leaves nothing
+   predictable.
+3. **Pre-vaccination status (E) is a different question and is cleaner.** Arm is irrelevant to E (a randomisation
+   check that passes). Its modest predictability falls by about two-thirds when same-antigen features are removed,
+   and what remains is one analyte, FIM IgG. Non-pertussis serology (TT/DT/IPV) predicts nothing, so there is
+   **no general "antibody-responsiveness" factor**.
+4. **Relative to the manuscript**, the arm-dominance and null-clinical findings are *concordant*; the reading that
+   responder status was "partly pre-existing" and reflects "coordinated, panel-wide breadth" is *not supported*
+   in the form stated (Section 8).
+
+*All R² values are cross-validated; R² ≈ 0 or below means "no better than guessing the average".*
+
+# 2. Scores and the reasoning behind each
+
+All antibody values are **log2** IgG, so one unit is a doubling and a fold-change is `2^x`. The three
+**defining antigens** are PT, FHA and PRN total IgG.
+
+| Score | Definition | Why try it |
+|---|---|---|
+| **A — Breadth** | Per antigen, percentile of the mother's *delivery* IgG within the pooled *pre-vaccination* distribution; averaged over the three antigens (0–1). Headline count: antigens above the 75th percentile (0–3) | Answers the co-authors' "breadth" question and Anja's "why use pre *and* post, not post alone?": A is post-vaccination only (pre-vaccination data only set the reference). Risk: saturates in vaccinated mothers |
+| **B — Magnitude of change** | Mean over PT/FHA/PRN of log2(delivery) − log2(pre-vaccination): a true log2 fold-change | The "magnitude / change from baseline" score requested; replaces the earlier z-score contrast. Time is handled as a covariate (Timing block, Figure 7) |
+| **C — Composite** | First principal component of six standardised variables (delivery log2 IgG ×3, log2 fold-change ×3), signed so higher = larger response | The requested composite; tests whether a single latent "responder" axis behaves differently from A or B |
+| **D — 4-fold breadth** | Number of PT/FHA/PRN with delivery IgG ≥ 4-fold (log2 FC ≥ 2) above the mother's *own* pre-vaccination IgG (0–3) | Fixes A's ceiling: tied to the mother's own baseline and a conventional responder threshold, so it keeps spread within Tdap-IPV |
+| **E — Pre-vaccination level** | Mean log2 IgG of PT/FHA/PRN at the pre-vaccination draw only | A *different question*: what shapes maternal pertussis immunity before any vaccine effect? Avoids the baseline-coupling that affects B and D, and arm should explain ≈ 0 of it |
+| *B-adj* (sensitivity) | Residual of B after regressing on mean baseline IgG (arm-specific slopes) | Removes the "high start → small rise" coupling to see whether anything else drives the response |
+
+```{r tab-scores}
+summ <- bind_rows(lapply(names(SC), function(k) {
+  s <- SC[[k]]
+  y <- sc[[s]]; a <- as.integer(sc$arm_name == "TdaP")
+  r <- rank(y); n1 <- sum(a); n0 <- sum(1 - a)
+  auc <- (sum(r[a == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+  sc %>% group_by(arm_name) %>%
+    summarise(median = median(.data[[s]]), q1 = quantile(.data[[s]], .25), q3 = quantile(.data[[s]], .75), .groups = "drop") %>%
+    mutate(score = k, arm_AUC = auc)
+})) %>% mutate(across(c(median, q1, q3, arm_AUC), ~ round(.x, 2)))
+knitr::kable(summ[, c("score", "arm_name", "median", "q1", "q3", "arm_AUC")],
+  caption = "Table 1. Median (IQR) of each score by arm. arm_AUC: how well the score alone separates Tdap-IPV from TT (0.5 = not at all; 1 = perfectly). For A–D the pooled score is largely a proxy for arm; for E it is not.")
+```
+
+```{r tab-D}
+bd <- sc %>% count(arm_name, score_D) %>% group_by(arm_name) %>% mutate(pct = round(100 * n / sum(n), 1))
+knitr::kable(bd, caption = "Table 2. Score D: antigens (of 3) with a ≥4-fold rise, by arm. In TT, D is almost constant, so TT results for D are uninformative rather than negative.")
+```
+
+## Figures: each score against the three antigens, and by arm
+
+Each figure shows (top) the score distribution by arm, (middle) the score against each antigen's
+**pre-vaccination** IgG, (bottom) the score against each antigen's **delivery** IgG. Lines are linear fits within arm.
+
+### Figure 1. Score A: breadth
+```{r f1, out.width="100%"}
+fig("C3_k02_fig1_score_A_breadth.png")
+```
+
+### Figure 2. Score B: log2 fold-change
+Note the negative slope against pre-vaccination IgG in the middle row: mothers who start high rise less.
+```{r f2, out.width="100%"}
+fig("C3_k02_fig2_score_B_log2FC.png")
+```
+
+### Figure 3. Score C: PC1 composite
+```{r f3, out.width="100%"}
+fig("C3_k02_fig3_score_C_PC1.png")
+```
+
+### Figure 4. Score D: antigens with a ≥4-fold rise
+```{r f4, out.width="100%"}
+fig("C3_k02_fig4_score_D_4fold.png")
+```
+
+### Figure 5. Score E: pre-vaccination level
+The two arms should overlap, since neither is vaccinated at this draw. The bottom row shows how pre-vaccination
+status carries into delivery IgG.
+```{r f5, out.width="100%"}
+fig("C3_k02_fig5_score_E_prevacc.png")
+```
+
+### Figure 6. Score C construction
+
+```{r f6, fig.height=3.2}
+pc_vars <- c(paste0("post_", DEF), paste0("fc_", DEF))
+pca <- prcomp(sc[, pc_vars], center = TRUE, scale. = TRUE)
+pc1 <- pca$x[, 1]; if (cor(pc1, sc$score_C) < 0) pc1 <- -pc1
+scree <- data.frame(PC = factor(seq_along(pca$sdev)), var = 100 * pca$sdev^2 / sum(pca$sdev^2))
+p1 <- ggplot(scree, aes(PC, var)) + geom_col(fill = "grey55") + labs(y = "% variance") + theme_bw(base_size = 9)
+p2 <- ggplot(data.frame(PC1 = sc$score_C, PC2 = pca$x[, 2] * sign(cor(pc1, pca$x[, 1])), arm = sc$arm_name),
+             aes(PC1, PC2, colour = arm)) + geom_point(alpha = .6) +
+  scale_colour_manual(values = ARM_COL) + theme_bw(base_size = 9)
+p1 | p2
+```
+
+```{r tab-pca}
+ld <- as.data.frame(round(pca$rotation[, 1:2] * ifelse(cor(pc1, pca$x[, 1]) < 0, -1, 1), 3))
+ld$variable <- rownames(ld)
+knitr::kable(ld[, c("variable", "PC1", "PC2")], row.names = FALSE,
+  caption = sprintf("Table 3. PCA loadings for Score C. PC1 explains %.1f%% of the variance.", 100 * summary(pca)$importance[2, 1]))
+```
+
+```{r tab-corr}
+cm <- round(cor(sc[, unname(SC)], method = "spearman"), 2); dimnames(cm) <- list(names(SC), names(SC))
+knitr::kable(cm, caption = "Table 4. Spearman correlation between the scores (all mothers). High values reflect that all response scores track arm.")
+wc <- bind_rows(lapply(levels(sc$arm_name), function(a) {
+  m <- round(cor(sc[sc$arm_name == a, unname(SC)], method = "spearman"), 2)
+  data.frame(arm = a, pair = c("A~B", "A~C", "B~C", "B~D", "A~D", "D~E", "B~E"),
+             rho = c(m["score_A", "score_B"], m["score_A", "score_C"], m["score_B", "score_C"],
+                     m["score_B", "score_D"], m["score_A", "score_D"], m["score_D", "score_E"], m["score_B", "score_E"]))
+}))
+knitr::kable(wc, caption = "Table 4b. Within-arm Spearman correlations between scores. Within arm the response scores are less redundant than pooled.")
+```
+
+### Figure 7. Time check for Score B
+```{r f7, fig.height=3.4}
+.e <- new.env(); load(shared_utils("data/clin_assess.RData"), envir = .e)
+clin <- as.data.frame(.e$clin_assess)
+tc <- sc %>% left_join(clin[, c("subject_accession", "vaccine_birth_interval_days")], by = "subject_accession") %>%
+  filter(!is.na(vaccine_birth_interval_days))
+ggplot(tc, aes(vaccine_birth_interval_days, score_B, colour = arm_name)) +
+  geom_point(alpha = .6) + geom_smooth(method = "loess", se = TRUE, linewidth = .7) +
+  scale_colour_manual(values = ARM_COL, name = "Arm") +
+  labs(x = "vaccination-to-delivery interval (days)", y = "mean log2 fold-change") + theme_bw(base_size = 10)
+```
+
+```{r tab-time}
+tt <- bind_rows(lapply(levels(tc$arm_name), function(a) {
+  d <- tc[tc$arm_name == a, ]
+  bind_rows(lapply(names(SC), function(k) {
+    ct <- suppressWarnings(cor.test(d[[SC[[k]]]], d$vaccine_birth_interval_days, method = "spearman"))
+    data.frame(arm = a, score = k, n = nrow(d), rho = round(unname(ct$estimate), 3), p = signif(ct$p.value, 3))
+  }))
+}))
+knitr::kable(tt, caption = "Table 5. Spearman correlation of each score with the vaccination-to-delivery interval (days).")
+```
+
+# 3. How the scores were tested
+
+| Element | Choice | Reason |
+|---|---|---|
+| Analysis scopes | **Tdap-IPV** (primary), **TT** (negative control), **pooled** with an Arm block | Arm is a proxy for vaccine exposure; within-arm models ask what varies *between mothers who got the same vaccine* |
+| Model | Elastic net (α = 0.5), standardisation and median imputation **inside** each training fold | Removes the leakage in earlier pipelines that standardised before cross-validation |
+| Cross-validation | 4 repeats × 5 outer folds; penalty chosen by 5-fold inner CV on the training fold only; identical fold ids across all predictor subsets | Honest out-of-sample R² |
+| Penalty rules | **`lambda.min`** (primary) and **1-SE** (conservative sensitivity) | A signal that disappears under 1-SE is real but fragile; that is what "survives the penalty" means in this report |
+| Predictor blocks | **Arm** (pooled only), **Timing** (vaccination-to-delivery interval, gestational age at vaccination), **Clinical** (maternal age, BMI, haemoglobin, parity, delivery mode, infant sex, birth weight, gestational age at birth), **Baseline** (pre-vaccination PT/FHA/PRN IgG; *absent for E*), **Serology** (all other pre-vaccination analytes, excluding PT/FHA/PRN total IgG, IgG1, IgG3) | Maps onto the co-authors' question: clinical variables, or pre-vaccination serology? |
+| Variance partition | Block-wise **Shapley decomposition of the cross-validated R²**; block values sum to the full-model R². Negative values are kept | No block is favoured by entry order |
+| Multiplicity | Benjamini-Hochberg throughout, within each model | One method used everywhere |
+| Two sets | *Clinical-record set* (Tdap-IPV 97, TT 114; all blocks) and *all mothers* (Arm/Baseline/Serology only; 130 / 153) | Clinical data are available for about 75% of mothers; the all-mothers set has more power for serology questions |
+
+Birth weight, infant sex, delivery mode and gestational age at birth cannot cause either the
+pre-vaccination or delivery antibody level; they are retained only for comparability with earlier screens.
+
+# 4. Results: how much of each score can be predicted?
+
+```{r tab-full}
+full <- shap %>% distinct(rule, key, scope, set, n, full_R2) %>%
+  mutate(set = ifelse(set == "clinical_set", "clinical-record set", "all mothers")) %>%
+  pivot_wider(names_from = rule, values_from = full_R2) %>%
+  mutate(across(c(lambda.min, lambda.1se), ~ round(.x, 3))) %>%
+  arrange(factor(scope, c("TdaP", "TT", "Pooled")), set, key)
+names(full)[names(full) == "key"] <- "score"
+knitr::kable(full, caption = "Table 6. Full-model cross-validated R² by score, scope and set, under the primary (`lambda.min`) and conservative (`lambda.1se`) penalty rules. Pooled values for A–D are dominated by the Arm block.")
+```
+
+### Figure 8. Which block carries the R²
+Bars sum to the full-model R² (clinical-record sets, primary penalty). Error bars: SD across CV repeats.
+```{r f8, out.width="100%"}
+fig("C3_k02_fig6_variance_blocks.png")
+```
+
+```{r tab-blocks}
+blk <- shap %>% filter(rule == "lambda.min", set == "clinical_set") %>%
+  transmute(score = key, scope, n, block, shapley = round(shapley, 3), sd = round(shapley_sd, 3),
+            alone = round(alone, 3), unique = round(unique, 3), full_R2 = round(full_R2, 3)) %>%
+  arrange(score, factor(scope, c("TdaP", "TT", "Pooled")), desc(shapley))
+knitr::kable(blk, row.names = FALSE,
+  caption = "Table 7. Block contributions, clinical-record sets, primary penalty. `alone` = CV-R² of the block by itself; `unique` = loss when only that block is removed.")
+blk2 <- shap %>% filter(rule == "lambda.min", set == "all_mothers") %>%
+  transmute(score = key, scope, n, block, shapley = round(shapley, 3), alone = round(alone, 3), full_R2 = round(full_R2, 3)) %>%
+  arrange(score, factor(scope, c("TdaP", "TT", "Pooled")), desc(shapley))
+knitr::kable(blk2, row.names = FALSE,
+  caption = "Table 8. Same decomposition on all scored mothers (Arm / Baseline / Serology only).")
+```
+
+## What each score showed
+
+**Score A.** Arm explains 56% of A pooled. Within Tdap-IPV nothing predicts it (clinical-set R² −0.04) because
+107 of 130 mothers are at 3/3: there is little left to explain. In TT, A is explained by the mother's own baseline
+(R² 0.62), which is not a vaccine effect.
+
+**Score B.** Arm explains 71% pooled. Within Tdap-IPV, CV-R² is 0.13 on the clinical-record set (0.17 on all 130 mothers),
+carried by the Baseline block (Shapley 0.185). Spearman ρ between baseline and B: PT −0.57, FHA −0.53, PRN −0.34.
+In TT the R² is −0.01 (negative control behaves as it should).
+
+**Score C.** Arm explains 73% pooled; within Tdap-IPV R² ≈ −0.07. The composite adds no information over B.
+
+**Score D.** Arm explains 80% pooled. Within Tdap-IPV, 85/130 respond to all three antigens, 30 to two, 8 to one,
+7 to none, so D keeps spread where A does not. R² is 0.08 (clinical-record set; 0.06 all mothers), again from baseline
+only (ρ FHA −0.45, PT −0.44, PRN −0.29).
+
+**Score E.** The Arm block contributes −0.004 (medians 3.30 vs 3.22 log2 units): the arms are equal before vaccination.
+The Serology block is the only positive contributor (Part 6).
+
+```{r tab-baseline-rho}
+bl <- univ %>% filter(block == "Baseline", scope == "TdaP", key %in% c("A", "B", "C", "D")) %>%
+  transmute(score = key, predictor, n, rho = round(rho, 2), q_BH = signif(q_BH, 2)) %>%
+  arrange(score, predictor)
+knitr::kable(bl, row.names = FALSE,
+  caption = "Table 9. Univariate Spearman association of each response score with the mother's own pre-vaccination level, within Tdap-IPV (BH q). Positive for A (a population-reference artefact of percentile scoring); negative for B and D (higher start, smaller rise).")
+```
+
+# 5. Tests of association
+
+## 5a. Univariate rankings
+
+```{r tab-univ}
+tp <- univ %>% filter(scope %in% c("TdaP", "TT")) %>%
+  group_by(key, scope) %>% slice_min(p, n = 4, with_ties = FALSE) %>% ungroup() %>%
+  transmute(score = key, scope, block, predictor, n, rho = round(rho, 2), p = signif(p, 2), q_BH = signif(q_BH, 2)) %>%
+  arrange(score, scope, p)
+knitr::kable(tp, row.names = FALSE,
+  caption = "Table 10. Four strongest univariate predictors of each score within each arm (Spearman; BH q within each model). Full lists: step4_univariate_spearman.csv.")
+```
+
+## 5b. Clinical and timing covariates
+
+```{r tab-clin}
+cl <- clsc %>% filter(arm == "TdaP") %>% group_by(key) %>%
+  summarise(covariates = n_distinct(Variable), min_q_BH = round(min(q_model, na.rm = TRUE), 2),
+            max_R2 = round(max(R2, na.rm = TRUE), 3), .groups = "drop") %>%
+  rename(score = key)
+knitr::kable(cl, caption = "Table 11. Clinical screens within Tdap-IPV (one `lm` per covariate and form; BH across covariates). No score has a covariate with q < 0.05.")
+cl2 <- clsc %>% filter(q_model < 0.10, !is.na(q_model)) %>%
+  transmute(score = key, arm, covariate = Label, form = Form, n, R2 = round(R2, 3), q_BH = round(q_model, 3))
+knitr::kable(cl2, row.names = FALSE,
+  caption = "Table 12. Every clinical association with BH q < 0.10 in any arm. The TT breadth association (A) reflects the mother's own baseline; the TT maternal-age association with E is not significant (q = 0.078).")
+```
+
+# 6. Score E in detail: does pre-vaccination status survive stripping out same-antigen features?
+
+The Serology block that predicts E contains other analytes of the *same* antigens (PT/FHA/PRN IgG2, IgG4, FcγR,
+ADCD), measured on the same beads. Their association with E could be technical or purely antigen-specific. Two
+stricter pools test this:
+
+* **No PT/FHA/PRN**: every PT, FHA and PRN feature removed, leaving FIM, TT, DT and IPV (28 features).
+* **Non-pertussis only**: TT, DT and IPV features only.
+
+### Figure 9. Score E: Serology-block Shapley R² by predictor pool
+```{r f9, out.width="100%"}
+fig("C3_k02_fig9_E_serology_pools.png")
+```
+
+```{r tab-pools}
+ps <- pool %>% filter(block == "Serology") %>%
+  transmute(rule, set = ifelse(set == "all_mothers", "all mothers", "clinical-record set"), scope, pool, n,
+            serology_shapley = round(shapley, 3), sd = round(shapley_sd, 3)) %>%
+  pivot_wider(names_from = rule, values_from = c(serology_shapley, sd)) %>%
+  mutate(pool = factor(pool, c("Full", "No PT/FHA/PRN", "Non-pertussis only")),
+         scope = factor(scope, c("TdaP", "TT", "Pooled"))) %>%
+  arrange(set, scope, pool) %>%
+  select(set, scope, pool, n, `lambda.min` = serology_shapley_lambda.min, `lambda.1se` = serology_shapley_lambda.1se)
+knitr::kable(ps, caption = "Table 13. Score E: Shapley R² of the Serology block by pool and penalty rule.")
+```
+
+* Full pool, all mothers: **0.25 (Tdap-IPV), 0.24 (TT), 0.29 (pooled)**. The signal replicates across two independent arms.
+* Remove all PT/FHA/PRN features: **0.09, 0.06, 0.09**, i.e. about two-thirds of the signal was same-antigen
+  co-measurement. Under the 1-SE penalty it falls to 0.01 (Tdap-IPV) and −0.01 (TT).
+* Only non-pertussis antigens: **≤ 0 everywhere** (−0.02, −0.04, −0.01). Mothers with high TT/DT/IPV antibody
+  do not have systematically higher pre-vaccination pertussis antibody.
+* **What survives is one feature, FIM IgG.** Of the 28 features in the No-PT/FHA/PRN pool, only FIM IgG passes
+  BH q < 0.05 in each arm (ρ 0.36 in Tdap-IPV, q = 0.001; 0.39 in TT, q = 1.6×10⁻⁵); the next best has q ≥ 0.46.
+  FIM is not a vaccine component here, so this points to **pertussis-specific pre-existing immunity** (for example
+  cumulative natural exposure), not a general antibody trait. It is one analyte, so it is a lead and not an
+  established mechanism.
+
+# 7. What survives the penalties
+
+Three levels of penalisation are applied in this report: (i) the cross-validation itself (out-of-sample R²,
+negative values kept), (ii) the conservative 1-SE rule, and (iii) removal of features that share an antigen with the
+outcome (E only). A finding is called **robust** if it remains clearly above zero under (ii) and (iii) as applicable.
+
+```{r tab-survive}
+v <- shap %>% distinct(rule, key, scope, set, n, full_R2) %>%
+  filter(scope %in% c("TdaP", "TT"), set == "all_mothers") %>%
+  select(-set, -n) %>% pivot_wider(names_from = rule, values_from = full_R2) %>%
+  mutate(across(c(lambda.min, lambda.1se), ~ round(.x, 3)))
+verd <- function(m, s) ifelse(m <= 0.02, "nothing", ifelse(s > 0.05, "survives", ifelse(s > 0.02, "weak", "lost under 1-SE")))
+v$verdict <- verd(v$lambda.min, v$lambda.1se)
+names(v)[names(v) == "key"] <- "score"
+knitr::kable(arrange(v, factor(scope, c("TdaP", "TT")), score),
+  caption = "Table 14. Full-model CV-R² on all scored mothers (Arm/Baseline/Serology only) under both penalty rules, with a descriptive verdict: nothing (R² ≤ 0.02 at lambda.min), survives (1-SE R² > 0.05), weak (0.02–0.05), lost under 1-SE.")
+```
+
+| Finding | Primary penalty | Conservative 1-SE | Verdict |
+|---|---|---|---|
+| Arm dominates response scores A–D (pooled 56–80%) | yes | yes | **Robust** (the vaccine is the dominant input) |
+| Clinical and timing variables explain A–E within Tdap-IPV | no (q ≥ 0.58) | no | **Robust null**, bounded: effects below R² ≈ 0.05 are undetectable at n = 97 |
+| Own baseline predicts B / D (higher start, smaller rise) | R² 0.13 / 0.08 | B small, D ≈ 0 | **Real but modest**; it is a ceiling / regression-to-the-mean effect, and B-adjusted is unpredictable |
+| Pre-vaccination non-defining serology predicts response A, C | none | none | **Does not survive** (nothing to survive) |
+| Serology predicts E using all non-defining features | 0.25 | 0.13–0.16 | Present, but partly same-antigen co-measurement |
+| Serology predicts E without PT/FHA/PRN features | 0.06–0.09 | 0.01 / −0.01 | **Fragile**: the surviving signal is FIM IgG |
+| General (non-pertussis) antibody level predicts E | ≤ 0 | ≤ 0 | **No** |
+| Arm unrelated to E | −0.004 | n/a | **Robust** (randomisation check) |
+
+# 8. Concordance with the responder analysis in the manuscript
+
+```{r concord-setup}
+m <- merge(sc, old, by = "subject_accession")
+m$High <- as.integer(m$responder == "High")
+auc1 <- function(x, y) { r <- rank(x); n1 <- sum(y == 1); n0 <- sum(y == 0)
+  (sum(r[y == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0) }
+m$post_mean <- rowMeans(m[, paste0("post_", DEF)])
+```
+
+**What the manuscript did.** The original "breadth" score was the mean Blom-standardised IgG of PT, FHA and PRN
+averaged over **both** maternal visits (pre-vaccination and delivery), split into **High** and **Low** by PAM
+clustering. Rebuilt here with the same code, the class reproduces the chapter exactly: n = `r nrow(m)`,
+`r sum(m$High)` High / `r sum(!m$High)` Low, Tdap-IPV `r sum(m$arm_name == "TdaP")`, TT `r sum(m$arm_name == "TT")`.
+In effect it is a **magnitude** score (a level averaged over two draws), not a breadth score. The chapter reported:
+arm alone AUC 0.78; ten clinical covariates, arm-adjusted, all not significant; arm-adjusted penalised serology with a
+pre-vaccination-only model reaching CV-AUC 0.88 and an all-timepoint model 0.92.
+
+```{r concord-tab}
+ct <- table(m$arm_name, m$responder)
+knitr::kable(as.data.frame.matrix(ct), caption = "Table 15. Manuscript High/Low class by arm (rebuilt).")
+cor_tab <- bind_rows(lapply(c("All mothers", "TdaP", "TT"), function(g) {
+  d <- if (g == "All mothers") m else m[m$arm_name == g, ]
+  bind_rows(lapply(names(SC), function(k) data.frame(
+    group = g, score = k, n = nrow(d),
+    rho_with_manuscript_score = round(cor(d$score, d[[SC[[k]]]], method = "spearman"), 2),
+    AUC_for_High = round(auc1(d[[SC[[k]]]], d$High), 2))))
+})) %>% filter(!(group != "All mothers" & FALSE))
+cor_tab$AUC_for_High[cor_tab$group == "TT" & cor_tab$score == "D"] <- NA
+knitr::kable(cor_tab, row.names = FALSE,
+  caption = "Table 16. Agreement of each new score with the manuscript's responder score (Spearman ρ) and with its High/Low class (AUC for High). TT/D AUC is not shown because D is nearly constant in TT.")
+```
+
+```{r concord-decomp}
+dec <- bind_rows(lapply(c("TdaP", "TT", "Pooled"), function(g) {
+  d <- if (g == "Pooled") m else m[m$arm_name == g, ]
+  r2 <- function(f) round(summary(lm(f, d))$r.squared, 2)
+  data.frame(arm = g, n = nrow(d),
+             R2_from_pre_vaccination_E = r2(score ~ score_E),
+             R2_from_delivery_level = r2(score ~ post_mean),
+             R2_from_fold_change_B = r2(score ~ score_B),
+             R2_from_E_plus_B = r2(score ~ score_E + score_B),
+             R2_from_arm_only = if (g == "Pooled") r2(score ~ arm_name) else NA,
+             R2_from_arm_plus_E = if (g == "Pooled") r2(score ~ arm_name + score_E) else NA)
+}))
+knitr::kable(dec, caption = "Table 17. Within each arm, how much of the manuscript's responder score (linear model R²) is reproduced by the mother's pre-vaccination level (E), her delivery level, her fold-change (B), or E and B together; the pooled row adds arm alone and arm plus E.")
+```
+
+### Concordant
+
+| Manuscript finding | Status in the refactor |
+|---|---|
+| The vaccine arm is the dominant input (arm alone AUC 0.78; arm OR 15.9) | **Concordant.** Arm explains 56–80% of every response score pooled, and the class is mostly a proxy for arm (Table 15) |
+| No clinical or demographic covariate predicts responder status; within-arm clinical AUCs 0.45–0.66 with no consistent signal | **Concordant, and stronger.** No covariate reaches q < 0.05 within Tdap-IPV for any of A–E; timing and clinical blocks contribute R² ≈ 0 |
+| Pre-vaccination serology carries information about the phenotype | **Concordant in direction.** Pre-vaccination data do predict a response score (via the mother's own starting level) and predict E modestly |
+
+### Discordant, or needing reinterpretation
+
+| Manuscript statement | What the refactor shows |
+|---|---|
+| "A model restricted to pre-vaccination serology still achieved CV-AUC 0.88, indicating much of the phenotype was already detectable before vaccination" | **Reinterpret.** Within each arm the manuscript score is mostly the mother's **pre-vaccination level**: it is reproduced by score E with R² 0.76 in Tdap-IPV and 0.94 in TT, and by the fold-change (B) with R² 0.00 and 0.02 (Table 17; ρ with E 0.86 / 0.98, with B −0.16 / −0.04, Table 16). Pooled, arm alone gives R² 0.25 and arm plus E gives 0.89. Predicting that score from pre-vaccination serology, with arm forced in and with other analytes of the defining antigens in the pool, is therefore close to predicting the label from its own components. It does not show that vaccine responsiveness was pre-set. Within Tdap-IPV, pre-vaccination serology predicts a *response* score (B, D) only through the mother's starting level, with a negative sign |
+| "Coordinated, panel-wide breadth"; "the signal extended across the panel" | **Not supported in this form.** Non-pertussis serology (TT/DT/IPV) predicts E at R² ≤ 0, so there is no general responsiveness factor. The panel-wide signal largely comes from other analytes of the *same* defining antigens (IgG2, IgG4, FcγR, ADCD). Removing them cuts the explained variance by about two-thirds, and what remains is essentially FIM IgG |
+| "Breadth" as the construct | **Relabel.** The original score is a magnitude score; true breadth (A, D) saturates or is baseline-bound, and does not behave like the original class |
+| High vs Low as a single binary phenotype | **Not sufficient.** The response (B, D) and the pre-existing status (E) are different questions with different drivers; the class mixes them. Within arm, High vs Low separates mothers with high from low antibody *level* (AUC of E for High 0.87 in Tdap-IPV, 0.99 in TT) and not strong from weak *responders* (AUC of B 0.51 and 0.46) |
+| A serology panel predicts responder status (AUC 0.92) | **Largely explained by arm plus same-antigen information.** Within arm, with defining-antigen features and baseline handled explicitly, the cross-validated R² for response is 0–0.17 |
+
+**What the class actually captures.** Pooled, the High/Low class has AUC 0.96 against breadth A (delivery level against a population reference) and 0.83 against pre-vaccination level E, but only 0.77 against the fold-change B. Within arm it tracks level (E, A) and not rise (B). In short, the manuscript's class is a **level** phenotype that combines arm with pre-existing antibody level, not a measure of how much a mother responded to the vaccine.
+
+**Net statement.** The manuscript's headline that responder status is driven by vaccine allocation and is not explained
+by clinical covariates holds up. The interpretation that responder status reflects a pre-existing, panel-wide
+immunological trait does not: the pre-existing component is the mother's own pertussis-specific antibody level
+(E), it is only modestly explained by anything else (FIM IgG), and it does not predict how strongly she responds beyond a
+ceiling effect. The recommended revision of the text is to describe the original score as a magnitude score, to report
+the response (B or D) and pre-vaccination status (E) separately, and to quote the conservative figures in Section 7.
+
+# 9. Limitations
+
+* The clinical-record sets are small (97 Tdap-IPV, 114 TT); effects below R² ≈ 0.05 are not detectable. The clinical null is therefore a null for moderate to large effects.
+* E's R² depends on the penalty rule; the signal is real but modest. Quote the more conservative figure (0.06–0.09), not 0.25.
+* D is a four-level count and is nearly constant in TT, so TT results for D are uninformative.
+* IPV stays in the predictor pool as its own antigen class; this is a decision to confirm with the co-authors.
+* The manuscript's own numbers (AUCs, odds ratio) are quoted from the chapter text; only the class, its size and its relation to the new scores were recomputed here.
+* The report presents continuous scores only. High/Low categorical modelling is the next step.
+
+# 10. Files
+
+Everything this report draws on is in `output/C3_k02/` (`step1_scores_per_mother.csv`, `step3_block_shapley_all.csv`,
+`step3b_E_serology_pools.csv`, `step4_*`, and `manuscript_class_rebuilt.csv`) and `figures/C3_k02_*` (PNG and PDF).
+The analysis that produced them is `analysis/C3_responder_phenotype_k02.Rmd`.

@@ -1,90 +1,42 @@
 ```{r bub-setup, include=FALSE}
-# CHILD document. Assumes the master created data_raw, nt, shared_utils(),
-# and sourced config/endpoints.R + R/C1_serology_helpers.R.
-source(shared_utils("R/C0_connection_transform.R"), local = FALSE, encoding = "UTF-8")
-include_feature    <- BUBBLE_INCLUDE_FEATURE     # globals used by standardized_set defaults
-include_feature_wo <- BUBBLE_INCLUDE_FEATURE_WO
-have_dt  <- requireNamespace("data.table", quietly = TRUE)
-res_ap   <- shared_utils(BUBBLE_RESIDUAL_AP, optional = TRUE)
-res_wp   <- shared_utils(BUBBLE_RESIDUAL_WP, optional = TRUE)
-have_std <- have_dt && !is.null(res_ap) && !is.null(res_wp)
+## CHILD document. Data preparation is NOT done here: it lives in
+## parts/C1_bubble_data.Rmd, which is the single source shared with
+## C1_arm_contrast.Rmd and C1_arm_contrast_forest.Rmd. Three copies of this
+## preparation had already diverged on the feature panel and were broken in two
+## different ways; one definition prevents that recurring.
 ```
 
 # Maternal Vaccination Effect Across Antigens and Analytes {#bubbles}
 
-This part surveys the **effect of maternal vaccination (TdaP vs TT, referent TT)** on
-the full serology panel — antigens `r paste(BUBBLE_ANTIGENS, collapse=", ")` × analytes
-`r paste(BUBBLE_ANALYTES, collapse=", ")` — at the three infant visits
-(`r paste(BUBBLE_VISITS, collapse=", ")`). Each antigen × analyte cell is a Wilcoxon
-rank-sum test of TT vs TdaP; the bubble encodes effect size (median difference),
-direction, and significance. Two scales are shown: **untransformed** (log10 MFI) and
-**IgG-standardized** (residuals after removing the total-IgG signal).
+This part surveys the **effect of maternal vaccination (TdaP vs TT, referent TT)**
+across the serology panel. Each antigen × analyte cell is a Wilcoxon rank-sum
+test of TT vs TdaP; the bubble encodes effect size (median difference),
+direction, and significance. Two scales are shown: **untransformed** (log10 MFI)
+and **IgG-standardized** (per-antibody, net of matched total IgG).
 
-Within each visit, effects are shown **overall (all infants pooled)** and **stratified
-by infant priming (aP, wP — referent wP)**, so the maternal effect and its modification
-by infant arm are both visible. The bubble figures are retained from the original
-analysis; the per-grid **tables are new** (n, medians, effect, direction, raw and
-adjusted p), as is a cross-visit effect summary intended to seed the secondary analysis.
+Within each visit, effects are shown **overall (all infants pooled)** and
+**stratified by infant priming (aP, wP — referent wP)**, so the maternal effect
+and its modification by infant arm are both visible.
+
+```{r bub-data-child, child = if (!exists("bubble_cfg") || !isTRUE(bubble_cfg$built)) shared_utils("analysis/parts/C1_bubble_data.Rmd") else NULL}
+```
 
 ```{r bub-mapnote-top, echo=FALSE, results='asis'}
 mapnote("This part feeds a forthcoming **secondary summary analysis** of the maternal ",
         "vaccination effect. The output here is organized to answer:",
         feeds = c(
-          "Q1 \u2014 Magnitude: which antigen\u00d7analyte effects are largest, overall and per visit? (bubble figures + per-grid tables)",
-          "Q2 \u2014 Antigen specificity: are effects concentrated in vaccine antigens (PT/FHA/PRN) vs DT/TT? (antigen axis of every grid)",
-          "Q3 \u2014 Function vs binding: do effects appear in functional analytes (ADCD/ADCP/ADNP, FcgR) as well as IgG/subclasses? (analyte axis)",
-          "Q4 \u2014 Temporal persistence: do InfMon2 effects persist or wane by InfMon5/InfMon9? (cross-visit summary tables)",
-          "Q5 \u2014 Infant-arm modification: do effects differ in aP vs wP infants? (overall vs aP vs wP panels)",
-          "Q6 \u2014 IgG independence: which effects survive IgG standardization? (untransformed vs standardized sections)"))
+          "Q1 \u2014 Magnitude: which antigen\u00d7analyte effects are largest, overall and per visit?",
+          "Q2 \u2014 Antigen specificity: are effects concentrated in vaccine antigens (PT/FHA/PRN) vs DT/TT?",
+          "Q3 \u2014 Function vs binding: do effects appear in functional analytes (ADCD/ADCP/ADNP, FcgR) as well as IgG/subclasses?",
+          "Q4 \u2014 Temporal persistence: do InfMon2 effects persist or wane by InfMon5/InfMon9?",
+          "Q5 \u2014 Infant-arm modification: do effects differ in aP vs wP infants?",
+          "Q6 \u2014 IgG independence: which effects survive IgG standardization?"))
 if (!have_std)
-  cat("\n> **Note:** IgG-standardized residual files not found (or data.table missing); ",
-      "the standardized section is skipped. The untransformed section is unaffected.\n\n")
+  cat("\n> **Note:** the standardised scale is empty; the standardized section ",
+      "is skipped. Rebuild the canonical dataset and confirm its gates pass.\n\n")
 ```
 
 ---
-
-## Data Preparation
-
-```{r bub-data, results='asis'}
-unstandardized_data <- data_raw %>%
-  dplyr::filter(feature %in% BUBBLE_INCLUDE_FEATURE,
-                arm_name %in% MATERNAL_ARMS,
-                visit_name %in% BUBBLE_VISITS) %>%
-  dplyr::select(subject_accession, visit_name, arm_name, infant_arm,
-                antigen, analyte, feature, value_reported, log_assay_value) %>%
-  distinct(subject_accession, visit_name, feature, .keep_all = TRUE) %>%
-  dplyr::mutate(across(c(antigen, analyte, feature, arm_name, infant_arm), as.character))
-unstandardized_data$standstat <- "untransformed"
-
-if (have_std) {
-  std_wp <- standardized_set("IgG", unstandardized_data[unstandardized_data$infant_arm == "wP", ], res_wp)
-  std_ap <- standardized_set("IgG", unstandardized_data[unstandardized_data$infant_arm == "aP", ], res_ap)
-  std_not   <- dplyr::bind_rows(std_wp, std_ap)
-  total_igg <- unstandardized_data[unstandardized_data$feature %in% BUBBLE_IGGLIST, ]
-  standardized_data <- dplyr::bind_rows(std_not, total_igg)
-  standardized_data$standstat <- "standardized"
-  data_all <- dplyr::bind_rows(unstandardized_data, standardized_data)
-} else {
-  data_all <- unstandardized_data
-}
-
-# Recompute antigen/analyte from feature so both scales are consistent.
-data_all$antigen <- stringr::str_split_i(as.character(data_all$feature), "_", 1)
-data_all$analyte <- stringr::str_split_i(as.character(data_all$feature), "_", 2)
-data_all$arm_name <- factor(data_all$arm_name, levels = c("TT", "TdaP"))   # TT referent
-
-ft <- as.data.frame(table(data_all$standstat, data_all$visit_name))
-colnames(ft) <- c("Scale", "Visit", "n_obs")
-ft <- ft %>% dplyr::filter(n_obs > 0) %>% pivot_wider(names_from = Visit, values_from = n_obs, values_fill = 0)
-knitr::kable(ft, caption = "Table B1. Observation rows by scale and visit (after recode & filter).") %>% print()
-
-# Per visit x infant-arm subject counts by maternal arm
-sc <- data_all %>% dplyr::filter(standstat == "untransformed") %>%
-  distinct(subject_accession, visit_name, infant_arm, arm_name) %>%
-  count(visit_name, infant_arm, arm_name) %>%
-  pivot_wider(names_from = arm_name, values_from = n, values_fill = 0)
-knitr::kable(sc, caption = "Table B2. Unique subjects by visit, infant arm, and maternal arm.") %>% print()
-```
 
 ```{r bub-run-setup, results='hide'}
 strata_defs <- list(`Overall (all infants)` = NULL, `aP infants` = "aP", `wP infants` = "wP")

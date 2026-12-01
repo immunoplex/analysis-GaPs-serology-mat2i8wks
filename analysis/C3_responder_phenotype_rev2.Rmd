@@ -1,0 +1,968 @@
+---
+title: "Phase 08 (Part A, rev2) — Within-Arm Rise-Responder Status and Its Pre-Vaccination Determinants"
+subtitle: |
+  A3 rev2 (comments C19–C22). Three changes from rev1: (1) responder status is
+  scored from the RISE between the pre-vaccination and delivery draws rather
+  than their average, so pre-vaccination serology is a genuinely antecedent
+  predictor; (2) the predictor pool drops the total IgG, IgG1 and IgG3 of the
+  defining antigens (PT/FHA/PRN) and adds FIM, DT, TT and IPV in full with their
+  subclasses and effector functions; (3) the clinical screen uses the
+  repaired logistic null-model refit and BH-adjusted q-values. A specification
+  ladder isolates the effect of each change.
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    df_print: kable
+    theme: readable
+  word_document:
+    toc: true
+    toc_depth: 3
+    fig_width: 9
+    fig_height: 6
+params:
+  responder_features: !r c("PT_IgG", "FHA_IgG", "PRN_IgG")
+  visit_from:         "PregEarly"     # pre-vaccination draw
+  visit_to:           "MatBirth"      # delivery draw
+  maternal_visits:    !r c("PregEarly", "MatBirth")   # for the rev1 reference spec only
+  breadth_thresh:     0.6
+  alpha:              0.05
+  en_alpha:           0.5
+  en_folds:           10
+  min_coverage:       0.6
+  min_delta_features: 2               # defining features with a complete draw pair
+  include_ipv:        TRUE            # IPV retained — see Part 0
+  seed:               1
+  fig_dir:            "figures"
+---
+
+```{r global-opts, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, echo = TRUE)
+```
+
+```{r bootstrap, include=FALSE}
+library(here); library(dplyr); library(tidyr); library(ggplot2)
+
+if (!exists("shared_utils", mode = "function")) {
+  .ff_cand <- c("R/shared_utils.R", "../R/shared_utils.R",
+                "analysis/R/shared_utils.R")
+  if (requireNamespace("here", quietly = TRUE))
+    .ff_cand <- c(here::here("R/shared_utils.R"),
+                  here::here("analysis/R/shared_utils.R"), .ff_cand)
+  .ff_rmd <- tryCatch(dirname(knitr::current_input(dir = TRUE)),
+                      error = function(e) NA_character_)
+  if (!is.na(.ff_rmd))
+    .ff_cand <- c(file.path(.ff_rmd, "R/shared_utils.R"),
+                  file.path(dirname(.ff_rmd), "R/shared_utils.R"), .ff_cand)
+  .ff_hit <- .ff_cand[file.exists(.ff_cand)]
+  if (!length(.ff_hit))
+    stop("Cannot locate R/shared_utils.R — place R/ beside this file, under analysis/, or at the project root.")
+  source(.ff_hit[1], local = FALSE)
+  rm(.ff_cand, .ff_rmd, .ff_hit)
+}
+
+source(shared_utils("config/endpoints.R"),           local = FALSE, encoding = "UTF-8")
+source(shared_utils("R/C1_serology_helpers.R"),       local = FALSE, encoding = "UTF-8")
+source(shared_utils("R/C4_within_visit_helpers.R"),   local = FALSE, encoding = "UTF-8")
+source(shared_utils("R/C3_responder_helpers.R"),      local = FALSE, encoding = "UTF-8")  # PATCHED — see Part 0
+
+data_raw <- load_serology_data(shared_utils("data/d_set.RData"))
+clin <- tryCatch(load_clinical_data(shared_utils("data/clin_assess.RData")),
+                 error = function(e) NULL)
+if (is.null(clin)) {
+  .e <- new.env(); load(shared_utils("data/clin_assess.RData"), envir = .e)
+  clin <- get("clin_assess", envir = .e)
+}
+
+has_cluster <- requireNamespace("cluster", quietly = TRUE)
+has_glmnet  <- requireNamespace("glmnet",  quietly = TRUE)
+nt <- if (exists("new_ntracker", mode = "function")) new_ntracker() else NULL
+```
+
+```{r dplyr-guards, include=FALSE}
+select  <- dplyr::select
+filter  <- dplyr::filter
+mutate  <- dplyr::mutate
+arrange <- dplyr::arrange
+```
+
+```{r engine-check, results='asis'}
+# Gate the whole document on the helper version. This check is deliberately at
+# the top: a stale helpers file previously failed part-way through the run, at
+# the first call to a newly added function, after ~40 chunks of work.
+if (exists("require_c3_helpers", mode = "function")) {
+  require_c3_helpers(
+    min_version = "2026-09-22e",
+    needed = c("build_maternal_delta_responder_class",
+               "build_maternal_adjusted_responder_class",
+               "maternal_delta_matrix", "maternal_adjusted_matrix",
+               "build_predictor_exclusions", "classify_antigen_group",
+               "describe_predictor_pool", "general_factor_test",
+               "ceiling_decomposition",
+               "fig_response_panel", "fig_ceiling_panel", "compose_figure4",
+               ".null_glm_same_rows"))
+} else {
+  stop("Stale R/C3_responder_helpers.R on the search path: it predates the ",
+       "version stamp (2026-09-22c or earlier). Replace the copy in your ",
+       "project's R/ directory with the current file and restart the R session.",
+       call. = FALSE)
+}
+cat(sprintf("Engine check passed: `C3_responder_helpers.R` version %s.\n\n",
+            C3_HELPERS_VERSION))
+```
+
+---
+
+# Part 0 — What changed from rev1, and why
+
+**(1) The outcome is now the rise, not the average.** rev1 scored each mother as
+the mean Blom-z of PT/FHA/PRN total IgG *averaged across* `PregEarly` and
+`MatBirth`. Pre-vaccination serology therefore contributed to about half of the
+outcome it was used to predict, which weakened the "detectable before
+vaccination" claim and made the TT result close to tautological. rev2 scores the
+**log10 fold-rise** `MatBirth − PregEarly` per defining antigen, Blom-standardises
+within arm, and clusters on that. The outcome is now a vaccine-response
+quantity and the pre-vaccination draw is strictly antecedent to it. Because
+`log_assay_value` is log10, the delta *is* a log10 fold-change, which also aligns
+the unit with the fold-change convention requested under A1 (C15).
+
+**(2) The predictor pool is rebuilt around antigen class.** rev1 excluded only
+the three defining *total IgG* measures, leaving their IgG1 and IgG3 in the
+pool — the subclasses that carry most of the total-IgG signal. Every feature
+selected by the rev1 within-Tdap-IPV models was a PT/FHA/PRN feature, so the
+"independent signature" was largely same-antigen information. rev2 drops
+**PT/FHA/PRN × {IgG, IgG1, IgG3}** and retains:
+
+| Antigen class | Antigens | Rationale |
+|---|---|---|
+| `pertussis_vaccine` | PT, FHA, PRN | defining antigens; only non-IgG/IgG1/IgG3 analytes retained |
+| `pertussis_nonvaccine` | FIM | pertussis-related but **not** a vaccine component — the cleanest test of pre-existing pertussis immunity |
+| `nonpertussis_shared` | TT | tetanus toxoid, a component of **both** arms' vaccines |
+| `nonpertussis_tdap` | DT, IPV1–3 | Tdap-IPV components, non-pertussis |
+
+**IPV is retained** (`include_ipv: TRUE`), kept in its own antigen class so its
+contribution reads separately. The first rev2 run settled this empirically: the
+non-pertussis antigens (DT and IPV together) carried the **largest** share of
+the pre-vaccination coefficient mass — 45.1% in Tdap-IPV against 6.1% for FIM.
+Excluding IPV would have suppressed the single most informative feature of the
+result, which is that the surviving signature is *not* pertussis-specific. The
+antigen-class breakdown (Table C4) is therefore the point of the pool, not a
+diagnostic on the way to a cleaner one.
+
+**(3) The clinical screen is repaired and corrected for multiplicity.** The
+logistic branches of `fit_one()` and `run_multi()` refit their null model with
+`update(m, . ~ 1)`, which restored rows the covariate had dropped, so `nobs`
+disagreed, `anova()` errored, and every class p-value came back NA — meaning
+nothing could ever be selected. `run_clinical_screen()` now also returns BH
+q-values across the covariate family, with correction applied over unique
+covariates (best form) rather than over every row.
+
+## What this specification cannot do
+
+The rev1 headline — pre-vaccination **PRN IgG1** as the leading feature — is by
+construction unavailable here, because PRN IgG1 is now excluded. That result is
+not refuted by rev2; it is simply outside this model's predictor pool. Spec S1
+below retains it as a reference so both can be reported side by side, and the
+manuscript should present them as answering different questions: "what is the
+strongest pre-vaccination correlate of pertussis-antibody standing" (S1) versus
+"is there pre-vaccination signal beyond the defining antigens' dominant
+subclasses" (S3).
+
+## Regression to the mean — read before interpreting
+
+Regressing a change score on its own baseline induces a negative association
+through mathematical coupling, even under the null. The artefact's direction is
+**high baseline → smaller rise**. Therefore:
+
+- a **positive** baseline → High-rise association is *conservative*, running
+  against the artefact;
+- a **negative** one must not be interpreted without a coupling-aware
+  sensitivity analysis.
+
+Dropping PT/FHA/PRN IgG/IgG1/IgG3 substantially weakens the coupling (the
+retained predictors are different analytes, or different antigens entirely), but
+PRN_IgG2 and PRN_ADCD still correlate with PRN total IgG. The diagnostic in
+Part 3 quantifies this directly.
+
+---
+
+# Part 1 — Construct: does the rise behave as a vaccine response?
+
+```{r arms}
+RESP_FEATS <- params$responder_features
+V_FROM <- params$visit_from; V_TO <- params$visit_to
+
+arm_tbl   <- subject_maternal_arm(data_raw)
+data_arms <- list(
+  TdaP = dplyr::filter(data_raw, arm_name == "TdaP"),
+  TT   = dplyr::filter(data_raw, arm_name == "TT"))
+```
+
+```{r delta-construct, results='asis'}
+# Raw log10 fold-rise per mother x defining antigen, by arm. This is the
+# construct-validity check: Tdap-IPV recipients should rise, TT should not.
+dl <- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  x <- maternal_delta_long(data_arms[[a]], V_FROM, V_TO, RESP_FEATS)
+  if (!nrow(x)) return(NULL)
+  x$arm_name <- a; x
+}))
+
+if (nrow(dl)) {
+  tb <- dl %>%
+    dplyr::group_by(arm_name, feature) %>%
+    dplyr::summarise(
+      n              = dplyr::n(),
+      median_log10   = round(stats::median(delta_log10, na.rm = TRUE), 3),
+      median_fold    = round(10^stats::median(delta_log10, na.rm = TRUE), 2),
+      iqr_fold_lo    = round(10^stats::quantile(delta_log10, .25, na.rm = TRUE), 2),
+      iqr_fold_hi    = round(10^stats::quantile(delta_log10, .75, na.rm = TRUE), 2),
+      pct_rising     = round(100 * mean(delta_log10 > 0, na.rm = TRUE), 1),
+      p_signed_rank  = tryCatch(signif(stats::wilcox.test(delta_log10)$p.value, 3),
+                                error = function(e) NA_real_),
+      .groups = "drop")
+  print(knitr::kable(tb,
+    caption = paste0("Table R1. Raw log10 fold-rise from ", V_FROM, " to ", V_TO,
+      " per defining antigen, by arm. `median_fold` is the back-transformed ",
+      "fold-change; `pct_rising` is the percentage of mothers with any increase. ",
+      "A vaccine-response construct should show a clear rise in Tdap-IPV and ",
+      "little or none in TT.")))
+
+  # Between-arm test on the rise itself
+  cmp <- dl %>% dplyr::group_by(feature) %>%
+    dplyr::summarise(
+      p_arm_diff = tryCatch(signif(stats::wilcox.test(delta_log10 ~ arm_name)$p.value, 3),
+                            error = function(e) NA_real_), .groups = "drop")
+  print(knitr::kable(cmp,
+    caption = "Table R1b. Between-arm comparison of the log10 fold-rise (Wilcoxon rank-sum)."))
+}
+```
+
+```{r delta-construct-fig, fig.height=3.6, fig.cap="Figure R1. Distribution of the log10 fold-rise from the pre-vaccination to the delivery draw, by arm and defining antigen. The dashed line at zero is no change."}
+if (nrow(dl)) {
+  ggplot(dl, aes(arm_name, delta_log10, fill = arm_name)) +
+    geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+    geom_violin(alpha = .5, color = NA) +
+    geom_boxplot(width = .16, outlier.size = .5) +
+    facet_wrap(~ feature, nrow = 1) +
+    scale_fill_manual(values = c(TdaP = "#1b5aa0", TT = "#c0297a"), guide = "none") +
+    labs(x = NULL, y = expression(log[10]~fold-rise~(delivery - pre-vaccination))) +
+    theme_bw(base_size = 10)
+}
+```
+
+**How to read this.** If TT shows essentially no rise, the TT arm becomes a
+genuine negative control for the whole analysis: any pre-vaccination predictor
+of "rise" in TT is measuring noise or regression to the mean, which calibrates
+how much of the Tdap-IPV signal to believe. This is a stronger use of the TT arm
+than rev1 could support, and it is the main analytic payoff of the delta score.
+
+---
+
+# Part 2 — The specification ladder
+
+Three specifications, each run within each arm, so the effect of each design
+change is separable rather than confounded with the others.
+
+| Spec | Responder score | Predictor pool | Predictor draws | Role |
+|---|---|---|---|---|
+| **S1** | average (rev1) | exclude 3 defining total IgG only | `PregEarly` + `MatBirth` | rev1 reference |
+| **S2** | **rise** | exclude 3 defining total IgG only | `PregEarly` only | isolates the effect of the delta outcome |
+| **S3** | **rise** | **restricted by antigen class** | `PregEarly` only | **primary** |
+
+For S2 and S3 the predictors are restricted to the pre-vaccination draw. This is
+not a stylistic choice: with a delta outcome, including the `MatBirth` draw among
+the predictors is circular by construction, since `MatBirth` is one of the two
+terms in the outcome.
+
+```{r build-classes}
+# --- S1: rev1 average-score class (reference) ---
+cls_avg <- lapply(data_arms, function(d)
+  build_maternal_responder_class(d, params$maternal_visits, RESP_FEATS,
+                                 breadth_thresh = params$breadth_thresh,
+                                 has_cluster = has_cluster))
+
+# --- S2/S3/S4: rise class (raw delta) ---
+cls_delta <- lapply(data_arms, function(d)
+  build_maternal_delta_responder_class(d, V_FROM, V_TO, RESP_FEATS,
+                                       min_features = params$min_delta_features,
+                                       has_cluster = has_cluster))
+
+# --- S5: baseline-ADJUSTED response class (coupling-free) ---
+# Required rather than optional: the first rev2 run showed the pre-vaccination
+# signature runs almost entirely in the "higher baseline -> smaller rise"
+# direction, which is the same direction as the coupling artefact, so a raw
+# delta outcome cannot separate a biological ceiling from the artefact.
+cls_adj <- lapply(data_arms, function(d)
+  build_maternal_adjusted_responder_class(d, V_FROM, V_TO, RESP_FEATS,
+                                          min_features = params$min_delta_features,
+                                          has_cluster = has_cluster))
+
+for (a in names(cls_delta)) {
+  cls_avg[[a]]$arm_name   <- a
+  cls_delta[[a]]$arm_name <- a
+  cls_adj[[a]]$arm_name   <- a
+}
+```
+
+```{r class-summary, results='asis'}
+sm <- dplyr::bind_rows(lapply(names(cls_delta), function(a) data.frame(
+  arm = a,
+  n_avg   = nrow(cls_avg[[a]]),
+  low_avg = sum(cls_avg[[a]]$responder == "Low"),
+  high_avg= sum(cls_avg[[a]]$responder == "High"),
+  method_avg = unique(as.character(cls_avg[[a]]$method))[1],
+  n_delta = nrow(cls_delta[[a]]),
+  low_delta = sum(cls_delta[[a]]$responder == "Low"),
+  high_delta= sum(cls_delta[[a]]$responder == "High"),
+  method_delta = unique(as.character(cls_delta[[a]]$method))[1],
+  stringsAsFactors = FALSE)))
+print(knitr::kable(sm,
+  caption = "Table R2. Class sizes and classification method under the average (rev1) and rise (rev2) score definitions, by arm. Mothers lacking a complete draw pair on at least the required number of defining features are unclassifiable under the rise definition, so n_delta may be lower than n_avg."))
+
+# Concordance between the two outcome definitions
+for (a in names(cls_delta)) {
+  m <- merge(cls_avg[[a]][, c("subject_accession", "responder")],
+             cls_delta[[a]][, c("subject_accession", "responder")],
+             by = "subject_accession", suffixes = c("_avg", "_rise"))
+  if (!nrow(m)) next
+  tab <- table(average = m$responder_avg, rise = m$responder_rise)
+  print(knitr::kable(as.data.frame.matrix(tab),
+    caption = sprintf("Table R2-%s. Average-score class vs rise-score class, %s mothers (n = %d overlapping).", a, a, nrow(m))))
+  cat(sprintf("\n**%s:** %.1f%% agreement between the two definitions (Cohen's kappa %s).\n\n",
+              a, 100 * mean(as.character(m$responder_avg) == as.character(m$responder_rise)),
+              tryCatch({
+                po <- mean(as.character(m$responder_avg) == as.character(m$responder_rise))
+                pe <- sum((table(m$responder_avg)/nrow(m)) * (table(m$responder_rise)/nrow(m)))
+                sprintf("%.2f", (po - pe)/(1 - pe))
+              }, error = function(e) "n/a")))
+}
+```
+
+A low agreement here is expected and is the point: "high absolute pertussis
+antibody across pregnancy" and "large rise after vaccination" are different
+phenotypes. Mothers with high pre-vaccination titres can rise little while
+still ranking High on the average score.
+
+---
+
+# Part 3 — Regression-to-the-mean diagnostic
+
+```{r rtm-diagnostic, results='asis'}
+rtm <- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  Z <- maternal_delta_matrix(data_arms[[a]], V_FROM, V_TO, RESP_FEATS)
+  D <- attr(Z, "raw_delta")
+  if (is.null(D) || !nrow(D)) return(NULL)
+  base <- data_arms[[a]] %>%
+    dplyr::filter(visit_name == V_FROM, as.character(feature) %in% RESP_FEATS) %>%
+    dplyr::group_by(subject_accession, feature) %>%
+    dplyr::summarise(baseline = mean(log_assay_value, na.rm = TRUE), .groups = "drop")
+  fcols <- setdiff(names(D), "subject_accession")
+  dl2 <- tidyr::pivot_longer(D, dplyr::all_of(fcols), names_to = "feature",
+                             values_to = "delta")
+  m <- dplyr::inner_join(dl2, base, by = c("subject_accession", "feature"))
+  m %>% dplyr::group_by(feature) %>%
+    dplyr::summarise(
+      n = sum(is.finite(delta) & is.finite(baseline)),
+      r_baseline_delta = round(stats::cor(baseline, delta, use = "complete.obs",
+                                          method = "spearman"), 3),
+      .groups = "drop") %>%
+    dplyr::mutate(arm_name = a)
+}))
+
+if (!is.null(rtm) && nrow(rtm)) {
+  print(knitr::kable(rtm[, c("arm_name", "feature", "n", "r_baseline_delta")],
+    caption = paste0("Table R3. Spearman correlation between the pre-vaccination level of each ",
+      "defining antigen and its own subsequent log10 fold-rise, by arm. Strong NEGATIVE values ",
+      "indicate mathematical coupling / regression to the mean and set the scale of the artefact ",
+      "that any baseline predictor of the rise must be read against.")))
+  cat("\nThese correlations are the *within-antigen* coupling. Predictors in spec S3 are ",
+      "different analytes or different antigens, so their exposure to the artefact is weaker ",
+      "than this — but a negative-coefficient feature in S3 that shares its antigen with a ",
+      "defining feature should still be treated with caution.\n\n")
+}
+```
+
+---
+
+# Part 4 — Clinical and obstetric covariates (repaired screen)
+
+```{r covariate-list, echo=FALSE}
+covariates_named_list <- list(
+  "Birth Weight"                             = "birth_weight",
+  "Infant Sex"                               = "infant_sex",
+  "Delivery Mode"                            = "delivery_mode",
+  "Parity"                                   = "parity",
+  "Gestational Age at Vaccine"               = "gestational_age_vaccination",
+  "Interval: Vaccination to Delivery (days)" = "vaccine_birth_interval_days",
+  "Gestational Age at Delivery"              = "gestational_age_birth",
+  "Maternal Age at Vaccination"              = "maternal_age",
+  "Maternal BMI at Vaccination"              = "maternal_bmi",
+  "Maternal Haemoglobin"                     = "maternal_Hb")
+cat_vars  <- c("infant_sex", "delivery_mode", "parity")
+cont_vars <- setdiff(unname(unlist(covariates_named_list)), cat_vars)
+```
+
+```{r prep-covariates}
+prep_covariates <- function(cls_a) {
+  data <- merge(cls_a, clin, by = "subject_accession", all.x = TRUE)
+  if ("infant_sex" %in% names(data)) data$infant_sex <- factor(data$infant_sex)
+  if ("delivery_mode" %in% names(data) && requireNamespace("forcats", quietly = TRUE)) {
+    dm <- factor(data$delivery_mode)
+    data$delivery_mode <- forcats::fct_collapse(dm,
+      vaginal  = grep("(?i)vag|normal|spontan|SVD", levels(dm), value = TRUE, perl = TRUE),
+      cesarean = grep("(?i)ces|csec|section|C/S",   levels(dm), value = TRUE, perl = TRUE))
+    data$delivery_mode <- tryCatch(stats::relevel(forcats::fct_drop(data$delivery_mode),
+                                                   ref = "vaginal"),
+                                   error = function(e) data$delivery_mode)
+  }
+  if ("parity" %in% names(data))
+    data$parity <- factor(ifelse(data$parity == 0, "nulliparous", "parous"),
+                          levels = c("nulliparous", "parous"))
+  for (v in cont_vars) if (v %in% names(data)) data[[paste0(v, "_T")]] <- make_tertile(data[[v]])
+  data
+}
+
+dat_delta <- lapply(cls_delta, prep_covariates)
+
+for (a in names(dat_delta)) {
+  d <- dat_delta[[a]]
+  cat(sprintf("**%s (rise score):** %d mothers classified; Low = %d, High = %d; with complete clinical assessment: %d (%.0f%%).\n\n",
+              a, nrow(d), sum(d$responder == "Low"), sum(d$responder == "High"),
+              sum(!is.na(d$maternal_age)), 100 * mean(!is.na(d$maternal_age))))
+}
+```
+
+```{r run-screens, results='hide'}
+# select_on = "q" applies the BH-corrected criterion, consistent with A1.
+screen_score <- lapply(dat_delta, function(d)
+  run_clinical_screen(d, "score", covariates_named_list, cat_vars,
+                      mode = "lm", alpha = params$alpha, select_on = "q"))
+screen_class <- lapply(dat_delta, function(d)
+  run_clinical_screen(d, "responder", covariates_named_list, cat_vars,
+                      mode = "logit", alpha = params$alpha, select_on = "q"))
+```
+
+```{r screen-health-check, results='asis'}
+# Explicit confirmation that the bugfix worked. If the logistic screen still
+# returns all-NA p-values, this says so loudly instead of letting an artefact
+# be read as a null result.
+hc <- dplyr::bind_rows(lapply(names(screen_class), function(a) {
+  tb <- screen_class[[a]]$univ_table
+  data.frame(arm = a,
+             n_rows = nrow(tb),
+             n_p_na = sum(is.na(tb$p_model)),
+             pseudoR2_min = round(min(tb$R2, na.rm = TRUE), 3),
+             pseudoR2_max = round(max(tb$R2, na.rm = TRUE), 3),
+             stringsAsFactors = FALSE)
+}))
+print(knitr::kable(hc,
+  caption = "Table S0. Health check on the repaired logistic screen. n_p_na should be 0 or near 0; the pseudo-R2 range should be small and consistent with the AUCs (the pre-fix run returned every p as NA with pseudo-R2 ~0.26 against AUCs of 0.50)."))
+if (any(hc$n_p_na == hc$n_rows))
+  cat("\n> **WARNING: the logistic screen is still returning all-NA p-values in at least one arm.** ",
+      "Do not read 'no covariate selected' as a null result until this is resolved.\n\n")
+```
+
+```{r show-screen-helper, echo=FALSE}
+show_univ <- function(s, title) {
+  cat(sprintf("\n\n#### %s\n\n", title))
+  tb <- s$univ_table
+  fmt <- function(x, d = 3) ifelse(is.na(x), "\u2014", sprintf(paste0("%.", d, "f"), x))
+  tb$R2v  <- fmt(tb$R2); tb$aucv <- fmt(tb$auc)
+  tb$pv   <- ifelse(is.na(tb$p_model), "\u2014", sprintf("%.3g", tb$p_model))
+  tb$qv   <- ifelse(is.na(tb$q_model), "\u2014", sprintf("%.3g", tb$q_model))
+  print(knitr::kable(tb[, c("Label","Form","n","R2v","aucv","pv","qv","sig_q")],
+        col.names = c("Covariate","Form","n","R2 / pseudo-R2","AUC","p (model)","q (BH)",""),
+        caption = paste("Univariate screen, within-arm, rise score —", title)))
+  if (length(s$selected) == 0) {
+    cat(sprintf("\n*No covariate reached q < %g in this arm.*\n\n", s$alpha))
+  } else {
+    cat(sprintf("\n**Selected (BH q < %g):** %s\n\n", s$alpha,
+                paste(names(s$selected), collapse = "; ")))
+    if (!is.null(s$multi_result))
+      print(knitr::kable(s$multi_result$tidy,
+            caption = sprintf("Multivariable model (%s) — %s", s$mode, title)))
+  }
+}
+```
+
+## Rise SCORE (linear)
+
+```{r show-score, results='asis'}
+for (a in names(screen_score)) show_univ(screen_score[[a]], paste0(a, " — rise score"))
+```
+
+## Rise CLASS (logistic)
+
+```{r show-class, results='asis'}
+for (a in names(screen_class)) show_univ(screen_class[[a]], paste0(a, " — rise class"))
+```
+
+---
+
+# Part 5 — Pre-vaccination serological signature
+
+```{r predictor-pools, results='asis'}
+# S1 pool: rev1 behaviour — exclude only the three defining total IgG (+ ACT/PENTAMER)
+# NOTE: params$include_ipv is applied to EVERY pool, so each ladder step differs
+# from the previous one in exactly one respect.
+excl_s1 <- build_predictor_exclusions(
+  data_raw, strip_antigens = c("PT", "FHA", "PRN"), strip_analytes = c("IgG"),
+  include_ipv = params$include_ipv)
+
+# S3 pool: primary — also strip IgG1 and IgG3 of the defining antigens
+excl_s3 <- build_predictor_exclusions(
+  data_raw, strip_antigens = c("PT", "FHA", "PRN"),
+  strip_analytes = c("IgG", "IgG1", "IgG3"),
+  include_ipv = params$include_ipv)
+
+# Strictest bound: no defining-antigen feature at all
+excl_strict <- build_predictor_exclusions(
+  data_raw, include_ipv = params$include_ipv,
+  drop_defining_antigens_entirely = TRUE)
+
+W_s1_all  <- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, params$maternal_visits, exclude_feats = excl_s1,
+                                 min_coverage = params$min_coverage))
+W_s1_base <- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, V_FROM, exclude_feats = excl_s1,
+                                 min_coverage = params$min_coverage))
+W_s3_base <- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, V_FROM, exclude_feats = excl_s3,
+                                 min_coverage = params$min_coverage))
+W_strict_base <- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, V_FROM, exclude_feats = excl_strict,
+                                 min_coverage = params$min_coverage))
+
+cnt <- data.frame(
+  pool = c("S1 (rev1): exclude defining total IgG",
+           "S3 (primary): also exclude defining IgG1/IgG3",
+           "Strict bound: exclude all PT/FHA/PRN"),
+  n_features_TdaP = c(ncol(W_s1_base$TdaP) - 1, ncol(W_s3_base$TdaP) - 1,
+                      ncol(W_strict_base$TdaP) - 1),
+  n_features_TT   = c(ncol(W_s1_base$TT) - 1, ncol(W_s3_base$TT) - 1,
+                      ncol(W_strict_base$TT) - 1),
+  stringsAsFactors = FALSE)
+print(knitr::kable(cnt,
+  caption = sprintf("Table C0. Pre-vaccination (%s) predictor-pool sizes under each specification.", V_FROM)))
+
+print(knitr::kable(describe_predictor_pool(W_s3_base$TdaP),
+  caption = "Table C0b. Composition of the S3 primary pre-vaccination predictor pool by antigen class and antigen (Tdap-IPV). `pertussis_vaccine` rows are the surviving non-IgG/IgG1/IgG3 analytes of PT/FHA/PRN."))
+```
+
+## Univariate discrimination, S3 pool
+
+```{r serology-univ, results='asis'}
+su_arms <- lapply(names(data_arms), function(a)
+  serology_univariate_auc(W_s3_base[[a]], cls_delta[[a]]))
+names(su_arms) <- names(data_arms)
+
+for (a in names(su_arms)) {
+  su <- su_arms[[a]]
+  su$base_feature <- sub("@.*$", "", su$feature)
+  cg <- classify_antigen_group(unique(su$base_feature))
+  su_disp <- su %>%
+    dplyr::left_join(cg[, c("feature", "antigen", "analyte", "antigen_class")],
+                     by = c("base_feature" = "feature")) %>%
+    dplyr::mutate(auc = round(auc, 3), p = signif(p, 3), p_BH = signif(p_BH, 3)) %>%
+    dplyr::select(feature, antigen, analyte, antigen_class, n, auc, p, p_BH)
+  print(knitr::kable(utils::head(su_disp, 20),
+    caption = sprintf("Table C1-%s. Top pre-vaccination features by univariate AUC for the within-%s RISE class, S3 pool. Note the antigen_class column, and the DIRECTION: an AUC below 0.5 means a higher pre-vaccination value predicts a SMALLER rise.", a, a)))
+}
+```
+
+## Penalised signature — specification ladder
+
+```{r elastic-net, results='asis'}
+if (!has_glmnet) {
+  cat("> **glmnet is not installed**, so the penalised models are skipped.\n\n")
+  en <- NULL
+} else {
+  fit_en <- function(W, cls) elastic_net_signature(
+    W, cls, arm_tbl = NULL, alpha = params$en_alpha,
+    nfolds = params$en_folds, seed = params$seed)
+
+  specs <- list()
+  for (a in names(data_arms)) {
+    specs[[paste0("S1_", a)]] <- list(
+      spec = "S1 average score, all-visit pool (rev1 ref)",
+      arm = a, en = fit_en(W_s1_all[[a]],  cls_avg[[a]]))
+    specs[[paste0("S1b_", a)]] <- list(
+      spec = "S1b average score, pre-vacc pool (rev1 ref)",
+      arm = a, en = fit_en(W_s1_base[[a]], cls_avg[[a]]))
+    specs[[paste0("S2_", a)]] <- list(
+      spec = "S2 RISE score, rev1 pool, pre-vacc",
+      arm = a, en = fit_en(W_s1_base[[a]], cls_delta[[a]]))
+    specs[[paste0("S3_", a)]] <- list(
+      spec = "S3 RISE score, restricted pool, pre-vacc (PRIMARY)",
+      arm = a, en = fit_en(W_s3_base[[a]], cls_delta[[a]]))
+    specs[[paste0("S4_", a)]] <- list(
+      spec = "S4 RISE score, no defining antigen at all (bound)",
+      arm = a, en = fit_en(W_strict_base[[a]], cls_delta[[a]]))
+    specs[[paste0("S5_", a)]] <- list(
+      spec = "S5 BASELINE-ADJUSTED response, restricted pool (coupling-free)",
+      arm = a, en = fit_en(W_s3_base[[a]], cls_adj[[a]]))
+    specs[[paste0("S5b_", a)]] <- list(
+      spec = "S5b BASELINE-ADJUSTED response, no defining antigen (bound)",
+      arm = a, en = fit_en(W_strict_base[[a]], cls_adj[[a]]))
+  }
+
+  ladder <- dplyr::bind_rows(lapply(names(specs), function(k) {
+    s <- specs[[k]]
+    data.frame(spec = s$spec, arm = s$arm,
+               cv_auc = if (isTRUE(s$en$ok)) round(s$en$cv_auc, 3) else NA_real_,
+               n_selected = if (isTRUE(s$en$ok)) nrow(s$en$coefs) - 1L else NA_integer_,
+               n_mothers = if (isTRUE(s$en$ok)) s$en$n else NA_integer_,
+               stringsAsFactors = FALSE)
+  }))
+  ladder <- ladder[order(ladder$arm, ladder$spec), ]
+  print(knitr::kable(ladder, row.names = FALSE,
+    caption = "Table C2. Specification ladder: cross-validated AUC by outcome definition and predictor pool, within each arm. Reading down an arm's rows isolates the cost of each design change; comparing arms calibrates the Tdap-IPV signal against the TT negative control."))
+
+  # Coefficients for S2, S3 and S5. S2 was missing from the first run, which
+  # left its direction unknown even though it carried the highest rise CV-AUC.
+  for (a in names(data_arms)) {
+    for (sp in c("S2", "S3", "S5")) {
+      k <- paste0(sp, "_", a); s <- specs[[k]]
+      if (!isTRUE(s$en$ok) || nrow(s$en$coefs) <= 1) next
+      co <- s$en$coefs[s$en$coefs$term != "(Intercept)", , drop = FALSE]
+      co <- co[order(-abs(co$coef)), , drop = FALSE]
+      cg <- classify_antigen_group(sub("@.*$", "", co$term))
+      co$antigen_class <- cg$antigen_class
+      co$direction <- ifelse(co$coef > 0, "higher -> bigger response",
+                                          "higher -> smaller response")
+      co$coef <- round(co$coef, 3)
+      print(knitr::kable(co, row.names = FALSE,
+        caption = sprintf("Table C3-%s-%s. %s non-zero coefficients, %s mothers. The `direction` column is the key read: a pool dominated by 'higher -> smaller response' is running in the same direction as the baseline-coupling artefact.",
+                          sp, a, sp, a)))
+      cat(sprintf("\n%s / %s: %d of %d coefficients negative, carrying %.0f%% of the absolute mass.\n\n",
+                  sp, a, sum(co$coef < 0), nrow(co),
+                  100 * sum(abs(co$coef[co$coef < 0])) / sum(abs(co$coef))))
+    }
+  }
+  en <- specs
+}
+```
+
+```{r en-roc, fig.height=4.5, fig.cap="Figure C2. In-sample ROC for the S3 primary pre-vaccination model, by arm (optimistic; compare CV-AUC in Table C2).", eval=has_glmnet}
+if (has_glmnet && !is.null(en)) {
+  roc_arms <- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+    s <- en[[paste0("S3_", a)]]
+    if (!isTRUE(s$en$ok)) return(NULL)
+    pr <- as.numeric(predict(s$en$cv, newx = s$en$X, s = "lambda.min", type = "response"))
+    rp <- roc_points(pr, s$en$y); rp$arm_name <- a; rp
+  }))
+  if (!is.null(roc_arms) && nrow(roc_arms)) {
+    ggplot(roc_arms, aes(fpr, tpr, color = arm_name)) +
+      geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "grey70") +
+      geom_path(linewidth = 1) +
+      scale_color_manual(values = c(TdaP = "#1b5aa0", TT = "#c0297a")) +
+      labs(x = "false-positive rate", y = "true-positive rate", color = "arm",
+           title = "S3 primary: pre-vaccination serology predicting the rise") +
+      coord_equal() + theme_bw(base_size = 10)
+  }
+}
+```
+
+## Antigen-class contribution
+
+```{r class-contribution, results='asis'}
+if (has_glmnet && !is.null(en)) {
+  cc <- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+    s <- en[[paste0("S3_", a)]]
+    if (!isTRUE(s$en$ok) || nrow(s$en$coefs) <= 1) return(NULL)
+    co <- s$en$coefs[s$en$coefs$term != "(Intercept)", , drop = FALSE]
+    cg <- classify_antigen_group(sub("@.*$", "", co$term))
+    data.frame(arm = a, antigen_class = cg$antigen_class,
+               abs_coef = abs(co$coef), stringsAsFactors = FALSE)
+  }))
+  if (!is.null(cc) && nrow(cc)) {
+    summ <- cc %>% dplyr::group_by(arm, antigen_class) %>%
+      dplyr::summarise(n_features = dplyr::n(),
+                       total_abs_coef = round(sum(abs_coef), 3),
+                       share_pct = NA_real_, .groups = "drop") %>%
+      dplyr::group_by(arm) %>%
+      dplyr::mutate(share_pct = round(100 * total_abs_coef / sum(total_abs_coef), 1)) %>%
+      dplyr::ungroup()
+    print(knitr::kable(summ,
+      caption = "Table C4. Share of total absolute coefficient mass by antigen class in the S3 primary model. A large `pertussis_nonvaccine` (FIM) or `nonpertussis_*` share is evidence of genuine panel-wide breadth rather than same-antigen information."))
+  }
+}
+```
+
+## Does the signature collapse to one general baseline-antibody factor?
+
+The first rev2 run put 45.1% of the Tdap-IPV coefficient mass on non-pertussis
+antigens (DT + IPV) against 6.1% on FIM, with ~80% of that mass negative. That
+is the pattern a single general "how much antibody does this mother carry at
+baseline" factor would produce. This test collapses the whole pool to one
+composite — the mean Blom-z across every retained baseline feature — and to its
+first principal component, and asks how much of the penalised model's
+discrimination either reproduces alone.
+
+```{r general-factor, results='asis'}
+gf <- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  out <- list()
+  for (lab in c("rise", "adjusted")) {
+    cl <- if (lab == "rise") cls_delta[[a]] else cls_adj[[a]]
+    g <- general_factor_test(W_s3_base[[a]], cl)
+    if (is.null(g)) next
+    out[[lab]] <- data.frame(
+      arm = a, outcome = lab, n = g$n, n_feat = g$n_feat,
+      composite_auc = round(g$composite_auc, 3),
+      pc1_auc = round(g$pc1_auc, 3),
+      pc1_var_explained = round(g$pc1_var_explained, 3),
+      stringsAsFactors = FALSE)
+  }
+  dplyr::bind_rows(out)
+}))
+if (nrow(gf)) {
+  print(knitr::kable(gf, row.names = FALSE,
+    caption = "Table C5. General-factor collapse test. `composite_auc` is the discrimination of the single mean-baseline-z composite; `pc1_auc` that of the first principal component of the pool. Compare with the S3 and S5 CV-AUCs in Table C2: if a single factor approaches the penalised model, the 'panel-wide signature' is one general factor wearing many coefficients."))
+  cat("\nAn AUC below 0.5 for the composite means higher overall baseline antibody ",
+      "predicts a smaller response — the ceiling reading. Its distance from 0.5 is ",
+      "the size of that general effect.\n\n")
+}
+```
+
+---
+
+# Part 5b — Ceiling decomposition: fold-rise versus absolute delivery titre
+
+The results above establish two things: a mother's pre-vaccination level
+strongly predicts a **smaller fold-rise**, and nothing predicts her response
+once it is measured relative to her own baseline. Neither answers the question
+the manuscript needs, because **a constraint on fold-rise is not a constraint on
+the absolute titre reached at delivery** — and it is the absolute delivery titre,
+not the fold-change, that crosses the placenta and determines infant protection.
+
+On a log scale delivery = baseline + rise, so regressing delivery on baseline
+decomposes the ceiling directly. The slope *b* is the whole answer:
+
+| slope *b* | Reading | Consequence for the paper |
+|---|---|---|
+| ≈ 1 | no convergence — the head start carries through in full | the negative baseline↔rise correlation is just change-score arithmetic; high-baseline mothers still finish highest |
+| 0 < *b* < 1 | partial convergence | starting higher still helps, less than proportionally; report *b* as the degree of catch-up |
+| ≈ 0 | complete convergence — delivery titre independent of starting point | vaccination equalises; the "low responder" phenotype has no consequence for the infant |
+| < 0 | overshoot | mothers starting lowest finish highest |
+
+```{r ceiling, results='asis'}
+cd_all <- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  x <- ceiling_decomposition(data_arms[[a]], V_FROM, V_TO, RESP_FEATS)
+  if (!nrow(x)) return(NULL)
+  x$arm_name <- a; x
+}))
+
+if (nrow(cd_all)) {
+  print(knitr::kable(
+    cd_all[, c("arm_name", "feature", "n", "slope", "slope_lo", "slope_hi",
+               "p_slope_vs_1", "r2", "r_base_delivery", "r_base_rise")],
+    row.names = FALSE,
+    caption = paste0("Table R4. Ceiling decomposition. `slope` is from the regression of the ",
+      "delivery value on the pre-vaccination value (both log10). `p_slope_vs_1` tests the ",
+      "no-convergence null b = 1, NOT b = 0. `r_base_delivery` is the correlation that matters ",
+      "clinically; `r_base_rise` is the fold-change correlation reported in Table R3, shown ",
+      "alongside for contrast.")))
+  cat("\n**Read the slope, not the correlation.** A strongly negative `r_base_rise` ",
+      "beside a clearly positive `slope` means the ceiling is partial: high-baseline mothers ",
+      "gain proportionally less but still arrive at a higher delivery titre.\n\n")
+  cat("> **Attenuation caveat.** Measurement error in the pre-vaccination assay biases the ",
+      "slope toward zero (regression dilution), i.e. toward the convergence reading. A strong ",
+      "'vaccination equalises' claim should be supported by a reliability estimate for the ",
+      "baseline assay, or treated as a lower bound on the slope.\n\n")
+}
+```
+
+```{r ceiling-interaction, results='asis'}
+# The claim "vaccination converges delivery titres" is a claim that the
+# baseline->delivery slope DIFFERS BY ARM. Comparing two confidence intervals by
+# eye is not that test, so fit it directly. The TT arm doubles as the
+# measurement-error calibration: with no pertussis antigen administered, its
+# slope is what "no convergence" looks like once assay error and the interval
+# between draws are accounted for, so the interaction term is the convergence
+# attributable to vaccination rather than to attenuation.
+ci_long <- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  d <- data_arms[[a]] %>%
+    dplyr::filter(visit_name %in% c(V_FROM, V_TO),
+                  as.character(feature) %in% RESP_FEATS) %>%
+    dplyr::group_by(subject_accession, feature, visit_name) %>%
+    dplyr::summarise(v = mean(log_assay_value, na.rm = TRUE), .groups = "drop")
+  w <- as.data.frame(tidyr::pivot_wider(d, id_cols = c("subject_accession", "feature"),
+                                        names_from = "visit_name", values_from = "v"))
+  w$arm_name <- a; w
+}))
+names(ci_long)[names(ci_long) == V_FROM] <- "base"
+names(ci_long)[names(ci_long) == V_TO]   <- "deliv"
+ci_long <- ci_long[is.finite(ci_long$base) & is.finite(ci_long$deliv), ]
+ci_long$arm_name <- factor(ci_long$arm_name, levels = c("TT", "TdaP"))  # TT = reference
+
+int_tbl <- dplyr::bind_rows(lapply(sort(unique(ci_long$feature)), function(f) {
+  d <- ci_long[ci_long$feature == f, ]
+  if (length(unique(d$arm_name)) < 2) return(NULL)
+  fit <- tryCatch(stats::lm(deliv ~ base * arm_name, data = d), error = function(e) NULL)
+  if (is.null(fit)) return(NULL)
+  cf <- summary(fit)$coefficients
+  rn <- grep("^base:arm_name", rownames(cf), value = TRUE)
+  if (!length(rn)) return(NULL)
+  ci <- tryCatch(stats::confint(fit)[rn, ], error = function(e) c(NA_real_, NA_real_))
+  data.frame(feature = f, n = nrow(d),
+             slope_TT     = round(unname(cf["base", "Estimate"]), 3),
+             slope_change = round(unname(cf[rn, "Estimate"]), 3),
+             change_lo    = round(ci[1], 3), change_hi = round(ci[2], 3),
+             p_interaction = signif(unname(cf[rn, "Pr(>|t|)"]), 3),
+             stringsAsFactors = FALSE)
+}))
+
+if (!is.null(int_tbl) && nrow(int_tbl)) {
+  print(knitr::kable(int_tbl, row.names = FALSE,
+    caption = paste0("Table R4b. Formal test of convergence: baseline x arm interaction on the ",
+      "delivery value, per defining antigen (TT is the reference arm). `slope_TT` is the ",
+      "no-vaccine slope, i.e. how much of a mother's starting level carries through to delivery ",
+      "absent any pertussis antigen -- this is the attenuation-calibrated benchmark for 'no ",
+      "convergence'. `slope_change` is how much flatter the Tdap-IPV slope is; a clearly ",
+      "negative value with a small p is convergence attributable to vaccination.")))
+  cat("\nUsing TT as the benchmark removes the regression-dilution objection: assay error ",
+      "attenuates BOTH arms' slopes equally, so the interaction isolates the vaccine effect ",
+      "rather than the measurement artefact. The caveat below therefore applies to the raw ",
+      "slopes in Table R4, not to this interaction.\n\n")
+}
+```
+
+```{r ceiling-fig, fig.height=4, fig.cap="Figure R2. Delivery value against pre-vaccination value for each defining antigen, by arm (both log10). The dashed line is the identity (no change); the fitted line's slope is the ceiling decomposition of Table R4. A fitted slope flatter than the identity line indicates convergence."}
+cf <- dplyr::bind_rows(lapply(names(data_arms), function(a) {
+  d <- data_arms[[a]] %>%
+    dplyr::filter(visit_name %in% c(V_FROM, V_TO),
+                  as.character(feature) %in% RESP_FEATS) %>%
+    dplyr::group_by(subject_accession, feature, visit_name) %>%
+    dplyr::summarise(v = mean(log_assay_value, na.rm = TRUE), .groups = "drop")
+  w <- tidyr::pivot_wider(d, id_cols = c("subject_accession", "feature"),
+                          names_from = "visit_name", values_from = "v")
+  w$arm_name <- a; w
+}))
+if (nrow(cf)) {
+  names(cf)[names(cf) == V_FROM] <- "base"
+  names(cf)[names(cf) == V_TO]   <- "deliv"
+  cf <- cf[is.finite(cf$base) & is.finite(cf$deliv), ]
+  ggplot(cf, aes(base, deliv, color = arm_name)) +
+    geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "grey55") +
+    geom_point(alpha = .45, size = 1) +
+    geom_smooth(method = "lm", se = TRUE, linewidth = .8) +
+    facet_grid(arm_name ~ feature) +
+    scale_color_manual(values = c(TdaP = "#1b5aa0", TT = "#c0297a"), guide = "none") +
+    labs(x = sprintf("%s (log10)", V_FROM), y = sprintf("%s (log10)", V_TO)) +
+    theme_bw(base_size = 10)
+}
+```
+
+---
+
+# Part 5c — Manuscript Figure 4
+
+Two panels: the response with its negative control, and the ceiling. The
+right-hand CV-AUC ladder panel from the earlier spec is dropped — Table 2B
+carries those four numbers perfectly well, and a three-bar chart would dilute a
+figure whose argument is now entirely about the two panels below.
+
+Panel B overlays the arms in shared axes rather than using the `facet_grid(arm ~
+antigen)` layout of the in-document diagnostic above. The finding *is* the
+difference in slope, so a flat Tdap-IPV line beside a steep tetanus-toxoid line
+in one set of axes states it directly; separate rows would make the reader
+compare gradients across panels.
+
+```{r figure4, fig.height=5.2, fig.width=6.5, fig.cap="Figure 4 (manuscript). Panel A: log10 fold-rise by arm and antigen, with median fold-change annotated; the tetanus-toxoid arm received no pertussis antigen and serves as a negative control. Panel B: delivery against pre-vaccination value, arms overlaid, with fitted slope b annotated per arm and the identity line dashed."}
+# dl   (Part 1)        per-mother log10 fold-rise, with arm_name
+# cf   (ceiling-fig)   base / deliv per mother x antigen, with arm_name
+# cd_all (ceiling)     Table R4 slopes, used for the b = annotations
+stopifnot(exists("dl"), exists("cf"), exists("cd_all"),
+          all(c("base", "deliv", "arm_name", "feature") %in% names(cf)))
+
+pA <- fig_response_panel(dl)
+pB <- fig_ceiling_panel(cf, cd_all)
+
+fig4 <- compose_figure4(pA, pB, file_stem = "Figure4_maternal_response_ceiling",
+                        dir = params$fig_dir,
+                        width = 6.5, height = 5.2, dpi = 400,
+                        heights = c(1, 1.35))
+fig4$plot
+```
+
+```{r figure4-report, results='asis'}
+cat(sprintf("Composed with **%s**.\n\n", fig4$engine))
+if (length(fig4$files)) {
+  cat("Written to:\n\n")
+  for (f in fig4$files) cat("- `", f, "`\n", sep = "")
+  cat("\n")
+} else {
+  cat("> No files written — check that the figure directory is writable.\n\n")
+}
+cat("The PDF is vector and is the one to place in the manuscript; the PNG at 400 dpi ",
+    "is for drafts and for pasting into Word.\n\n")
+```
+
+---
+
+# Part 6 — Synthesis questions
+
+1. **Does the rise behave like a vaccine response?** Table R1/Figure R1: is
+   the Tdap-IPV rise clear and the TT rise near zero? If TT does not rise, the
+   TT column of Table C2 is a noise floor for the whole analysis.
+2. **What did the delta outcome cost?** Compare S1b with S2 in Table C2 (same
+   pool, different outcome). A large drop means most of the rev1 signal was the
+   pre-vaccination draw predicting itself.
+3. **What did the restricted pool cost?** Compare S2 with S3 (same outcome,
+   different pool), and S3 with S4 (the bound). If S4 retains meaningful CV-AUC,
+   there is genuine signal in the non-defining antigens.
+4. **Is the surviving signal pertussis-specific?** Table C4: does FIM
+   (`pertussis_nonvaccine`) carry weight, or is the mass in TT/DT? FIM
+   carrying weight is the most interesting result available here — a pertussis
+   antigen not in the vaccine predicting the vaccine response points to
+   pre-existing pertussis immunity rather than general immune competence.
+5. **Clinical covariates, now that the screen works.** With valid p and BH q
+   (Part 4), does anything survive within Tdap-IPV?
+6. **Coupling.** Table R3: the within-antigen artefact was −0.73/−0.74 for PT
+   and FHA in Tdap-IPV against only −0.15/−0.16 in TT. Since pure
+   measurement-error coupling would affect both arms similarly, the Tdap-IPV
+   excess is evidence of a genuine biological ceiling on the boost — but it also
+   means the raw-delta outcome cannot separate the two. **S5 is the test:** does
+   the signature survive once each antigen's response is taken relative to its
+   own baseline?
+7. **One factor or many?** Table C5 against Table C2. If the single composite
+   approaches S3/S5, report a general baseline-antibody ceiling, not a
+   multi-analyte signature.
+8. **Is the ceiling on fold-rise also a ceiling on delivery titre?** Table R4 /
+   Figure R2. This is the question that decides the Discussion, and it is the
+   only one here with a direct clinical reading.
+9. **Is the FIM test even powered?** Table C0b showed only **one** FIM feature
+   (`FIM_IgG`) in the pool — no FIM subclasses or effector readouts were
+   measured at the maternal draws. A null for FIM is therefore uninformative
+   rather than negative, and should be reported as such.
+
+---
+
+# Part 7 — Participant accounting
+
+```{r accounting, results='asis'}
+for (a in names(dat_delta)) {
+  d <- dat_delta[[a]]
+  cat(sprintf("**%s** — rise-classified mothers: **%d** (Low %d / High %d), method %s; complete clinical assessment %d.\n\n",
+              a, nrow(d), sum(d$responder == "Low"), sum(d$responder == "High"),
+              unique(as.character(cls_delta[[a]]$method))[1],
+              sum(!is.na(d$maternal_age))))
+}
+cat(sprintf("\nMothers unclassifiable under the rise definition (no complete %s/%s pair on >= %d defining features) are excluded; compare n_avg with n_delta in Table R2.\n\n",
+            V_FROM, V_TO, params$min_delta_features))
+```
+
+---
+
+*A3 rev2. Responder status is the within-arm Blom-standardised mean log10
+fold-rise in PT/FHA/PRN total IgG from the pre-vaccination to the delivery draw.
+Predictors are pre-vaccination only. The primary predictor pool excludes the
+total IgG, IgG1 and IgG3 of the defining antigens and retains FIM (pertussis,
+non-vaccine), TT (non-pertussis, both arms), DT and IPV (non-pertussis,
+Tdap-IPV), with all measured subclasses and effector functions. Uses the patched
+`R/C3_responder_helpers.R` (repaired logistic null-model refit; BH q-values). No
+infant-arm analysis. Knit with*
+`rmarkdown::render("C3_responder_phenotype_rev2.Rmd", output_format = "all")`.

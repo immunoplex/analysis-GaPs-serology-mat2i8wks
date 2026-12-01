@@ -1,0 +1,656 @@
+---
+title: "A6 refit — SBA and PTNA in their correct response form"
+subtitle: |
+  Rebuilds the A6 pathway tests after the C7 diagnostic rejected linearity and
+  rejected the censored-normal likelihood. Every model here uses EVERY
+  observation: the floor is treated as a real state of the system, not as
+  missing data and not as a latent value we failed to read.
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+params:
+  visit: "InfMon2"
+  min_n: 40
+  min_per_cell: 12        # minimum detectable subjects before a magnitude model
+  ladder_base: 2          # SBA is a 2-fold dilution series
+  out_dir: "output/a6_refit"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: readable
+    self_contained: true
+    df_print: kable
+---
+
+```{r a6r-setup, include=FALSE}
+.stamp <- format(Sys.time(), "%Y%m%d-%H%M%S")
+.figdir <- file.path("figs_a6_refit", .stamp)
+dir.create(.figdir, recursive = TRUE, showWarnings = FALSE)
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, cache = FALSE,
+                      fig.path = paste0(.figdir, "/"), dev = "png", dpi = 150,
+                      fig.width = 9, fig.height = 5)
+library(dplyr); library(tidyr); library(ggplot2)
+```
+
+```{r a6r-boot, include=FALSE}
+.load_resolver <- function() {
+  for (rel in c("R/shared_utils.R", "R/find_proj_file.R")) {
+    cand <- c(rel, file.path("..", rel), file.path("analysis", rel))
+    if (requireNamespace("here", quietly = TRUE))
+      cand <- c(here::here(rel), here::here(file.path("analysis", rel)), cand)
+    hit <- cand[file.exists(cand)]
+    if (length(hit)) source(hit[1], local = FALSE)
+  }
+  if (exists("shared_utils", mode = "function")) return(get("shared_utils"))
+  if (exists("find_proj_file", mode = "function")) return(get("find_proj_file"))
+  stop("Cannot locate R/shared_utils.R.", call. = FALSE)
+}
+pf <- .load_resolver()
+source(pf("config/endpoints.R"),            local = FALSE, encoding = "UTF-8")
+source(pf("R/C0_build_analysis_dataset.R"), local = FALSE, encoding = "UTF-8")
+source(pf("R/C1_report_units.R"),           local = FALSE, encoding = "UTF-8")
+have_mass <- requireNamespace("MASS", quietly = TRUE)
+
+OUT <- params$out_dir; dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
+AD  <- load_analysis_dataset()
+VIS <- params$visit
+ARMS <- if (exists("MATERNAL_ARMS")) MATERNAL_ARMS else c("TdaP", "TT")
+ANT <- if (exists("PATHWAY_ANTIGENS")) PATHWAY_ANTIGENS else c("PT", "FHA", "PRN")
+
+.ep <- function(nm) tryCatch(get_endpoint_config(nm)$outcome_feature,
+                             error = function(e) NA_character_)
+SBA <- .ep("SBA"); PTNA <- .ep("PTNA")
+
+## ---- wide frame: outcomes raw, predictors raw (quantity is the exposure) ----
+.feats <- unique(c(SBA, PTNA,
+                   as.vector(t(outer(ANT, c("IgG","IgG1","IgG2","IgG3","IgG4",
+                                            "FcgR2a","FcgR3b","ADCD"),
+                                     paste, sep = "_")))))
+W <- AD %>%
+  dplyr::filter(visit_name == VIS, arm_name %in% ARMS, feature %in% .feats) %>%
+  dplyr::distinct(subject_accession, feature, .keep_all = TRUE) %>%
+  dplyr::select(subject_accession, arm_name, infant_arm, feature, log_assay_value) %>%
+  tidyr::pivot_wider(id_cols = c(subject_accession, arm_name, infant_arm),
+                     names_from = feature, values_from = log_assay_value) %>%
+  as.data.frame()
+W$arm <- factor(as.character(W$arm_name), levels = c("TT", "TdaP"))
+
+## ---- the titre ladder -------------------------------------------------------
+## SBA is a serial dilution series. The 90 distinct values in the file are
+## interpolated titres; the underlying measurement is a ladder of 2-fold steps.
+## Binning BACK onto that ladder loses interpolation noise, not signal, and
+## yields an ordered categorical outcome that uses every observation in ONE
+## equation with the floor as its lowest category.
+ladder <- function(y, base = 2) {
+  lo <- min(y, na.rm = TRUE)
+  step <- log10(base)
+  k <- floor((y - lo) / step + 1e-9)
+  k[k < 0] <- 0
+  k
+}
+if (SBA %in% names(W)) {
+  W$sba      <- W[[SBA]]
+  W$sba_lod  <- min(W$sba, na.rm = TRUE)
+  W$sba_floor<- abs(W$sba - W$sba_lod) < 1e-9
+  W$sba_det  <- as.integer(!W$sba_floor)
+  W$sba_step <- ladder(W$sba, params$ladder_base)
+  W$sba_ord  <- factor(pmin(W$sba_step, 9), ordered = TRUE)   # cap the top bin
+}
+if (PTNA %in% names(W)) {
+  W$ptna     <- W[[PTNA]]
+  W$ptna_ord <- factor(round(W$ptna, 6), ordered = TRUE)
+}
+```
+
+# 1. What changed, and what every model here uses
+
+```{r a6r-frame, results='asis'}
+cat(paste0(
+"The C7 diagnostic rejected two things the previous A6 analyses relied on.\n\n",
+"**Linearity.** Function is not linear in antibody quantity. For bactericidal ",
+"activity a flexible smooth beat a straight line at p<10^-16, and a ",
+"four-parameter logistic beat the linear censored model by 144 AIC units, with ",
+"an EC50 of 1.69 log10 sitting inside the observed antibody range. For toxin ",
+"neutralisation the same held (p=5.7x10^-5, 84 AIC units). A threshold is ",
+"crossed within this cohort, which is precisely what comment C7 proposed.\n\n",
+"**The censored likelihood.** A censored-normal model assumes a graded response ",
+"exists below the detection limit and that ONE linear predictor governs both ",
+"whether a value sits at the floor and how large it is above. Neither holds: ",
+"the detectability slope is 3.57 against a magnitude slope of 0.65, and the ",
+"censored model under-predicted the floor by 0.201 in the third antibody ",
+"quartile while being near-exact in the fourth. The floor is a state of the ",
+"system, not an unread value.\n\n"))
+```
+
+```{r a6r-usage, results='asis'}
+## Be explicit about which rows each model uses. The concern that a hurdle
+## "censors" the low responses is worth answering with the counts rather than
+## with an assurance.
+if (!is.null(W$sba)) {
+  u <- data.frame(
+    model = c("Ordinal proportional odds (PRIMARY)",
+              "Hurdle part 1 — detectability",
+              "Hurdle part 2 — magnitude given detectable",
+              "Censored normal (PREVIOUS, now rejected)",
+              "Drop-the-floor (never used)"),
+    rows_used = c(sum(is.finite(W$sba)), sum(is.finite(W$sba)),
+                  sum(W$sba_det == 1L, na.rm = TRUE), sum(is.finite(W$sba)),
+                  sum(W$sba_det == 1L, na.rm = TRUE)),
+    floor_rows_used = c(sum(W$sba_floor, na.rm = TRUE), sum(W$sba_floor, na.rm = TRUE),
+                        0, sum(W$sba_floor, na.rm = TRUE), 0),
+    treats_the_floor_as = c("the lowest ordered category — a real state",
+                            "the outcome itself — a real state",
+                            "not applicable; no magnitude exists to explain",
+                            "a latent unread value — rejected by calibration",
+                            "missing — discards data"),
+    stringsAsFactors = FALSE)
+  print(knitr::kable(u, row.names = FALSE,
+    caption = paste0("Which observations each model uses. The ordinal model and ",
+      "hurdle part 1 use EVERY observation, floor included. Hurdle part 2 uses ",
+      "only detectable subjects because a subject with no killing has no ",
+      "magnitude to explain -- it is not excluded, it has already contributed ",
+      "everything it can say, in part 1. Nothing anywhere is dropped.")))
+  cat(paste0("\n**Why the ordinal model is primary.** It puts all ",
+    sum(is.finite(W$sba)), " observations in ONE equation with a graded ",
+    "response, makes no assumption about a latent value below the limit, and ",
+    "respects the fact that the assay is a dilution series rather than a ",
+    "continuous scale. The hurdle is retained alongside because its two parts ",
+    "answer a mechanistically distinct question -- whether a predictor governs ",
+    "CROSSING the threshold or SCALING above it -- which the ordinal model ",
+    "blends into a single odds ratio.\n\n"))
+  print(knitr::kable(as.data.frame(table(
+      `titre step` = W$sba_ord, arm = W$arm)),
+    row.names = FALSE,
+    caption = paste0("SBA distributed over the ", params$ladder_base,
+      "-fold titre ladder, step 0 being the assay floor. This is the outcome ",
+      "the ordinal model uses.")))
+}
+```
+
+# 2. Antigen accessibility, re-expressed
+
+🧭 *A6's strongest result was that pertactin subclass explains bactericidal
+activity far better than PT or FHA subclass (censored pseudo-R² 0.766 against
+0.119 and 0.106). That was estimated under the rejected likelihood. Here it is
+re-estimated in both correct forms, and the hurdle additionally says whether
+subclass governs crossing the threshold, scaling above it, or both.*
+
+```{r a6r-accessibility, results='asis'}
+cfix <- function(a) intersect(paste0(a, c("_IgG1", "_IgG3")), names(W))
+
+acc <- list()
+for (a in ANT) {
+  pr <- cfix(a); if (!length(pr)) next
+  for (m in ARMS) {
+    d <- W[W$arm_name == m, , drop = FALSE]
+    d <- d[stats::complete.cases(d[, c("sba", "sba_det", "sba_ord", pr), drop = FALSE]), ]
+    if (nrow(d) < params$min_n) next
+    o <- list(antigen = a, arm = m, n = nrow(d),
+              n_detect = sum(d$sba_det), pct_floor = round(100 * mean(!d$sba_det), 1))
+    ## ordinal, all rows
+    if (have_mass && dplyr::n_distinct(d$sba_ord) >= 3) {
+      f <- tryCatch(MASS::polr(stats::reformulate(pr, response = "sba_ord"),
+                               data = d, Hess = TRUE), error = function(e) NULL)
+      f0 <- tryCatch(MASS::polr(sba_ord ~ 1, data = d, Hess = TRUE),
+                     error = function(e) NULL)
+      if (!is.null(f) && !is.null(f0)) {
+        o$ordinal_p <- signif(stats::pchisq(
+          2 * (as.numeric(stats::logLik(f)) - as.numeric(stats::logLik(f0))),
+          df = length(pr), lower.tail = FALSE), 3)
+        o$ordinal_R2N <- round(1 - exp(-2 * (as.numeric(stats::logLik(f)) -
+                                             as.numeric(stats::logLik(f0))) / nrow(d)), 3)
+      }
+    }
+    ## hurdle part 1: detectability, all rows
+    g  <- tryCatch(stats::glm(stats::reformulate(pr, response = "sba_det"),
+                              data = d, family = stats::binomial()), error = function(e) NULL)
+    g0 <- tryCatch(stats::glm(sba_det ~ 1, data = d, family = stats::binomial()),
+                   error = function(e) NULL)
+    if (!is.null(g) && !is.null(g0)) {
+      o$detect_p <- signif(stats::anova(g0, g, test = "LRT")[["Pr(>Chi)"]][2], 3)
+      o$detect_R2N <- round(1 - exp(-2 * (as.numeric(stats::logLik(g)) -
+                                          as.numeric(stats::logLik(g0))) / nrow(d)), 3)
+    }
+    ## hurdle part 2: magnitude among detectable
+    dp <- d[d$sba_det == 1L, , drop = FALSE]
+    if (nrow(dp) >= params$min_per_cell) {
+      mm <- tryCatch(stats::lm(stats::reformulate(pr, response = "sba"), data = dp),
+                     error = function(e) NULL)
+      if (!is.null(mm)) {
+        o$magnitude_n <- nrow(dp)
+        o$magnitude_R2 <- round(summary(mm)$r.squared, 3)
+        o$magnitude_p <- signif(stats::anova(mm)$`Pr(>F)`[1], 3)
+      }
+    } else {
+      o$magnitude_n <- nrow(dp); o$magnitude_R2 <- NA_real_; o$magnitude_p <- NA_real_
+    }
+    acc[[length(acc) + 1]] <- as.data.frame(o, stringsAsFactors = FALSE)
+  }
+}
+if (length(acc)) {
+  at <- dplyr::bind_rows(acc)
+  ## BH within each part separately -- they are different questions, so they are
+  ## different families (A1 convention: declare the family)
+  for (cc in c("ordinal_p", "detect_p", "magnitude_p"))
+    if (cc %in% names(at)) at[[sub("_p$", "_q", cc)]] <-
+      signif(stats::p.adjust(at[[cc]], method = "BH"), 3)
+  print(knitr::kable(at, row.names = FALSE,
+    caption = paste0("Complement-fixing subclass (IgG1, IgG3) predicting ",
+      "bactericidal activity, by antigen and maternal arm. `ordinal_*` uses ",
+      "every observation in one equation; `detect_*` is whether any killing ",
+      "occurs; `magnitude_*` is how much among those in whom it does. ",
+      "q-values are Benjamini-Hochberg within each part, the three parts being ",
+      "separate families because they ask separate questions (A1 convention).")))
+  cat(paste0("\n**Read the two hurdle parts against each other.** A predictor ",
+    "significant for detectability but not magnitude governs whether the ",
+    "threshold is crossed; one significant for both scales the response as ",
+    "well. The previous single pseudo-R2 could not distinguish these, and the ",
+    "distinction is the substance of what comment C7 was pointing at.\n\n"))
+  .thin <- at[!is.na(at$magnitude_n) & at$magnitude_n < params$min_per_cell, , drop = FALSE]
+  if (nrow(.thin))
+    cat(sprintf(paste0("> **Magnitude not estimable in %d cell(s)** (fewer than ",
+      "%d detectable subjects): %s. In the tetanus-toxoid arm most infants have ",
+      "no detectable killing at all, so that arm supports a detectability ",
+      "analysis and not a magnitude one. That is the finding restated, not a ",
+      "limitation to apologise for.\n\n"), nrow(.thin), params$min_per_cell,
+      paste(paste0(.thin$antigen, "/", .thin$arm), collapse = ", ")))
+}
+```
+
+# 3. Where does Fc-receptor binding act — crossing or scaling?
+
+🧭 *A6 found the Fc-receptor block adds to bactericidal activity beyond subclass
+(q = 0.031 in three of six strata) and that the contribution sits entirely in the
+component shared with FcγRIIa. Both results came from the rejected likelihood.
+The hurdle asks the sharper question: does Fc-receptor engagement help cross the
+threshold, or scale the response above it? The detectability and magnitude slopes
+differ by a factor of 5.5, so these are not the same question.*
+
+```{r a6r-fcgr, results='asis'}
+fc <- list()
+for (a in ANT) {
+  base <- cfix(a)
+  add  <- intersect(paste0(a, c("_FcgR2a", "_FcgR3b")), names(W))
+  if (!length(base) || !length(add)) next
+  for (m in ARMS) {
+    d <- W[W$arm_name == m, , drop = FALSE]
+    d <- d[stats::complete.cases(d[, c("sba","sba_det","sba_ord",base,add), drop = FALSE]), ]
+    if (nrow(d) < params$min_n) next
+    o <- list(antigen = a, arm = m, n = nrow(d), n_detect = sum(d$sba_det))
+    ## ordinal increment
+    if (have_mass && dplyr::n_distinct(d$sba_ord) >= 3) {
+      f0 <- tryCatch(MASS::polr(stats::reformulate(base, response = "sba_ord"),
+                                data = d, Hess = TRUE), error = function(e) NULL)
+      f1 <- tryCatch(MASS::polr(stats::reformulate(c(base, add), response = "sba_ord"),
+                                data = d, Hess = TRUE), error = function(e) NULL)
+      if (!is.null(f0) && !is.null(f1))
+        o$ordinal_p <- signif(stats::pchisq(
+          2 * (as.numeric(stats::logLik(f1)) - as.numeric(stats::logLik(f0))),
+          df = length(add), lower.tail = FALSE), 3)
+    }
+    ## detectability increment
+    g0 <- tryCatch(stats::glm(stats::reformulate(base, response = "sba_det"),
+                              data = d, family = stats::binomial()), error = function(e) NULL)
+    g1 <- tryCatch(stats::glm(stats::reformulate(c(base, add), response = "sba_det"),
+                              data = d, family = stats::binomial()), error = function(e) NULL)
+    if (!is.null(g0) && !is.null(g1))
+      o$detect_p <- signif(stats::anova(g0, g1, test = "LRT")[["Pr(>Chi)"]][2], 3)
+    ## magnitude increment
+    dp <- d[d$sba_det == 1L, , drop = FALSE]
+    o$magnitude_n <- nrow(dp)
+    if (nrow(dp) >= params$min_per_cell + length(add)) {
+      m0 <- tryCatch(stats::lm(stats::reformulate(base, response = "sba"), data = dp),
+                     error = function(e) NULL)
+      m1 <- tryCatch(stats::lm(stats::reformulate(c(base, add), response = "sba"), data = dp),
+                     error = function(e) NULL)
+      if (!is.null(m0) && !is.null(m1))
+        o$magnitude_p <- signif(stats::anova(m0, m1)$`Pr(>F)`[2], 3)
+    }
+    fc[[length(fc) + 1]] <- as.data.frame(o, stringsAsFactors = FALSE)
+  }
+}
+if (length(fc)) {
+  ft <- dplyr::bind_rows(fc)
+  for (cc in c("ordinal_p", "detect_p", "magnitude_p"))
+    if (cc %in% names(ft)) ft[[sub("_p$", "_q", cc)]] <-
+      signif(stats::p.adjust(ft[[cc]], method = "BH"), 3)
+  print(knitr::kable(ft, row.names = FALSE,
+    caption = paste0("What the Fc-receptor block adds BEYOND the ",
+      "complement-fixing subclasses, in each response form. q-values are BH ",
+      "within each part across the antigen-by-arm strata.")))
+  cat(paste0("\n**The interpretation now available.** If Fc-receptor binding ",
+    "adds to DETECTABILITY but not MAGNITUDE, it governs whether complement ",
+    "killing is initiated rather than how vigorous it is once under way -- ",
+    "which fits the C1q hexamerisation mechanism, where a surface-density ",
+    "threshold must be reached before complement engages at all, and which is a ",
+    "sharper and more mechanistic claim than A6 could previously make.\n\n"))
+}
+```
+
+```{r a6r-decomp, results='asis'}
+## shared FcgR2a component vs the FcgR3b-specific (afucosylation) residual,
+## in both parts
+dc <- list()
+for (a in ANT) {
+  base <- cfix(a)
+  f2 <- paste0(a, "_FcgR2a"); f3 <- paste0(a, "_FcgR3b")
+  if (!length(base) || !all(c(f2, f3) %in% names(W))) next
+  for (m in ARMS) {
+    d <- W[W$arm_name == m, , drop = FALSE]
+    d <- d[stats::complete.cases(d[, c("sba","sba_det","sba_ord",base,f2,f3), drop = FALSE]), ]
+    if (nrow(d) < params$min_n) next
+    rr <- stats::lm(stats::reformulate(f2, response = f3), data = d)
+    d$r3b <- as.numeric(stats::residuals(rr))
+    o <- list(antigen = a, arm = m, n = nrow(d),
+              R2_3b_on_2a = round(summary(rr)$r.squared, 3))
+    g <- function(bs, ad) {
+      a0 <- tryCatch(stats::glm(stats::reformulate(bs, response = "sba_det"),
+                                data = d, family = stats::binomial()), error = function(e) NULL)
+      a1 <- tryCatch(stats::glm(stats::reformulate(c(bs, ad), response = "sba_det"),
+                                data = d, family = stats::binomial()), error = function(e) NULL)
+      if (is.null(a0) || is.null(a1)) return(NA_real_)
+      signif(stats::anova(a0, a1, test = "LRT")[["Pr(>Chi)"]][2], 3)
+    }
+    o$detect_shared_p <- g(base, f2)
+    o$detect_3b_specific_p <- g(c(base, f2), "r3b")
+    dp <- d[d$sba_det == 1L, , drop = FALSE]
+    o$magnitude_n <- nrow(dp)
+    if (nrow(dp) >= params$min_per_cell + 2L) {
+      h <- function(bs, ad) {
+        a0 <- stats::lm(stats::reformulate(bs, response = "sba"), data = dp)
+        a1 <- stats::lm(stats::reformulate(c(bs, ad), response = "sba"), data = dp)
+        signif(stats::anova(a0, a1)$`Pr(>F)`[2], 3)
+      }
+      o$magnitude_shared_p <- tryCatch(h(base, f2), error = function(e) NA_real_)
+      o$magnitude_3b_specific_p <- tryCatch(h(c(base, f2), "r3b"), error = function(e) NA_real_)
+    }
+    dc[[length(dc) + 1]] <- as.data.frame(o, stringsAsFactors = FALSE)
+  }
+}
+if (length(dc)) {
+  dt <- dplyr::bind_rows(dc)
+  for (cc in grep("_p$", names(dt), value = TRUE))
+    dt[[sub("_p$", "_q", cc)]] <- signif(stats::p.adjust(dt[[cc]], method = "BH"), 3)
+  print(knitr::kable(dt, row.names = FALSE,
+    caption = paste0("The Fc-receptor contribution split into the component ",
+      "shared with FcgRIIa -- quantity, subclass and galactosylation, all of ",
+      "which reach C1q -- and the FcgRIIIb-specific residual approximating ",
+      "afucosylation, which does not. Tested in both hurdle parts. A6's ",
+      "conclusion was that the contribution sits entirely in the shared ",
+      "component; this re-tests it in the correct response form.")))
+}
+```
+
+# 4. Do the arms share one curve? (quantity versus quality)
+
+🧭 *The sharp form of C7's question, and the answer A6 should lead with. Quantity
+moves a subject along a dose-response curve; quality shifts the curve. The C7
+diagnostic already found the arms do NOT share one curve for bactericidal
+activity — detectability interaction p = 0.015, magnitude interaction p = 0.0006,
+and a main effect of −0.286 at equal antibody. Here that is estimated per
+antigen, and the sign is examined, because it runs opposite to the naive
+expectation.*
+
+```{r a6r-armshift, results='asis'}
+ash <- list()
+for (a in ANT) {
+  ab <- paste0(a, "_IgG"); if (!ab %in% names(W)) next
+  d <- W[stats::complete.cases(W[, c("sba","sba_det",ab,"arm"), drop = FALSE]), ]
+  if (nrow(d) < params$min_n) next
+  d$x <- d[[ab]]
+  o <- list(antigen = a, n = nrow(d))
+  ## detectability: shared vs arm-specific slope
+  g0 <- tryCatch(stats::glm(sba_det ~ x + arm, data = d, family = stats::binomial()),
+                 error = function(e) NULL)
+  g1 <- tryCatch(stats::glm(sba_det ~ x * arm, data = d, family = stats::binomial()),
+                 error = function(e) NULL)
+  if (!is.null(g0) && !is.null(g1)) {
+    o$detect_interaction_p <- signif(stats::anova(g0, g1, test = "LRT")[["Pr(>Chi)"]][2], 3)
+    o$detect_arm_OR <- round(exp(unname(stats::coef(g0)["armTdaP"])), 2)
+    o$detect_arm_p <- signif(summary(g0)$coefficients["armTdaP", 4], 3)
+  }
+  ## magnitude among detectable
+  dp <- d[d$sba_det == 1L, , drop = FALSE]
+  o$magnitude_n <- nrow(dp)
+  if (nrow(dp) >= 30L && all(table(dp$arm) >= params$min_per_cell)) {
+    m0 <- stats::lm(sba ~ x + arm, data = dp)
+    m1 <- stats::lm(sba ~ x * arm, data = dp)
+    o$magnitude_interaction_p <- signif(stats::anova(m0, m1)$`Pr(>F)`[2], 3)
+    o$magnitude_arm_log10 <- round(unname(stats::coef(m0)["armTdaP"]), 3)
+    o$magnitude_arm_fold <- fmt_fold(log10_diff = unname(stats::coef(m0)["armTdaP"]))
+    o$magnitude_arm_p <- signif(summary(m0)$coefficients["armTdaP", 4], 3)
+  }
+  ash[[length(ash) + 1]] <- as.data.frame(o, stringsAsFactors = FALSE)
+}
+if (length(ash)) {
+  st <- dplyr::bind_rows(ash)
+  print(knitr::kable(st, row.names = FALSE,
+    caption = paste0("Does the antibody-to-SBA relationship differ between ",
+      "maternal arms? `*_interaction_p` tests a difference in curve SHAPE; ",
+      "`*_arm_*` is a vertical shift at equal antibody, i.e. the same antibody ",
+      "achieving different function. Effect sizes follow the A1 convention: ",
+      "odds ratio for detectability, fold-change for magnitude.")))
+  cat(paste0("\n**On the direction, which needs care in the write-up.** The C7 ",
+    "diagnostic found the magnitude shift to be NEGATIVE: at equal ",
+    "pertussis-specific antibody, infants of Tdap-IPV-vaccinated mothers had ",
+    "LOWER bactericidal activity. That is the same direction as the blunting ",
+    "visible in the InfMon5 and InfMon9 panels, and it is a claim about ",
+    "efficiency per unit antibody rather than about absolute protection -- those ",
+    "infants still have far more antibody and higher absolute SBA. Both ",
+    "statements must appear together or the result will be misread.\n\n"))
+}
+```
+
+```{r a6r-curvefig, fig.width=9, fig.height=4.6}
+if (!is.null(W$sba)) {
+  ab <- paste0(ANT[1], "_IgG")
+  dd <- dplyr::bind_rows(lapply(ANT, function(a) {
+    k <- paste0(a, "_IgG"); if (!k %in% names(W)) return(NULL)
+    data.frame(antigen = a, x = W[[k]], y = W$sba, arm = W$arm,
+               floor = W$sba_floor, stringsAsFactors = FALSE)
+  }))
+  dd <- dd[is.finite(dd$x) & is.finite(dd$y), ]
+  p <- ggplot2::ggplot(dd, ggplot2::aes(x, y, colour = arm, fill = arm)) +
+    ggplot2::geom_point(ggplot2::aes(shape = floor), alpha = 0.5, size = 1.6) +
+    ggplot2::geom_smooth(method = "gam", formula = y ~ s(x, k = 4), se = TRUE,
+                         alpha = 0.15, linewidth = 0.7) +
+    ggplot2::facet_wrap(~ antigen, scales = "free_x") +
+    ggplot2::scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 4),
+                                name = "at assay floor") +
+    ggplot2::labs(x = "log10 antigen-specific total IgG",
+                  y = "log10 SBA titre",
+                  title = "One curve or two? Antibody quantity to bactericidal activity",
+                  subtitle = paste0("Crosses are observations at the assay floor ",
+                    "and are used by every model here. Separated curves mean the ",
+                    "same antibody achieves different function.")) +
+    ggplot2::theme_bw(base_size = 11)
+  print(p)
+  ggplot2::ggsave(file.path(OUT, "arm_curves_by_antigen.png"), p,
+                  width = 9, height = 4.6, dpi = 200)
+}
+```
+
+## 4b. Is the arm contrast estimable? Overlap in antibody
+
+🧭 *"At equal antibody" is only estimable where the arms' antibody
+distributions overlap. Maternal vaccination raises pertactin-specific IgG about
+36-fold, so the common support may be a thin tail — vaccinated infants at the
+bottom of their range against unvaccinated infants at the top of theirs. An arm
+coefficient fitted mostly outside that region is extrapolation rather than
+contrast, and its sign can reverse for that reason alone. The pertactin result
+below reverses relative to PT and FHA, so this check decides whether it can be
+reported.*
+
+```{r a6r-overlap, results='asis'}
+ov <- list()
+for (a in ANT) {
+  ab <- paste0(a, "_IgG"); if (!ab %in% names(W)) next
+  d <- W[is.finite(W[[ab]]), , drop = FALSE]
+  x <- d[[ab]]; g <- d$arm
+  r_tt <- range(x[g == "TT"], na.rm = TRUE)
+  r_td <- range(x[g == "TdaP"], na.rm = TRUE)
+  lo <- max(r_tt[1], r_td[1]); hi <- min(r_tt[2], r_td[2])
+  inside <- x >= lo & x <= hi
+  ov[[length(ov) + 1]] <- data.frame(
+    antigen = a,
+    TT_range  = sprintf("%.2f to %.2f", r_tt[1], r_tt[2]),
+    TdaP_range = sprintf("%.2f to %.2f", r_td[1], r_td[2]),
+    overlap = if (hi > lo) sprintf("%.2f to %.2f", lo, hi) else "none",
+    pct_TT_in_overlap = round(100 * mean(inside[g == "TT"]), 1),
+    pct_TdaP_in_overlap = round(100 * mean(inside[g == "TdaP"]), 1),
+    n_in_overlap = sum(inside),
+    median_gap_log10 = round(stats::median(x[g == "TdaP"], na.rm = TRUE) -
+                             stats::median(x[g == "TT"], na.rm = TRUE), 2),
+    stringsAsFactors = FALSE)
+}
+if (length(ov)) {
+  ot <- dplyr::bind_rows(ov)
+  ot$median_gap_fold <- fmt_fold(log10_diff = ot$median_gap_log10, direction = FALSE)
+  print(knitr::kable(ot, row.names = FALSE,
+    caption = paste0("Common support in antigen-specific antibody between the ",
+      "maternal arms. `median_gap_fold` is how far apart the arms sit. An arm ",
+      "contrast is interpretable only over the overlap; where one arm has few ",
+      "subjects inside it, the coefficient is extrapolating.")))
+  .thin <- ot[pmin(ot$pct_TT_in_overlap, ot$pct_TdaP_in_overlap) < 40, , drop = FALSE]
+  if (nrow(.thin))
+    cat(sprintf(paste0("\n> **Thin overlap for %s.** Fewer than 40%% of one ",
+      "arm's subjects fall inside the common support, so the arm coefficient ",
+      "there rests largely on extrapolation and should NOT be reported as ",
+      "'the same antibody achieving different function'. Report the curves ",
+      "instead, and restrict any numerical contrast to the overlap region.\n\n"),
+      paste(.thin$antigen, collapse = ", ")))
+  else
+    cat("\n> Overlap is adequate in every antigen; the arm contrasts are ",
+        "estimable over the common support.\n\n", sep = "")
+}
+```
+
+```{r a6r-overlap-refit, results='asis'}
+## Re-fit the arm contrast RESTRICTED to the overlap region. If the sign or
+## significance changes, the unrestricted estimate was extrapolation.
+rr <- list()
+for (a in ANT) {
+  ab <- paste0(a, "_IgG"); if (!ab %in% names(W)) next
+  d <- W[stats::complete.cases(W[, c("sba","sba_det",ab,"arm"), drop = FALSE]), ]
+  d$x <- d[[ab]]
+  lo <- max(min(d$x[d$arm == "TT"]), min(d$x[d$arm == "TdaP"]))
+  hi <- min(max(d$x[d$arm == "TT"]), max(d$x[d$arm == "TdaP"]))
+  dj <- d[d$x >= lo & d$x <= hi, , drop = FALSE]
+  o <- list(antigen = a, n_full = nrow(d), n_overlap = nrow(dj))
+  if (nrow(dj) >= params$min_n && dplyr::n_distinct(dj$arm) == 2 &&
+      all(table(dj$arm) >= params$min_per_cell)) {
+    g <- tryCatch(stats::glm(sba_det ~ x + arm, data = dj,
+                             family = stats::binomial()), error = function(e) NULL)
+    if (!is.null(g) && "armTdaP" %in% rownames(summary(g)$coefficients)) {
+      o$detect_arm_OR_overlap <- round(exp(unname(stats::coef(g)["armTdaP"])), 2)
+      o$detect_arm_p_overlap <- signif(summary(g)$coefficients["armTdaP", 4], 3)
+    }
+    dp <- dj[dj$sba_det == 1L, , drop = FALSE]
+    if (nrow(dp) >= 25L && all(table(dp$arm) >= params$min_per_cell)) {
+      m <- stats::lm(sba ~ x + arm, data = dp)
+      o$magnitude_arm_fold_overlap <-
+        fmt_fold(log10_diff = unname(stats::coef(m)["armTdaP"]))
+      o$magnitude_arm_p_overlap <- signif(summary(m)$coefficients["armTdaP", 4], 3)
+    } else {
+      o$magnitude_arm_fold_overlap <- NA_character_
+      o$magnitude_arm_p_overlap <- NA_real_
+    }
+  }
+  rr[[length(rr) + 1]] <- as.data.frame(o, stringsAsFactors = FALSE)
+}
+if (length(rr))
+  print(knitr::kable(dplyr::bind_rows(rr), row.names = FALSE,
+    caption = paste0("Arm contrast re-fitted over the overlap region only. ",
+      "Compare with the unrestricted estimates above: a sign change or a loss ",
+      "of significance means the unrestricted coefficient was extrapolating ",
+      "beyond the common support, and only the restricted one should be ",
+      "reported.")))
+```
+
+# 5. PTNA as an ordinal outcome, including its negative-control role
+
+🧭 *PTNA takes eight distinct values — a dilution ladder, ordinal by
+construction. A6 used it as an Fc-independent negative control: toxin
+neutralisation is Fab-mediated, so no Fc feature should predict it once
+PT-specific IgG is held. That test is now run in the correct form.*
+
+```{r a6r-ptna, results='asis'}
+if (have_mass && !is.null(W$ptna_ord)) {
+  base <- intersect(c("PT_IgG1", "PT_IgG3"), names(W))
+  addl <- list(`FcgR2a` = "PT_FcgR2a", `FcgR3b` = "PT_FcgR3b", `ADCD` = "PT_ADCD")
+  rows <- list()
+  for (m in ARMS) {
+    d <- W[W$arm_name == m, , drop = FALSE]
+    d <- d[stats::complete.cases(d[, c("ptna_ord", base), drop = FALSE]), ]
+    if (nrow(d) < params$min_n || dplyr::n_distinct(d$ptna_ord) < 3) next
+    f0 <- tryCatch(MASS::polr(stats::reformulate(base, response = "ptna_ord"),
+                              data = d, Hess = TRUE), error = function(e) NULL)
+    if (is.null(f0)) next
+    ct <- summary(f0)$coefficients
+    for (nm in names(addl)) {
+      v <- addl[[nm]]; if (!v %in% names(d)) next
+      dd <- d[is.finite(d[[v]]), , drop = FALSE]
+      if (nrow(dd) < params$min_n) next
+      a0 <- tryCatch(MASS::polr(stats::reformulate(base, response = "ptna_ord"),
+                                data = dd, Hess = TRUE), error = function(e) NULL)
+      a1 <- tryCatch(MASS::polr(stats::reformulate(c(base, v), response = "ptna_ord"),
+                                data = dd, Hess = TRUE), error = function(e) NULL)
+      if (is.null(a0) || is.null(a1)) next
+      rows[[length(rows) + 1]] <- data.frame(
+        arm = m, added = nm, n = nrow(dd),
+        OR_IgG1_per_log10 = round(exp(unname(ct["PT_IgG1", "Value"])), 2),
+        p_added = signif(stats::pchisq(
+          2 * (as.numeric(stats::logLik(a1)) - as.numeric(stats::logLik(a0))),
+          df = 1, lower.tail = FALSE), 3),
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (length(rows)) {
+    rt <- dplyr::bind_rows(rows)
+    rt$q_added <- signif(stats::p.adjust(rt$p_added, method = "BH"), 3)
+    print(knitr::kable(rt, row.names = FALSE,
+      caption = paste0("PTNA as a proportional-odds outcome over its eight-level ",
+        "titre ladder. `OR_IgG1_per_log10` is the odds of a higher ",
+        "neutralisation titre per log10 of PT-specific IgG1. `p_added` tests ",
+        "whether each Fc feature adds beyond the subclass block -- the ",
+        "Fc-independence check, since Fab-mediated neutralisation should not ",
+        "require Fc engagement. q is BH across this table.")))
+    cat(paste0("\n**If an Fc feature still predicts PTNA**, it is acting as a ",
+      "proxy for antibody quantity or quality rather than through Fc ",
+      "engagement, and any Fc-receptor association with the complement ",
+      "endpoints must be discounted accordingly. This was A6's argument; the ",
+      "ordinal form makes it on the correct scale.\n\n"))
+  }
+}
+```
+
+# 6. What this changes in A6
+
+```{r a6r-synthesis, results='asis'}
+cat(paste0(
+"**The framing changes, and it improves.** A6 currently reports that ",
+"Fc-receptor binding contributes to bactericidal activity through a shared ",
+"Fc-quality component. In hurdle geometry the claim becomes specific about ",
+"WHERE it contributes -- initiating complement killing, or scaling it once ",
+"begun -- and the detectability and magnitude slopes differ by a factor of 5.5, ",
+"so that distinction is real rather than decorative.\n\n",
+"**Two numbers must be replaced wherever they appear.** The censored pseudo-R2 ",
+"values (0.766 / 0.119 / 0.106 for the accessibility result) and the ",
+"FcgR-increment q-values were estimated under a rejected likelihood. Section 2 ",
+"and section 3 above supply their replacements.\n\n",
+"**One conclusion should survive and be stated more strongly.** Pertactin ",
+"remains the antigen that carries bactericidal activity, and the reason is ",
+"unchanged: it is the only defining antigen retained on the bacterial surface. ",
+"If anything a threshold model supports this better than a linear one, because ",
+"surface retention is exactly what determines whether antibody accumulates to ",
+"the density C1q requires.\n\n",
+"**The structural-equation work should be retired rather than refitted.** Those ",
+"models assumed multivariate normality of a response we now know is an ordered ",
+"ladder with 59% of its mass at the floor. Only 2 of 14 strata admitted any ",
+"structure, and the reason was always this. Report the serial chain's ",
+"rejection, which is robust, and drop the model comparison.\n\n",
+"**A1 needs one added sentence.** The effect-size convention is fold-change, ",
+"but this document reports odds ratios for detectability and for the ordinal ",
+"models. Neither is a fold-change, and the convention should say that ordinal ",
+"and binary parts are reported as odds ratios per log10 of antibody.\n\n"))
+```

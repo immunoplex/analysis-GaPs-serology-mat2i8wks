@@ -1,0 +1,718 @@
+---
+title: "C0 · Build the canonical analysis dataset (v2)"
+subtitle: |
+  Runs the slope-homogeneity test, builds the combined raw + standardised
+  dataset with validation gates enabled, prints the manifest, and writes
+  data/analysis_serology_v2.RData. Read Part 2 before running: it says what to
+  do when a gate fails, which is the whole point of the gates.
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+params:
+  data_file: "data/d_set.RData"
+  data_object: "ebaa_extra2"
+  out_file: "data/analysis_serology_v2.RData"
+  visit_term: true          # TRUE = common within-visit slope (recommended)
+  drop_na_visit: true       # unmapped maternal 15-month draw, outside all analysis windows
+  strict: true              # TRUE = a failed gate stops the build
+  write_output: true       # set TRUE only after the gates pass
+  homogeneity_only: false   # TRUE = run Part 1 and stop
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    df_print: kable
+    theme: readable
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message = TRUE, warning = TRUE, echo = TRUE)
+library(dplyr); library(tidyr)
+```
+
+```{r bootstrap}
+.load_resolver <- function() {
+  for (rel in c("R/shared_utils.R", "R/find_proj_file.R")) {
+    cand <- c(rel, file.path("..", rel), file.path("analysis", rel))
+    if (requireNamespace("here", quietly = TRUE))
+      cand <- c(here::here(rel), here::here(file.path("analysis", rel)), cand)
+    hit <- cand[file.exists(cand)]
+    if (length(hit)) source(hit[1], local = FALSE)
+  }
+  if (exists("shared_utils", mode = "function")) return(get("shared_utils"))
+  if (exists("find_proj_file", mode = "function")) return(get("find_proj_file"))
+  stop("Cannot locate R/shared_utils.R or R/find_proj_file.R.", call. = FALSE)
+}
+pf <- .load_resolver()
+
+source(pf("config/endpoints.R"),               local = FALSE, encoding = "UTF-8")
+for (h in c("R/C1_serology_helpers.R", "R/serology_helpers.R")) {
+  p <- tryCatch(pf(h), error = function(e) NULL)
+  if (!is.null(p) && file.exists(p)) { source(p, local = FALSE, encoding = "UTF-8"); break }
+}
+source(pf("R/C0_standardise_v2.R"),            local = FALSE, encoding = "UTF-8")
+source(pf("R/C0_build_analysis_dataset.R"),    local = FALSE, encoding = "UTF-8")
+
+data_raw <- load_serology_data(pf(params$data_file), object_name = params$data_object)
+cat(sprintf("input: %d rows, %d features, visits %s\n",
+            nrow(data_raw), dplyr::n_distinct(data_raw$feature),
+            paste(sort(unique(as.character(data_raw$visit_name))), collapse = "/")))
+```
+
+---
+
+# Part 0 — Is the censoring flag present?
+
+Check this first. `scratch/diagnose_censoring.R` shows the normalisation stage
+computes an `oor_flag` with levels `ok`, `below_clamped`, `above_clamped` and
+`no_transfer`. That is the authoritative record of which observations were
+clamped to the infant standard's calibration limits, and it distinguishes left
+from right censoring and both from a failed transfer — none of which can be
+recovered by inspecting values afterwards.
+
+**If `oor_flag` is present here, the non-detect question is answered and no
+substitution rule needs guessing.** If it is absent, it exists upstream in
+`mat_baa_norm` but has not been propagated into `d_set.RData`, and propagating
+it is a plumbing change rather than an analytical decision.
+
+```{r part0-flag}
+has_flag <- "oor_flag" %in% names(data_raw)
+if (has_flag) {
+  print(table(data_raw$oor_flag, useNA = "ifany"))
+  cat("\noor_flag IS present -- censoring will be taken from it.\n")
+} else {
+  cat("oor_flag is NOT present in", params$data_object, "\n\n")
+  cat("Columns available:\n"); print(names(data_raw))
+  cat("\nThe build will fall back to inferring the detection limit from the\n",
+      "value distribution (spike-and-gap). That works, but it cannot separate\n",
+      "left- from right-clamping or either from a failed transfer. Propagating\n",
+      "oor_flag from mat_baa_norm into d_set.RData is the better fix and is\n",
+      "worth doing before this dataset is used for anything final.\n", sep = "")
+}
+```
+
+---
+
+# Part 0b — The rows with no visit label
+
+🧭 *A row that cannot be placed in time cannot enter either the between-visit or
+the within-visit analysis, so these should not exist. This names them before
+any decision is taken.*
+
+```{r part0b-rawvisits, results='asis'}
+## WHICH visit code is unmapped?
+##
+## The NA labels are one row per subject per feature -- an entire visit, not
+## scattered corruption. VISIT_RECODE is a named lookup, and a lookup against a
+## name that is not in the map returns NA rather than passing the original
+## through. So an unmapped visit code silently becomes NA and the whole
+## timepoint disappears.
+##
+## The recode has already overwritten the code by the time data_raw exists, so
+## read it from the raw object directly.
+.rawfile <- pf(params$data_file)
+.e <- new.env(parent = emptyenv())
+.ok <- isTRUE(tryCatch({ load(.rawfile, envir = .e); TRUE },
+                       error = function(e) FALSE))
+if (!.ok || !exists(params$data_object, envir = .e)) {
+  cat("*Could not load the raw object to inspect visit codes.*\n\n")
+} else {
+  .ro <- as.data.frame(get(params$data_object, envir = .e))
+  .vcol <- intersect(c("visit_name", "visit", "visit_code", "timepoint"),
+                     names(.ro))
+  if (!length(.vcol)) {
+    cat("*No visit column found in the raw object; columns are:*\n\n")
+    print(utils::head(names(.ro), 40))
+  } else {
+    vv <- as.character(.ro[[.vcol[1]]])
+    tb <- as.data.frame(table(visit_code = vv), stringsAsFactors = FALSE)
+    tb$in_VISIT_RECODE <- tb$visit_code %in% names(VISIT_RECODE)
+    tb$maps_to <- ifelse(tb$in_VISIT_RECODE,
+                         unname(VISIT_RECODE[tb$visit_code]), "— UNMAPPED → NA")
+    print(knitr::kable(tb[order(tb$in_VISIT_RECODE, -tb$Freq), ],
+      row.names = FALSE,
+      caption = sprintf(paste0("Raw visit codes in `%s` (column `%s`) against ",
+        "VISIT_RECODE. Any code with `in_VISIT_RECODE = FALSE` becomes NA, and ",
+        "that whole timepoint is dropped from every analysis."),
+        params$data_object, .vcol[1])))
+    unmapped <- tb$visit_code[!tb$in_VISIT_RECODE]
+    if (length(unmapped)) {
+      cat(sprintf(paste0("\n> **Unmapped visit code(s): `%s`.** Add them to ",
+        "`VISIT_RECODE` in `config/endpoints.R` (and to `VISIT_ORDER` if they ",
+        "should appear in ordered output), or confirm they are deliberately ",
+        "excluded. Until then the timepoint is silently absent from every ",
+        "analysis rather than reported as missing.\n\n"),
+        paste(unmapped, collapse = "`, `")))
+      cat(paste0("> This matters beyond tidiness. If the unmapped code is a ",
+        "maternal draw, the A3 response calculations are computed over an ",
+        "incomplete set of timepoints; if it is an infant draw, the ",
+        "concurrent-visit analyses are missing a visit they should have had ",
+        "the option to use.\n\n"))
+    } else {
+      cat("\nEvery raw visit code is mapped. The NA labels arise elsewhere.\n\n")
+    }
+  }
+}
+```
+
+```{r part0b-navisit, results='asis'}
+## Run on the SOURCE data, not on the built dataset: `ad` does not exist until
+## Part 3, and the question is where these rows come from upstream rather than
+## what the build did with them. `antigen` is derived here because the source
+## frame may not carry it.
+.src <- as.data.frame(data_raw)
+if (!"antigen" %in% names(.src))
+  .src$antigen <- sub("_.*$", "", as.character(.src$feature))
+nv <- ad_diagnose_na_visit(.src)
+if (nv$n == 0L) {
+  cat("No rows with a missing visit label.\n\n")
+} else {
+  cat(sprintf(paste0("**%d source rows (%.1f%% of the input) have no visit label**, ",
+    "across %d of %d features and %d of %d subjects. %d carry a finite assay ",
+    "value.\n\n"), nv$n, 100 * nv$n / nrow(.src),
+    nv$n_features_affected, nv$n_features_total,
+    nv$n_subjects_affected, nv$n_subjects_total, nv$n_with_finite_value))
+  cat("Shape of the problem: **", nv$shape, "**\n\n", sep = "")
+  print(knitr::kable(utils::head(nv$by_feature, 25), row.names = FALSE,
+    col.names = c("feature", "n_rows_with_NA_visit"),
+    caption = "Features carrying rows with no visit label, most affected first."))
+  if (nrow(nv$by_antigen))
+    print(knitr::kable(nv$by_antigen, row.names = FALSE,
+      col.names = c("antigen", "n_rows_with_NA_visit"),
+      caption = "Same, by antigen."))
+  print(knitr::kable(utils::head(nv$by_subject, 15), row.names = FALSE,
+    col.names = c("subject_accession", "n_rows_with_NA_visit"),
+    caption = paste0("Subjects with the most NA-visit rows. Identifiers outside ",
+      "the study series would indicate control or standard wells carried ",
+      "through as samples.")))
+  cat(paste0("\n**Does this corrupt the standardisation?** No, but it needed ",
+    "checking. Both fitting branches exclude these rows from estimation (the ",
+    "linear model through `na.omit`, cgam through an explicit filter), so the ",
+    "adjustment coefficient is unbiased. Two leaks have now been closed: the ",
+    "weight pilot had no visit term and so was learning from these rows, and ",
+    "they were receiving an `adj_value` with no `resid_within` -- which would ",
+    "have let a between-visit delta silently include rows with no timepoint. ",
+    "They now carry neither.\n\n"))
+  cat(paste0("**What to do.** Find them at source rather than dropping them ",
+    "here. The `shape` line above says where to look: a single feature block ",
+    "points at one assay or plate; a subject subset points at an unmapped ",
+    "visit label or non-study wells; spread across both points at a join or a ",
+    "missing visit column upstream.\n\n"))
+}
+```
+
+---
+
+# Part 1 — Slope homogeneity: does one adjustment coefficient serve every visit?
+
+🧭 *This decides the specification. The common-slope design assumes the
+relationship between a feature and its matched total IgG has the same slope at
+every visit, with only the level shifting. If that fails for a feature, the
+adjusted value for that feature is not comparable across visits and the
+reference-standardised fallback is needed instead.*
+
+```{r part1-prep}
+d <- ad_attach_total_igg(as.data.frame(data_raw))
+d <- if (has_flag) ad_censor_from_flag(d) else ad_flag_censored(d)
+
+feat_ok <- d %>%
+  dplyr::filter(is.finite(log_total_IgG_MFI), analyte != "IgG") %>%
+  dplyr::count(feature) %>%
+  dplyr::filter(n >= 40) %>%
+  dplyr::pull(feature) %>% as.character() %>% sort()
+cat(sprintf("%d features testable (>=40 rows with a matched total IgG)\n",
+            length(feat_ok)))
+```
+
+```{r part1-homogeneity}
+hom <- std_homogeneity(
+  d[, c("subject_accession", "visit_name", "feature",
+        "log_assay_value", "log_total_IgG_MFI", "censored")],
+  features = feat_ok, censor_col = "censored")
+
+if (!nrow(hom)) {
+  cat("No feature was testable. Check that more than one visit is present.\n")
+} else {
+  knitr::kable(utils::head(hom, 25), row.names = FALSE,
+    caption = paste0("Slope-homogeneity test per feature. A significant ",
+      "interaction (q < 0.05) means the feature-to-total-IgG slope differs by ",
+      "visit, so no single adjustment coefficient is valid across visits for ",
+      "that feature. Sorted by raw p."))
+}
+```
+
+```{r part1-verdict, results='asis'}
+if (nrow(hom)) {
+  n_fail <- sum(hom$q_interaction < 0.05, na.rm = TRUE)
+  cat(sprintf("\n**%d of %d features reject slope homogeneity at BH q < 0.05.**\n\n",
+              n_fail, nrow(hom)))
+  cat("How to read this:\n\n")
+  cat("- **0, or a small handful of features:** proceed with the common-slope\n",
+      "  specification (`visit_term: true`). Name the exceptions in Methods and\n",
+      "  treat their cross-visit comparisons with caution.\n", sep = "")
+  cat("- **A substantial minority, but not the features the analyses depend on:**\n",
+      "  proceed, and check whether any affected feature appears in A3's\n",
+      "  response score (PT/FHA/PRN total IgG) or in A4's subclass sets. If not,\n",
+      "  the risk is contained.\n", sep = "")
+  cat("- **Most features, or any of the defining antigens:** stop. The common\n",
+      "  adjustment is not valid and the reference-standardised fallback is\n",
+      "  needed (STANDARDISATION_v2_strategy.md Part 5). Do not build with\n",
+      "  `visit_term: true` and report cross-visit comparisons from it.\n", sep = "")
+  if (n_fail > 0) {
+    cat("\nFeatures rejecting homogeneity:\n\n")
+    print(knitr::kable(hom[which(hom$q_interaction < 0.05),
+                           c("feature", "n", "n_visits", "common_slope",
+                             "p_interaction", "q_interaction", "dR2")],
+                       row.names = FALSE))
+  }
+}
+```
+
+```{r part1-stop, eval=isTRUE(params$homogeneity_only), results='asis'}
+cat("\n> `homogeneity_only = TRUE`: stopping here. Review Part 1 before building.\n\n")
+knitr::knit_exit()
+```
+
+---
+
+# Part 2 — What to do when a gate fails
+
+Read this before running Part 3. The gates exist because every defect in this
+revision was invalid data existing quietly, so each gate corresponds to a
+failure that actually happened.
+
+| Gate | If it fails | Action |
+|---|---|---|
+| **visit labels canonical** | A visit label is outside `VISIT_ORDER` | A new visit has entered the data, or `VISIT_RECODE` is incomplete. Fix the config, not the dataset |
+| **no pre-recode visit labels** | `M02`/`M05`/`M09` survived | `load_serology_data()` did not recode. Do **not** patch here — the recode belongs upstream or every consumer inherits the problem again |
+| **censored flag present, no NA** | Missing or `NA` | Part 0 showed no `oor_flag` and the inference also failed. Supply detection limits explicitly rather than building without them |
+| **censoring sub-flags present** | `censored_above` / `no_transfer` absent | Only reachable if the builder was modified. Restore them: folding right-censoring into the left flag is the kind of silent conflation this design exists to prevent |
+| **resid_within populated >50%** | Sparse or empty | The standardisation produced little. Check `manifest$pass1` for how many features returned `selmodel = 7`, and `manifest$std_stats` for fits that failed |
+| **var(resid_within│visit) ≤ 1.05 × var(raw│visit)** | Any feature exceeds it | **The important one.** This is the `PT_IgG3` anomaly. Under the common within-visit slope it should be impossible. If it fails, the Part 1 diagnosis in the strategy document is incomplete — investigate before proceeding, do not raise the threshold |
+| **family recorded for standardised rows** | Any missing | A feature was standardised without its family recorded. Bug in `std_standardise()`; do not work around |
+| **one family per antigen** | An antigen has two families | The promotion rule did not apply. Check `manifest$family_map`; a split family is what makes within-antigen comparisons non-comparable |
+
+**On `strict`.** Leave it `TRUE`. `strict = FALSE` exists to *diagnose* a
+failing gate by letting the object be returned for inspection, never to produce
+an analysis input. If you build with `strict = FALSE`, do not save the result.
+
+**On `write_output`.** Default `FALSE`. Run once to see the gates, then set
+`TRUE`. The two-step is deliberate: it makes writing an explicit act rather
+than a side effect of knitting.
+
+---
+
+# Part 3 — Build
+
+```{r part3-build}
+## Build NON-strict first so the gate table is always visible, then apply the
+## strict decision ourselves. A build that aborts before printing its own
+## diagnostics is not much use, and that is what happened on the first run.
+ad <- ad_build(data_raw,
+               visit_term    = isTRUE(params$visit_term),
+               strict        = FALSE,
+               drop_na_visit = isTRUE(params$drop_na_visit),
+               verbose       = TRUE)
+cat(sprintf("\nbuilt: %d rows x %d columns\n", nrow(ad), ncol(ad)))
+
+VAL <- attr(ad, "manifest")$validation
+GATES_PASS <- all(VAL$pass)
+```
+
+```{r part3-gatecheck, results='asis'}
+print(knitr::kable(VAL, row.names = FALSE,
+  caption = "Validation gates."))
+if (!GATES_PASS) {
+  cat("\n> **", sum(!VAL$pass), " gate(s) failed.** The diagnostics below run ",
+      "anyway so the cause is visible. Nothing is written while any gate fails ",
+      "(Part 4), so this is safe to inspect.\n\n", sep = "")
+}
+```
+
+```{r part3-variance-diag, results='asis'}
+## The variance gate is the one that carries a real finding. If it fails, show
+## every offending cell rather than the first six.
+vd <- ad_diagnose_variance(ad)
+if (nrow(vd)) {
+  print(knitr::kable(vd, row.names = FALSE,
+    caption = paste0("Cells where var(resid_within | visit) exceeds var(raw | visit). ",
+      "Under a common WITHIN-visit slope this should be empty. `family` and ",
+      "`selmodel` are shown because a cgam fit with few knots, or a feature ",
+      "whose selector returned no-trend, are the two benign explanations; ",
+      "anything else means the within-visit specification is not doing what it ",
+      "should. `ratio_weighted` is the ratio in the WEIGHTED norm, which is the ",
+      "one that must not exceed 1 for a weighted fit -- models 2, 3, 5 and 6 ",
+      "can show a modest unweighted excess legitimately.")))
+  cat(sprintf("\n%d offending cell(s) across %d feature(s) and %d visit(s).\n\n",
+              nrow(vd), dplyr::n_distinct(vd$feature),
+              dplyr::n_distinct(vd$visit_name)))
+  cat("Check in this order:\n\n")
+  cat("1. **Is `selmodel` 7 (no trend) for the offending features?** Then the\n",
+      "   fit is effectively a mean, the adjustment is near-null, and the ratio\n",
+      "   should be ~1 rather than >1 -- so a large ratio here is still wrong.\n", sep = "")
+  cat("2. **Is `family` cgam with selmodel 7?** That combination was a bug in\n",
+      "   the first version -- a monotone smooth applied where the selector\n",
+      "   found no trend. It is now handled by the mean-only reference, so it\n",
+      "   should not appear. If it does, the fix did not take.\n", sep = "")
+  cat("3. **Did the visit term actually enter?** Check `manifest$visit_term`\n",
+      "   and, in `manifest$std_stats`, whether `backfit` is TRUE -- a failed\n",
+      "   cgam factor fit falling back to backfitting that did not converge\n",
+      "   would leave a pooled-like coefficient in place.\n", sep = "")
+  cat("4. **Is the offending feature heavily censored?** With few uncensored\n",
+      "   rows the slope is estimated on little data and can be far from the\n",
+      "   within-visit optimum.\n\n", sep = "")
+} else {
+  cat("No cell exceeds the variance tolerance. The `PT_IgG3` class of anomaly ",
+      "is resolved under this specification.\n\n", sep = "")
+}
+```
+
+```{r part3-modelstatus, results='asis'}
+## DEFINITIVE per-feature fit status, straight from manifest$std_stats.
+## Added because the derived flags disagreed: `cgam_failed` was TRUE for ~64
+## features while `fit_failures` was empty, and no code path sets one without
+## the other. Rather than infer which flag is wrong, report the primary record.
+ss <- attr(ad, "manifest")$std_stats
+if (is.data.frame(ss) && nrow(ss)) {
+  st <- ss %>%
+    dplyr::group_by(feature) %>%
+    dplyr::summarise(
+      models = paste(sort(unique(modeln)), collapse = ","),
+      any_linear = any(modeln %in% 1:3),
+      any_cgam   = any(modeln %in% 4:6),
+      has_mean_only = any(modeln == 7L),
+      model_used = if ("model_used" %in% names(ss)) model_used[1] else NA,
+      family_assigned = if ("family_assigned" %in% names(ss)) family_assigned[1] else NA,
+      .groups = "drop")
+  print(knitr::kable(as.data.frame(table(
+      linear = st$any_linear, cgam = st$any_cgam)), row.names = FALSE,
+    caption = paste0("How many features had each family successfully fitted. ",
+      "`cgam = FALSE` here is the only thing that justifies a cgam_failed flag; ",
+      "if this row is empty while cgam_failed is widespread, the FLAG is wrong, ",
+      "not the fits.")))
+  nocgam <- st[!st$any_cgam, ]
+  if (nrow(nocgam))
+    print(knitr::kable(utils::head(nocgam, 30), row.names = FALSE,
+      caption = "Features with NO cgam model fitted (the primary record)."))
+  else
+    cat("\n**Every feature has at least one cgam model fitted.** Any widespread ",
+        "`cgam_failed` flag below is therefore a reporting fault in how the flag ",
+        "is derived, not a fitting problem.\n\n", sep = "")
+  ## and the mirror image, for completeness
+  nolin <- st[!st$any_linear, ]
+  if (nrow(nolin))
+    print(knitr::kable(utils::head(nolin, 20), row.names = FALSE,
+      caption = "Features with NO linear model fitted."))
+}
+```
+
+```{r part3-fiterrors, results='asis'}
+## The actual cgam error messages. The retry ladder rescued nothing, so the
+## failures are not knot placement -- read what cgam reports rather than
+## hypothesising further.
+ff <- attr(ad, "manifest")$fit_failures
+if (is.data.frame(ff) && nrow(ff)) {
+  print(knitr::kable(unique(ff[, c("feature", "family", "n_fit",
+                                   "n_distinct_x", "n_visits", "message")]),
+    row.names = FALSE,
+    caption = paste0("Why each cgam fit failed, as reported by cgam. `n_fit`, ",
+      "`n_distinct_x` and `n_visits` are included because the failing set is ",
+      "exactly the all-visit features (subclasses and ADCD) and not the ",
+      "infant-only ones (FcgR, ADCP, ADNP), so sample size or the spread of the ",
+      "predictor across visits is the leading suspect.")))
+  msg <- unique(sub("^rung [0-9]+[^:]*: ", "", unlist(strsplit(ff$message, " \\| "))))
+  cat("\nDistinct messages:\n\n")
+  for (m in utils::head(msg, 10)) cat("- ", m, "\n", sep = "")
+  cat("\n")
+} else cat("No cgam fit failures recorded.\n\n")
+if (is.data.frame(ff) && nrow(ff)) {
+  ## Exit-route tally. Every model that did not produce a fit now appears here
+  ## with a reason, so "cgam absent but nothing logged" cannot recur.
+  print(knitr::kable(as.data.frame(table(family = ff$family,
+                                         reason = substr(ff$message, 1, 60))),
+    row.names = FALSE,
+    caption = paste0("Exit routes for models that produced no fit, by family. ",
+      "The counts here plus the successful fits must account for every ",
+      "family x weighting x feature combination -- if they do not, a path is ",
+      "still escaping unlogged.")))
+}
+```
+
+```{r part3-cgamfail, results='asis'}
+## Features whose cgam fit failed, and features adjusted on a form other than
+## their antigen's assigned family. Both were previously invisible: a cgam
+## failure was recorded as a linear preference, and the feature then received
+## no adjustment at all.
+if ("cgam_failed" %in% names(ad)) {
+  cf <- unique(ad[is.finite(ad$resid_within),
+                  c("antigen", "feature", "family", "family_used",
+                    "family_mismatch", "cgam_failed", "adjusted")])
+  fails <- cf[cf$cgam_failed, , drop = FALSE]
+  if (nrow(fails)) {
+    print(knitr::kable(fails, row.names = FALSE,
+      caption = paste0("Features whose cgam fit did not converge. `family_used` ",
+        "shows what was fitted instead. These are worth investigating at source: ",
+        "a monotone smooth failing on a feature that fits linearly usually means ",
+        "too few distinct predictor values, or knots placed outside the data.")))
+    print(knitr::kable(as.data.frame(table(fails$antigen)), row.names = FALSE,
+      col.names = c("antigen", "n_features_cgam_failed")))
+  } else cat("cgam fitted for every feature.\n\n")
+  ## Which knot specification each cgam fit needed. Rung 1 is the configured
+  ## quantile placement; rungs 2 and 3 are progressively weaker. A feature
+  ## needing rung 3 is fitted on cgam's defaults rather than the project's
+  ## specification, which is worth knowing when its estimates are quoted.
+  ss <- attr(ad, "manifest")$std_stats
+  if (is.data.frame(ss) && "cgam_rung" %in% names(ss)) {
+    rg <- ss[!is.na(ss$cgam_rung), c("feature", "modeln", "cgam_rung")]
+    if (nrow(rg)) {
+      print(knitr::kable(as.data.frame(table(rung = rg$cgam_rung)),
+        row.names = FALSE,
+        caption = paste0("cgam knot-specification rung actually used. 1 = ",
+          "configured quantile knots; 2 = one fewer knot; 3 = cgam defaults. ",
+          "Features on rung 3 are not fitted to the project specification.")))
+    }
+  }
+  mm <- cf[cf$family_mismatch, , drop = FALSE]
+  if (nrow(mm))
+    print(knitr::kable(mm, row.names = FALSE,
+      caption = paste0("Features adjusted on a functional form other than their ",
+        "antigen's assigned family, because the assigned family would not fit. ",
+        "Cross-feature comparisons WITHIN these antigens are affected -- note it ",
+        "where subclass rankings are reported. Features listed with ",
+        "`family_used = linear` carry a linear adjustment in a cgam antigen: ",
+        "less comparable than a matched form, but far closer than no adjustment, ",
+        "which is the alternative.")))
+}
+```
+
+```{r part3-fallbacks, results='asis'}
+## Which features needed the post-fit variance guard. An empty table is the
+## expected result; entries mean a fitted f_common violated the variance
+## property and a simpler model was substituted.
+if ("fallback" %in% names(ad)) {
+  fb <- unique(ad[!is.na(ad$fallback), c("antigen", "feature", "family", "fallback")])
+  if (nrow(fb)) {
+    print(knitr::kable(fb, row.names = FALSE,
+      caption = paste0("Features where the variance guard substituted a simpler ",
+        "model. These are cases where the selected fit produced a residual with ",
+        "more within-visit variance than the raw value -- impossible for a ",
+        "genuine least-squares fit, so the guard caught a specification problem ",
+        "rather than a data feature.")))
+  } else cat("Variance guard: no substitutions needed.\n\n")
+}
+```
+
+```{r part3-unadjusted, results='asis'}
+## Which antigens are receiving no total-IgG adjustment, and how much of each.
+## A whole antigen coming back unadjusted is the signature of a selector
+## defaulting to no-trend rather than of a genuinely flat relationship.
+if ("adjusted" %in% names(ad)) {
+  ua <- ad[is.finite(ad$resid_within), ]
+  tb <- ua %>%
+    dplyr::group_by(antigen, family) %>%
+    dplyr::summarise(rows = dplyr::n(),
+                     pct_unadjusted = round(100 * mean(!adjusted), 1),
+                     features = dplyr::n_distinct(feature),
+                     features_unadjusted = dplyr::n_distinct(feature[!adjusted]),
+                     .groups = "drop") %>%
+    dplyr::arrange(-pct_unadjusted)
+  print(knitr::kable(tb, row.names = FALSE,
+    caption = paste0("Share of standardised rows receiving NO total-IgG ",
+      "adjustment, by antigen. An antigen at or near 100% has effectively not ",
+      "been standardised: check whether its relationship with total IgG is ",
+      "genuinely flat, or whether the selector is defaulting.")))
+  cat(sprintf("\nOverall: %.1f%% of standardised rows unadjusted.\n\n",
+              100 * mean(!ua$adjusted)))
+}
+```
+
+```{r part3-coverage, results='asis'}
+## Per-feature explanation of any standardisation shortfall.
+cov <- ad_diagnose_coverage(ad)
+if (nrow(cov)) {
+  inc <- cov[cov$pct < 100, , drop = FALSE]
+  if (nrow(inc)) {
+    print(knitr::kable(utils::head(inc, 25), row.names = FALSE,
+      caption = paste0("Features not fully standardised, with the reason. ",
+        "`reason` distinguishes a feature that could not be fitted (too few ",
+        "rows, too few distinct total-IgG values, too few uncensored rows) ",
+        "from one that was fitted but covers only some rows.")))
+    print(knitr::kable(as.data.frame(table(inc$reason)), row.names = FALSE,
+      col.names = c("reason", "n_features"),
+      caption = "Shortfall reasons, counted."))
+  } else cat("Every standardisable feature is fully populated.\n\n")
+}
+```
+
+```{r part3-standardisable, results='asis'}
+## How many rows COULD be standardised, so the populated-fraction gate can be
+## read against the right denominator.
+ab <- ad
+able <- rep(TRUE, nrow(ab))
+if ("analyte" %in% names(ab)) able <- able & ab$analyte != "IgG"
+if ("log_total_IgG_MFI" %in% names(ab)) able <- able & is.finite(ab$log_total_IgG_MFI)
+tab <- data.frame(
+  category = c("all rows", "total-IgG rows (never standardised)",
+               "no matched total IgG (whole-cell readouts etc.)",
+               "standardisable", "with finite resid_within"),
+  n = c(nrow(ab),
+        if ("analyte" %in% names(ab)) sum(ab$analyte == "IgG") else NA,
+        if ("log_total_IgG_MFI" %in% names(ab))
+          sum(!is.finite(ab$log_total_IgG_MFI)) else NA,
+        sum(able),
+        sum(is.finite(ab$resid_within[able]))),
+  stringsAsFactors = FALSE)
+print(knitr::kable(tab, row.names = FALSE,
+  caption = paste0("Standardisable rows. The populated-fraction gate divides by ",
+    "the standardisable count, not by all rows -- total-IgG rows are the ",
+    "denominators of the adjustment and whole-cell readouts have no matched ",
+    "antigen-specific total.")))
+```
+
+```{r part3-dropped, results='asis'}
+m0 <- attr(ad, "manifest")
+if (!is.null(m0$n_rows_dropped_na_visit) && m0$n_rows_dropped_na_visit > 0L)
+  cat(sprintf(paste0("**%d rows dropped** for having no visit label — the ",
+    "maternal draw ~15 months after delivery, whose code is absent from ",
+    "`VISIT_RECODE`. It lies outside the analysis window of every register, so ",
+    "dropping it changes no result. The upstream fix is still worth making: add ",
+    "the code to `VISIT_RECODE` so the visit is labelled and excluded ",
+    "deliberately rather than lost to a failed lookup.\n\n"),
+    m0$n_rows_dropped_na_visit))
+```
+
+```{r part3-manifest, results='asis'}
+m <- ad_manifest(ad)
+```
+
+```{r part3-family}
+knitr::kable(attr(ad, "manifest")$family_map, row.names = FALSE,
+  caption = paste0("Antigen-level family assignment. `promoted` marks antigens ",
+    "moved to cgam because at least one of their features preferred it. An ",
+    "antigen promoted on a single feature's vote is worth a second look."))
+```
+
+```{r part3-censoring}
+ce <- attr(ad, "manifest")$censoring_evidence
+if (is.data.frame(ce) && nrow(ce)) {
+  knitr::kable(utils::head(ce, 20), row.names = FALSE,
+    caption = paste0("Censoring evidence (inference path only). `frac_at_min` ",
+      "is the share at the feature minimum; `gap_ratio` is the gap above it ",
+      "relative to the median gap between later values. A high fraction with a ",
+      "large gap is a substituted constant."))
+} else {
+  cat("Censoring taken from oor_flag; no inference evidence to report.\n")
+  print(data.frame(
+    below_clamped = attr(ad, "manifest")$n_censored_below,
+    above_clamped = attr(ad, "manifest")$n_censored_above,
+    no_transfer   = attr(ad, "manifest")$n_no_transfer))
+}
+```
+
+## Sanity checks a reader should be able to see
+
+```{r part3-sanity}
+chk <- data.frame(
+  check = c("rows", "subjects", "features",
+            "rows with finite raw value",
+            "rows with finite adj_value",
+            "rows with finite resid_within",
+            "left-censored rows",
+            "features with selmodel = 7 (no trend)"),
+  value = c(
+    nrow(ad),
+    dplyr::n_distinct(ad$subject_accession),
+    dplyr::n_distinct(ad$feature),
+    sum(is.finite(ad$log_assay_value)),
+    if ("adj_value" %in% names(ad)) sum(is.finite(ad$adj_value)) else NA,
+    if ("resid_within" %in% names(ad)) sum(is.finite(ad$resid_within)) else NA,
+    if ("censored" %in% names(ad)) sum(ad$censored, na.rm = TRUE) else NA,
+    sum(attr(ad, "manifest")$pass1$selmodel == 7, na.rm = TRUE)),
+  stringsAsFactors = FALSE)
+knitr::kable(chk, row.names = FALSE)
+```
+
+```{r part3-accessor-demo}
+## The whole downstream interface, demonstrated.
+W_within <- ad_wide(ad, "within", visit = "InfMon2", arms = c("TdaP", "TT"))
+W_adj    <- ad_wide(ad, "adj",    visit = c("PregEarly", "MatBirth"))
+cat(sprintf("ad_wide(within, InfMon2): %d x %d\n", nrow(W_within), ncol(W_within)))
+cat(sprintf("ad_wide(adj, maternal visits): %d x %d\n", nrow(W_adj), ncol(W_adj)))
+```
+
+## Specification actually used — for Methods
+
+```{r part3-methods-note, results='asis'}
+ss <- attr(ad, "manifest")$std_stats
+n_feat <- dplyr::n_distinct(ad$feature[is.finite(ad$resid_within)])
+cg <- if (is.data.frame(ss) && nrow(ss))
+  dplyr::n_distinct(ss$feature[ss$modeln %in% 4:6]) else 0L
+ln <- if (is.data.frame(ss) && nrow(ss))
+  dplyr::n_distinct(ss$feature[ss$modeln %in% 1:3]) else 0L
+unadj <- if ("adjusted" %in% names(ad))
+  mean(!ad$adjusted[is.finite(ad$resid_within)]) else NA_real_
+
+cat(sprintf(paste0("Features standardised: **%d**. Monotone (cgam) fits ",
+  "available for **%d**; linear fits available for **%d**. Unadjusted ",
+  "(no-trend) share: **%.1f%%**.\n\n"), n_feat, cg, ln, 100 * unadj))
+
+if (cg == 0L) {
+  cat("> **The monotone specification could not be fitted and the linear ",
+      "specification was used throughout.** This is a defensible fallback: a ",
+      "monotone smooth approximates a straight line closely where the ",
+      "relationship is linear, so the reverse substitution costs curvature ",
+      "only where curvature is real, and a linear adjustment is far closer to ",
+      "correct than no adjustment. Methods wording:\n\n", sep = "")
+  cat("> *Antigen-specific measurements were expressed net of matched ",
+      "antigen-specific total IgG using a linear model with a visit factor, so ",
+      "that the adjustment coefficient is the common within-visit relationship. ",
+      "A monotone constrained alternative was specified but could not be fitted ",
+      "for these data, and the linear adjustment was therefore applied ",
+      "throughout.*\n\n", sep = "")
+} else if (cg < n_feat) {
+  cat(sprintf(paste0("> **Mixed specification: %d of %d features carry a ",
+    "monotone fit, the remainder linear.** Cross-feature comparisons within an ",
+    "affected antigen are then on mixed functional forms -- the `family_mismatch` ",
+    "table above lists them, and any subclass ranking drawn from those antigens ",
+    "needs a limitation sentence saying so.\n\n"), cg, n_feat))
+} else {
+  cat("> **Monotone fits available for every feature.** The antigen-level ",
+      "family rule applies as designed and no mixed-form caveat is needed.\n\n",
+      sep = "")
+}
+```
+
+---
+
+# Part 4 — Write
+
+```{r part4-write, results='asis'}
+if (!isTRUE(params$write_output)) {
+  cat("`write_output = FALSE`: nothing written. Review Part 3, then re-knit ",
+      "with `write_output: true`.\n\n", sep = "")
+} else if (!GATES_PASS) {
+  cat("> **Not writing.** One or more gates failed; see Part 3. Resolve the ",
+      "cause rather than overriding it.\n\n", sep = "")
+} else {
+  out <- tryCatch(pf(params$out_file, optional = TRUE), error = function(e) NULL)
+  if (is.null(out)) out <- file.path(dirname(pf(params$data_file)),
+                                     basename(params$out_file))
+  ad_save(ad, out)
+  cat(sprintf("Written: `%s` (%s)\n\n", out,
+              format(structure(file.size(out), class = "object_size"),
+                     units = "auto")))
+  cat("The existing residual files are untouched, so v24 remains reproducible.\n\n")
+}
+```
+
+---
+
+# Part 5 — Next
+
+1. **If Part 0 showed no `oor_flag`**, propagate it from `mat_baa_norm` into
+   `d_set.RData` and rebuild. The inference works, but the flag is better and
+   the difference is plumbing.
+2. **If Part 1 showed widespread slope heterogeneity**, implement the
+   reference-standardised fallback before relying on cross-visit comparisons.
+3. **Migrate consumers** using `MIGRATION_runbook.md`, which pairs each
+   migration with a numerical parity check against its previous output.
+4. **Re-run A4, A6 and A7** standardised arms once the consumers are migrated.

@@ -66,7 +66,9 @@
 #   M09   ->  InfMon9      (infant, 9 months)
 VISIT_RECODE <- c(
   P02 = "PregEarly",
+  P05 = "MatMidPreg",
   P09 = "MatBirth",
+  P18 = "MatBirth+9",
   M00 = "CordBlood",
   M02 = "InfMon2",
   M04 = "InfMon4",

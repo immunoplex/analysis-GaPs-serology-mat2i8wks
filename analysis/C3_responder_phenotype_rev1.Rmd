@@ -1,0 +1,706 @@
+---
+title: "Phase 08 (Part A, rev1) — Within-Arm Responder Status and Its Determinants"
+subtitle: |
+  Reviewer response A3 (comments C20, C21, C22): the Low/High maternal
+  responder split, the clinical-covariate screen, and the serological
+  signature are re-derived SEPARATELY within the Tdap-IPV arm and within
+  the TT arm, so neither the class definition nor its predictors are
+  circular with vaccine allocation. TT is included in addition to the
+  reviewer's explicit ask (Tdap-IPV only) to test which findings
+  generalise across arms versus which are vaccine-response-specific;
+  see "Why TT is included" below.
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    df_print: kable
+    theme: readable
+  word_document:
+    toc: true
+    toc_depth: 3
+    fig_width: 9
+    fig_height: 6
+params:
+  responder_features: !r c("PT_IgG", "FHA_IgG", "PRN_IgG")
+  maternal_visits:    !r c("PregEarly", "MatBirth")
+  baseline_visit:     "PregEarly"     # pre-vaccination draw = the policy-relevant predictor (C22)
+  breadth_thresh:     0.6
+  alpha:              0.05            # univariate screening threshold
+  en_alpha:           0.5             # elastic-net mixing (0=ridge, 1=lasso)
+  en_folds:           10
+  min_coverage:       0.6             # keep serology features measured in >= 60% of mothers, WITHIN each arm
+  min_pam_n:          20              # engine default for PAM eligibility; surfaced here for reporting only
+  seed:               1
+---
+
+```{r global-opts, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, echo = TRUE)
+```
+
+```{r bootstrap, include=FALSE}
+library(here); library(dplyr); library(tidyr); library(ggplot2)
+
+# ---- self-locating resolver (same contract as the rest of the pipeline) ----
+if (!exists("shared_utils", mode = "function")) {
+  .ff_cand <- c("R/shared_utils.R", "../R/shared_utils.R",
+                "analysis/R/shared_utils.R")
+  if (requireNamespace("here", quietly = TRUE))
+    .ff_cand <- c(here::here("R/shared_utils.R"),
+                  here::here("analysis/R/shared_utils.R"), .ff_cand)
+  .ff_rmd <- tryCatch(dirname(knitr::current_input(dir = TRUE)),
+                      error = function(e) NA_character_)
+  if (!is.na(.ff_rmd))
+    .ff_cand <- c(file.path(.ff_rmd, "R/shared_utils.R"),
+                  file.path(dirname(.ff_rmd), "R/shared_utils.R"), .ff_cand)
+  .ff_hit <- .ff_cand[file.exists(.ff_cand)]
+  if (!length(.ff_hit))
+    stop("Cannot locate R/shared_utils.R — place R/ beside this file, under analysis/, or at the project root.")
+  source(.ff_hit[1], local = FALSE)
+  rm(.ff_cand, .ff_rmd, .ff_hit)
+}
+
+# ---- shared config + helper libraries ----
+# NOTE: exactly the same three helper files as the v24 branch, sourced
+# READ-ONLY. Nothing in R/ is modified for this revision — the within-arm
+# re-derivation is done entirely from this Rmd, by handing each helper an
+# arm-filtered slice of data_raw instead of the pooled frame.
+source(shared_utils("config/endpoints.R"),           local = FALSE, encoding = "UTF-8")
+source(shared_utils("R/C1_serology_helpers.R"),       local = FALSE, encoding = "UTF-8")
+source(shared_utils("R/C4_within_visit_helpers.R"),   local = FALSE, encoding = "UTF-8")
+source(shared_utils("R/C3_responder_helpers.R"),      local = FALSE, encoding = "UTF-8")  # Phase 08 engine, unmodified
+
+# ---- antibody data (recoded visits) + clinical assessments ----
+data_raw <- load_serology_data(shared_utils("data/d_set.RData"))   # applies VISIT_RECODE
+clin <- tryCatch(load_clinical_data(shared_utils("data/clin_assess.RData")),
+                 error = function(e) NULL)
+if (is.null(clin)) {
+  .e <- new.env(); load(shared_utils("data/clin_assess.RData"), envir = .e)
+  clin <- get("clin_assess", envir = .e)
+}
+
+has_cluster <- requireNamespace("cluster", quietly = TRUE)
+has_glmnet  <- requireNamespace("glmnet",  quietly = TRUE)
+
+nt <- if (exists("new_ntracker", mode = "function")) new_ntracker() else NULL
+```
+
+```{r dplyr-guards, include=FALSE}
+select  <- dplyr::select
+filter  <- dplyr::filter
+mutate  <- dplyr::mutate
+arrange <- dplyr::arrange
+```
+
+---
+
+# Why this branch exists (A3 / C20, C21, C22)
+
+C19 flagged the v24 construct as circular: the Low/High maternal responder
+class is built by Blom-standardising each mother's PT/FHA/PRN IgG **against
+the whole cohort**, so a Tdap-IPV mother is ranked against TT mothers who
+received no pertussis antigen at all. Vaccine arm alone then classified the
+resulting Low/High split at AUC 0.78 — largely because the class *is* the
+arm — and the manuscript went on to use arm-adjusted covariate and
+serology models on top of that same circular class.
+
+Three specific fixes were requested:
+
+- **C20** — define the Low/High class *within* the Tdap-IPV group, not
+  across both arms.
+- **C21** — run the clinical-covariate univariate regressions in the
+  Tdap-IPV group only.
+- **C22** — run the penalised (elastic-net) serology model in Tdap-IPV
+  only, treating **pre-vaccination** serology as the predictor of real
+  policy interest (measurable without a vaccination study).
+
+This branch implements all three by re-running `build_maternal_responder_class()`,
+the clinical screen, and the serology signature **separately on each arm's own
+subset of `data_raw`**, so every rank, threshold, and cross-validated fit is
+internal to that arm. Nothing in `R/C1_serology_helpers.R`, `R/C4_within_visit_helpers.R`,
+or `R/C3_responder_helpers.R` is changed — only which rows of `data_raw` are
+handed to them.
+
+## Why TT is included
+
+The reviewer's ask (C20–C22) is scoped to Tdap-IPV. We additionally re-run the
+identical pipeline within the **TT arm**, for a reason worth stating explicitly
+in the response letter: TT mothers received no pertussis-antigen vaccine, so
+any within-arm Low/High spread in their pertussis-specific IgG reflects
+**pre-existing / naturally-acquired exposure**, not a vaccine response. Running
+the same within-arm procedure on TT therefore does two things at once:
+
+1. It is a **negative-control-flavoured generalisability check**: a clinical
+   or serological predictor that recurs in both arms is more likely to be a
+   general "good responder" trait rather than an artefact of the Tdap-IPV
+   boost; a predictor that only appears in Tdap-IPV is more likely to be
+   specifically about the vaccine response.
+2. If TT shows *any* real internal structure, it extends the manuscript's
+   biological story (naturally-acquired pertussis-antibody variation
+   predicting X) — a finding volunteered to the reviewer rather than
+   required by the comment.
+
+**Caveat carried through the whole document:** TT is the smaller, unboosted
+arm. Its within-arm Low/High split has a different biological meaning than
+Tdap-IPV's, and — depending on how many TT mothers have complete serology —
+the classifier may fall back from PAM (k-medoids) to the transparent tertile
+rule (the engine does this automatically below `r params$min_pam_n` complete
+subjects). Read TT results as exploratory/generalisability context, not as
+confirmatory of the Tdap-IPV findings.
+
+```{r build-arms}
+RESP_FEATS <- params$responder_features
+MAT_VIS    <- params$maternal_visits
+
+arm_tbl <- subject_maternal_arm(data_raw)
+
+# ---- reference only: the POOLED (v24) class, kept solely to quantify how
+# much reclassification the within-arm redefinition produces. It is not used
+# in any model below. ----
+cls_pooled <- build_maternal_responder_class(
+  data_raw, MAT_VIS, RESP_FEATS,
+  breadth_thresh = params$breadth_thresh, has_cluster = has_cluster)
+
+pooled_arm_auc <- auc_binary(
+  as.numeric(merge(cls_pooled, arm_tbl, by = "subject_accession")$arm_name == "TdaP"),
+  merge(cls_pooled, arm_tbl, by = "subject_accession")$responder)
+
+# ---- the actual A3 fix: build the class from each arm's OWN data ----
+data_arms <- list(
+  TdaP = dplyr::filter(data_raw, arm_name == "TdaP"),
+  TT   = dplyr::filter(data_raw, arm_name == "TT"))
+
+cls_arms <- lapply(names(data_arms), function(a)
+  build_maternal_responder_class(
+    data_arms[[a]], MAT_VIS, RESP_FEATS,
+    breadth_thresh = params$breadth_thresh, has_cluster = has_cluster))
+names(cls_arms) <- names(data_arms)
+for (a in names(cls_arms)) cls_arms[[a]]$arm_name <- a
+
+if (!is.null(nt) && exists("nt_log_manual", mode = "function")) {
+  for (a in names(cls_arms)) {
+    nt <- tryCatch(
+      nt_log_manual(nt, sprintf("Mothers with within-arm Low/High class (%s)", a),
+                    nrow(cls_arms[[a]]), stratum = a),
+      error = function(e1) tryCatch(
+        nt_log_manual(nt, sprintf("Mothers with within-arm Low/High class (%s)", a),
+                      nrow(cls_arms[[a]])),
+        error = function(e2) nt))
+  }
+}
+
+cat(sprintf(paste0("Pooled (v24) reference: arm alone classified the pooled Low/High split at ",
+                   "AUC = **%.3f** (method: %s). Within-arm classification method used — ",
+                   "TdaP: **%s** (n = %d); TT: **%s** (n = %d).\n\n"),
+            pooled_arm_auc, unique(cls_pooled$method)[1],
+            unique(cls_arms$TdaP$method)[1], nrow(cls_arms$TdaP),
+            unique(cls_arms$TT$method)[1],   nrow(cls_arms$TT)))
+```
+
+---
+
+# Reclassification: pooled (v24) vs within-arm class
+
+🧭 *Directly answers C19/C20: how much of the original Low/High label was just
+"is this mother in Tdap-IPV", and what does the class look like once that is
+removed?*
+
+```{r reclass-table, results='asis'}
+reclass_tbl <- function(pooled, cls_a, arm_label) {
+  p <- pooled[pooled$subject_accession %in% cls_a$subject_accession,
+              c("subject_accession", "responder")]
+  names(p)[2] <- "pooled_v24"
+  m <- merge(p, cls_a[, c("subject_accession", "responder")], by = "subject_accession")
+  names(m)[3] <- "within_arm"
+  tab <- table(pooled_v24 = m$pooled_v24, within_arm = m$within_arm)
+  list(tab = tab, n = nrow(m),
+       pct_relabelled = round(100 * mean(as.character(m$pooled_v24) !=
+                                         as.character(m$within_arm)), 1))
+}
+
+for (a in names(cls_arms)) {
+  rc <- reclass_tbl(cls_pooled, cls_arms[[a]], a)
+  print(knitr::kable(as.data.frame.matrix(rc$tab),
+        caption = sprintf("Table Z1-%s. Pooled (v24) vs within-arm Low/High class, %s mothers.", a, a)))
+  cat(sprintf("\n**%s:** %d/%d mothers (%.1f%%) carry a different label under the within-arm ",
+              a, round(rc$pct_relabelled / 100 * rc$n), rc$n, rc$pct_relabelled))
+  cat("definition than under the pooled v24 definition.\n\n")
+}
+```
+
+Under the pooled definition, Tdap-IPV mothers were classified almost entirely
+by the fact that they received the vaccine (that is the AUC = 0.78 relationship
+reported in the manuscript). The table(s) above show what happens once each
+arm supplies its own ranking: within Tdap-IPV, mothers who were uniformly
+"High" under the pooled score should now split into a genuine Low/High
+contrast internal to the vaccinated group — which is the whole point of C20.
+The TT panel shows the analogous internal split among unvaccinated-for-pertussis
+mothers.
+
+---
+
+# Per-antigen decomposition, within each arm
+
+🧭 *Parallels the original Table D1/Figure D1, but computed from each arm's own
+Blom ranks so the antigen contributions are not inflated by the other arm.*
+
+```{r score-decomp-fn}
+.blom_d <- function(x) { r <- rank(x, na.last = "keep"); n <- sum(!is.na(x)); stats::qnorm((r - 3/8) / (n + 1/4)) }
+
+score_decomp <- function(data_raw_arm, cls, resp_feats, mat_vis) {
+  dec <- data_raw_arm %>%
+    dplyr::filter(visit_name %in% mat_vis, as.character(feature) %in% resp_feats) %>%
+    dplyr::group_by(subject_accession, feature, visit_name) %>%
+    dplyr::summarise(v = mean(log_assay_value, na.rm = TRUE), .groups = "drop") %>%
+    dplyr::mutate(key = paste(feature, visit_name, sep = "@")) %>%
+    dplyr::group_by(key) %>% dplyr::mutate(z = .blom_d(v)) %>% dplyr::ungroup() %>%
+    dplyr::group_by(subject_accession, feature) %>%
+    dplyr::summarise(antigen_z = mean(z, na.rm = TRUE), .groups = "drop")
+  decm <- dec %>% dplyr::inner_join(cls[, c("subject_accession", "responder", "score")],
+                                    by = "subject_accession")
+  per_ant <- decm %>% dplyr::group_by(feature) %>%
+    dplyr::summarise(
+      n         = sum(is.finite(antigen_z)),
+      mean_Low  = round(mean(antigen_z[responder == "Low"],  na.rm = TRUE), 3),
+      mean_High = round(mean(antigen_z[responder == "High"], na.rm = TRUE), 3),
+      diff      = round(mean(antigen_z[responder == "High"], na.rm = TRUE) -
+                        mean(antigen_z[responder == "Low"],  na.rm = TRUE), 3),
+      AUC       = round(auc_binary(antigen_z, responder), 3),
+      loading   = round(stats::cor(antigen_z, score, use = "complete.obs"), 3),
+      p         = tryCatch(signif(stats::wilcox.test(antigen_z ~ responder)$p.value, 3),
+                           error = function(e) NA_real_),
+      .groups   = "drop") %>%
+    dplyr::arrange(dplyr::desc(diff))
+  list(decm = decm, per_ant = per_ant)
+}
+
+decomp_arms <- lapply(names(cls_arms), function(a)
+  score_decomp(data_arms[[a]], cls_arms[[a]], RESP_FEATS, MAT_VIS))
+names(decomp_arms) <- names(cls_arms)
+```
+
+```{r score-decomp-show, results='asis'}
+for (a in names(decomp_arms)) {
+  pa <- decomp_arms[[a]]$per_ant
+  print(knitr::kable(pa,
+    caption = sprintf(paste0("Table D1-%s. Per-antigen decomposition of the WITHIN-%s responder ",
+      "categories (Blom-z averaged over the maternal visits, ranked within %s mothers only)."),
+      a, a, a)))
+  top <- pa$feature[which.max(pa$diff)]
+  cat(sprintf(paste0("\n**%s:** largest High-vs-Low gap is **%s** (\u0394z = %.3f, AUC = %.3f); ",
+                     "loadings: %s.\n\n"),
+              a, top, pa$diff[pa$feature == top], pa$AUC[pa$feature == top],
+              paste(sprintf("%s %.2f", pa$feature, pa$loading), collapse = ", ")))
+}
+```
+
+```{r score-decomp-fig, fig.height=5.5, fig.cap="Figure D1. Per-antigen Blom-standardised maternal response (within-arm rank) by within-arm responder class, faceted by arm and antigen."}
+decm_all <- dplyr::bind_rows(lapply(names(decomp_arms), function(a)
+  dplyr::mutate(decomp_arms[[a]]$decm, arm_name = a)))
+ggplot(decm_all, aes(responder, antigen_z, fill = responder)) +
+  geom_violin(alpha = .5, color = NA) +
+  geom_boxplot(width = .16, outlier.size = .5) +
+  facet_grid(arm_name ~ feature) +
+  scale_fill_manual(values = c(Low = "#c0297a", High = "#1b5aa0"), guide = "none") +
+  labs(x = NULL, y = "antigen Blom-z (within-arm)") +
+  theme_bw(base_size = 10)
+```
+
+---
+
+# Clinical Covariates — within each arm
+
+Same ten `clin_assess` covariates as v24. Screened against the within-arm
+responder **score** (linear) and within-arm **class** (logistic), separately
+in the **Tdap-IPV** and **TT** mothers. There is no "Overall" or
+arm-adjusted stratum in this branch — pooling would mix two different score
+definitions, which is exactly what C20 asked us to stop doing.
+
+```{r covariate-list, echo=FALSE}
+covariates_named_list <- list(
+  "Birth Weight"                             = "birth_weight",
+  "Infant Sex"                               = "infant_sex",
+  "Delivery Mode"                            = "delivery_mode",
+  "Parity"                                   = "parity",
+  "Gestational Age at Vaccine"               = "gestational_age_vaccination",
+  "Interval: Vaccination to Delivery (days)" = "vaccine_birth_interval_days",
+  "Gestational Age at Delivery"              = "gestational_age_birth",
+  "Maternal Age at Vaccination"              = "maternal_age",
+  "Maternal BMI at Vaccination"              = "maternal_bmi",
+  "Maternal Haemoglobin"                     = "maternal_Hb")
+cat_vars  <- c("infant_sex", "delivery_mode", "parity")
+cont_vars <- setdiff(unname(unlist(covariates_named_list)), cat_vars)
+knitr::kable(data.frame(
+  Label = names(covariates_named_list),
+  Variable = unname(unlist(covariates_named_list)),
+  Type = ifelse(unlist(covariates_named_list) %in% cat_vars,
+                "categorical (2 level)", "continuous (cont + tertile)")),
+  caption = "Clinical covariates screened (identical list to v24).")
+```
+
+```{r prep-covariates}
+prep_covariates <- function(cls_a) {
+  data <- merge(cls_a, clin, by = "subject_accession", all.x = TRUE)
+  if ("infant_sex" %in% names(data)) data$infant_sex <- factor(data$infant_sex)
+  if ("delivery_mode" %in% names(data) && requireNamespace("forcats", quietly = TRUE)) {
+    dm <- factor(data$delivery_mode)
+    data$delivery_mode <- forcats::fct_collapse(dm,
+      vaginal  = grep("(?i)vag|normal|spontan|SVD", levels(dm), value = TRUE, perl = TRUE),
+      cesarean = grep("(?i)ces|csec|section|C/S",   levels(dm), value = TRUE, perl = TRUE))
+    data$delivery_mode <- tryCatch(stats::relevel(forcats::fct_drop(data$delivery_mode),
+                                                   ref = "vaginal"),
+                                   error = function(e) data$delivery_mode)
+  }
+  if ("parity" %in% names(data))
+    data$parity <- factor(ifelse(data$parity == 0, "nulliparous", "parous"),
+                          levels = c("nulliparous", "parous"))
+  # Tertile cut-points are computed WITHIN this arm's own covariate
+  # distribution, consistent with re-deriving everything else within-arm.
+  for (v in cont_vars) if (v %in% names(data)) data[[paste0(v, "_T")]] <- make_tertile(data[[v]])
+  data
+}
+
+data_arms_full <- lapply(cls_arms, prep_covariates)
+
+for (a in names(data_arms_full)) {
+  d <- data_arms_full[[a]]
+  cat(sprintf("**%s:** merged analysis frame %d mothers x %d columns; Low = %d, High = %d; ",
+              a, nrow(d), ncol(d), sum(d$responder == "Low"), sum(d$responder == "High")))
+  cat(sprintf("in clin_assess: %d/%d.\n\n", sum(!is.na(d$maternal_age)), nrow(d)))
+}
+```
+
+```{r run-screens, results='hide'}
+screen_score <- lapply(data_arms_full, function(d)
+  run_clinical_screen(d, "score", covariates_named_list, cat_vars,
+                      mode = "lm", alpha = params$alpha))
+screen_class <- lapply(data_arms_full, function(d)
+  run_clinical_screen(d, "responder", covariates_named_list, cat_vars,
+                      mode = "logit", alpha = params$alpha))
+```
+
+```{r show-screen-helper, echo=FALSE}
+show_univ <- function(s, title) {
+  cat(sprintf("\n\n#### %s\n\n", title))
+  tb <- s$univ_table
+  tb$R2  <- ifelse(is.na(tb$R2), "\u2014", sprintf("%.3f", tb$R2))
+  tb$auc <- ifelse(is.na(tb$auc), "\u2014", sprintf("%.3f", tb$auc))
+  tb$p_model <- ifelse(is.na(tb$p_model), "\u2014", sprintf("%.3g", tb$p_model))
+  print(knitr::kable(tb[, c("Label","Form","n","R2","auc","p_model","sig")],
+        col.names = c("Covariate","Form","n","R2 / pseudo-R2","AUC","p (model)",""),
+        caption = paste("Univariate screen (within-arm) —", title)))
+  if (length(s$selected) == 0) {
+    cat("\n*No covariate reached p <", params$alpha, "in this arm.*\n\n")
+  } else {
+    cat(sprintf("\n**Selected (p < %g):** %s\n\n", params$alpha,
+                paste(names(s$selected), collapse = "; ")))
+    if (!is.null(s$multi_result))
+      print(knitr::kable(s$multi_result$tidy,
+            caption = sprintf("Multivariable model (%s, within-arm) — %s", s$mode, title)))
+  }
+}
+```
+
+## Predicting the responder SCORE (linear), within each arm
+
+```{r show-score, results='asis'}
+for (a in names(screen_score)) show_univ(screen_score[[a]], paste0(a, " — score"))
+```
+
+## Predicting the Low/High CLASS (logistic), within each arm
+
+```{r show-class, results='asis'}
+for (a in names(screen_class)) show_univ(screen_class[[a]], paste0(a, " — class"))
+```
+
+Note there is deliberately no arm-adjusted model here: arm is constant inside
+each branch, so the v24 "does anything predict the class beyond the arm?"
+question is now answered directly by whichever covariates are `Selected`
+above — anything that clears `p < r params$alpha` within Tdap-IPV mothers is,
+by construction, a signal beyond vaccine allocation. This is the C21 fix.
+
+## Generalisable vs arm-specific covariates
+
+🧭 *Directly informs the "generalisable" question raised for the response
+letter: does a covariate that matters in Tdap-IPV also matter in TT (a
+general maternal trait), or only in Tdap-IPV (vaccine-response-specific)?*
+
+```{r cross-arm-covariates, results='asis'}
+all_rows <- dplyr::bind_rows(lapply(names(screen_class), function(a)
+  dplyr::mutate(screen_class[[a]]$univ_table, Arm = a)))
+
+disp <- all_rows %>%
+  dplyr::mutate(cell = ifelse(is.na(auc), "\u2014",
+                              sprintf("%.2f%s", auc, ifelse(sig %in% c("*","**","***"), sig, "")))) %>%
+  dplyr::select(Label, Form, Arm, cell) %>%
+  tidyr::pivot_wider(names_from = Arm, values_from = cell)
+print(knitr::kable(disp,
+      caption = "Table B-cross. Within-arm univariate class AUC (with significance stars), Tdap-IPV vs TT, side by side."))
+```
+
+```{r cross-arm-scatter, fig.height=5, fig.cap="Figure B-cross. Univariate AUC for each covariate, Tdap-IPV (x) vs TT (y). Points near the diagonal (and away from AUC 0.5) indicate a generalisable predictor; points off the diagonal indicate an arm-specific one.", results='asis'}
+wide_auc <- all_rows %>%
+  dplyr::mutate(cov_form = paste0(Label, " (", Form, ")")) %>%
+  dplyr::select(cov_form, Arm, auc) %>%
+  tidyr::pivot_wider(names_from = Arm, values_from = auc)
+
+if (all(c("TdaP", "TT") %in% names(wide_auc)) && any(complete.cases(wide_auc[, c("TdaP","TT")]))) {
+  p <- ggplot(wide_auc, aes(TdaP, TT)) +
+    geom_hline(yintercept = 0.5, linetype = "dashed", color = "grey70") +
+    geom_vline(xintercept = 0.5, linetype = "dashed", color = "grey70") +
+    geom_abline(slope = 1, intercept = 0, linetype = "dotted", color = "grey50") +
+    geom_point(size = 2.4, color = "#1b5aa0") +
+    coord_equal(xlim = c(0.3, 1), ylim = c(0.3, 1)) +
+    labs(x = "univariate AUC — Tdap-IPV", y = "univariate AUC — TT",
+         title = "Covariate predictive value: Tdap-IPV vs TT") +
+    theme_bw(base_size = 10)
+  # ggrepel is optional; fall back to plain (possibly overlapping) text labels
+  # if it is not installed, mirroring how forcats/cluster/glmnet are guarded
+  # elsewhere in this pipeline.
+  if (requireNamespace("ggrepel", quietly = TRUE)) {
+    p <- p + ggrepel::geom_text_repel(aes(label = cov_form), size = 2.8,
+                                       max.overlaps = 20, na.rm = TRUE)
+  } else {
+    p <- p + geom_text(aes(label = cov_form), size = 2.5, vjust = -0.7, na.rm = TRUE)
+  }
+  print(p)
+} else {
+  cat("*Not enough covariates with an AUC in both arms to plot a cross-arm comparison.*\n\n")
+}
+```
+
+---
+
+# Maternal Serological Signature — within each arm
+
+🧭 *This is the C22 fix. Assembled exactly as in v24 — all antigen x analyte
+maternal features, excluding the `r length(RESP_FEATS)` responder-defining
+features and any ACT/PENTAMER feature — but built from each arm's own
+`data_raw` subset, and the elastic net is fit **without forcing an arm term**
+(arm is constant within a branch, so there is nothing left for it to adjust
+for). Pre-vaccination (`r params$baseline_visit`) serology is presented first
+and is the primary model per C22 ("pre-vaccination serology is the only thing
+that can realistically be used to inform policy"); the all-maternal-visit
+model is secondary/confirmatory.
+
+```{r build-serology}
+.excl_anti <- { .av <- unique(as.character(data_raw$feature)); .av[sub("_.*$", "", toupper(.av)) %in% c("ACT", "PENTAMER")] }
+.excl <- union(RESP_FEATS, .excl_anti)
+
+W_all_arms  <- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, MAT_VIS, exclude_feats = .excl, min_coverage = params$min_coverage))
+W_base_arms <- lapply(data_arms, function(d)
+  build_maternal_serology_matrix(d, params$baseline_visit, exclude_feats = .excl,
+                                 min_coverage = params$min_coverage))
+
+for (a in names(W_all_arms)) {
+  cat(sprintf(paste0("**%s:** serology predictor matrices — all maternal visits = **%d features**; ",
+                     "pre-vaccination (%s) baseline = **%d features** (coverage threshold %.0f%%, ",
+                     "computed within %s mothers only).\n\n"),
+              a, ncol(W_all_arms[[a]]) - 1, params$baseline_visit, ncol(W_base_arms[[a]]) - 1,
+              100 * params$min_coverage, a))
+}
+```
+
+## Univariate AUC of each serology feature, within each arm
+
+```{r serology-univ, results='asis'}
+su_arms <- lapply(names(W_all_arms), function(a)
+  serology_univariate_auc(W_all_arms[[a]], cls_arms[[a]]))
+names(su_arms) <- names(W_all_arms)
+
+for (a in names(su_arms)) {
+  su <- su_arms[[a]]
+  su$base_feature <- sub("@.*$", "", su$feature)
+  cls_map <- classify_feature(unique(su$base_feature))
+  su_disp <- su %>%
+    dplyr::left_join(cls_map, by = c("base_feature" = "feature")) %>%
+    dplyr::mutate(auc = round(auc, 3), p = signif(p, 3), p_BH = signif(p_BH, 3)) %>%
+    dplyr::select(feature, antigen, analyte_class, n, auc, p, p_BH)
+  print(knitr::kable(utils::head(su_disp, 20),
+        caption = sprintf("Table C1-%s. Top maternal serology features by univariate AUC for the WITHIN-%s Low/High class.", a, a)))
+}
+```
+
+```{r serology-univ-plot, fig.height=9, fig.cap="Figure C1. Top-15 maternal serology features by univariate AUC for the within-arm responder class, Tdap-IPV vs TT."}
+top_arms <- dplyr::bind_rows(lapply(names(su_arms), function(a) {
+  t <- utils::head(su_arms[[a]], 15); t$arm_name <- a; t
+}))
+top_arms <- top_arms %>%
+  dplyr::group_by(arm_name) %>%
+  dplyr::mutate(feature = factor(feature, levels = rev(feature))) %>%
+  dplyr::ungroup()
+ggplot(top_arms, aes(auc, feature, fill = auc >= 0.5)) +
+  geom_vline(xintercept = 0.5, linetype = "dashed", color = "grey60") +
+  geom_col() +
+  facet_wrap(~ arm_name, scales = "free_y") +
+  scale_fill_manual(values = c(`TRUE` = "#1b5aa0", `FALSE` = "#c0297a"),
+                    labels = c(`TRUE` = "higher \u2192 High", `FALSE` = "higher \u2192 Low"),
+                    name = NULL) +
+  labs(x = "univariate AUC (within-arm class = High)", y = NULL,
+       title = "Maternal serology features ranked by within-arm responder-class AUC") +
+  theme_bw(base_size = 10)
+```
+
+## Penalised (elastic-net) signature, within each arm — pre-vaccination first
+
+```{r elastic-net, results='asis'}
+if (!has_glmnet) {
+  cat("> **glmnet is not installed**, so the penalised model is skipped. ",
+      "Install `glmnet` to run the cross-validated signature; the univariate AUC ",
+      "ranking above still indicates which features carry signal.\n\n")
+  en_base_arms <- en_all_arms <- setNames(vector("list", length(data_arms)), names(data_arms))
+} else {
+  en_base_arms <- lapply(names(data_arms), function(a)
+    elastic_net_signature(W_base_arms[[a]], cls_arms[[a]], arm_tbl = NULL,
+                          alpha = params$en_alpha, nfolds = params$en_folds, seed = params$seed))
+  en_all_arms  <- lapply(names(data_arms), function(a)
+    elastic_net_signature(W_all_arms[[a]],  cls_arms[[a]], arm_tbl = NULL,
+                          alpha = params$en_alpha, nfolds = params$en_folds, seed = params$seed))
+  names(en_base_arms) <- names(en_all_arms) <- names(data_arms)
+
+  for (a in names(en_base_arms)) {
+    cmp <- data.frame(
+      model = c(sprintf("pre-vaccination serology only (%s) — PRIMARY per C22", params$baseline_visit),
+                "all maternal-visit serology — secondary/confirmatory"),
+      cv_auc = c(if (isTRUE(en_base_arms[[a]]$ok)) round(en_base_arms[[a]]$cv_auc, 3) else NA,
+                 if (isTRUE(en_all_arms[[a]]$ok))  round(en_all_arms[[a]]$cv_auc, 3)  else NA),
+      n_features_selected = c(if (isTRUE(en_base_arms[[a]]$ok)) nrow(en_base_arms[[a]]$coefs) - 1L else NA_integer_,
+                              if (isTRUE(en_all_arms[[a]]$ok))  nrow(en_all_arms[[a]]$coefs)  - 1L else NA_integer_),
+      stringsAsFactors = FALSE)
+    print(knitr::kable(cmp,
+          caption = sprintf("Table C2-%s. Cross-validated AUC within %s mothers only (no arm term — arm is constant in this branch).", a, a)))
+
+    if (isTRUE(en_all_arms[[a]]$ok) && nrow(en_all_arms[[a]]$coefs) > 1) {
+      co <- en_all_arms[[a]]$coefs[en_all_arms[[a]]$coefs$term != "(Intercept)", , drop = FALSE]
+      co <- co[order(-abs(co$coef)), , drop = FALSE]
+      co$coef <- round(co$coef, 3)
+      print(knitr::kable(co, row.names = FALSE,
+            caption = sprintf("Table C3-%s. Non-zero elastic-net coefficients, all-maternal-visit model, %s mothers (standardised features).", a, a)))
+    }
+    if (isTRUE(en_base_arms[[a]]$ok) && nrow(en_base_arms[[a]]$coefs) > 1) {
+      cob <- en_base_arms[[a]]$coefs[en_base_arms[[a]]$coefs$term != "(Intercept)", , drop = FALSE]
+      cob <- cob[order(-abs(cob$coef)), , drop = FALSE]
+      cob$coef <- round(cob$coef, 3)
+      print(knitr::kable(cob, row.names = FALSE,
+            caption = sprintf("Table C3b-%s. Non-zero elastic-net coefficients, PRE-VACCINATION-ONLY model, %s mothers (standardised features).", a, a)))
+    }
+  }
+}
+```
+
+```{r en-roc, fig.height=4.5, fig.cap="Figure C2. In-sample ROC for the pre-vaccination-only elastic net, by arm (optimistic; compare CV-AUC in Table C2). This is the policy-relevant model per C22.", eval=has_glmnet}
+if (has_glmnet) {
+  roc_arms <- dplyr::bind_rows(lapply(names(en_base_arms), function(a) {
+    if (!isTRUE(en_base_arms[[a]]$ok)) return(NULL)
+    pr <- as.numeric(predict(en_base_arms[[a]]$cv, newx = en_base_arms[[a]]$X,
+                             s = "lambda.min", type = "response"))
+    rp <- roc_points(pr, en_base_arms[[a]]$y); rp$arm_name <- a; rp
+  }))
+  if (!is.null(roc_arms) && nrow(roc_arms)) {
+    ggplot(roc_arms, aes(fpr, tpr, color = arm_name)) +
+      geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "grey70") +
+      geom_path(linewidth = 1) +
+      scale_color_manual(values = c(TdaP = "#1b5aa0", TT = "#c0297a")) +
+      labs(x = "false-positive rate", y = "true-positive rate", color = "arm",
+           title = "Pre-vaccination serology — in-sample ROC, by arm") +
+      coord_equal() + theme_bw(base_size = 10)
+  }
+}
+```
+
+## Generalisable vs arm-specific serology signal
+
+```{r cross-arm-serology, results='asis'}
+if (has_glmnet) {
+  top_feat <- function(en) {
+    if (!isTRUE(en$ok) || nrow(en$coefs) <= 1) return(NA_character_)
+    co <- en$coefs[en$coefs$term != "(Intercept)", , drop = FALSE]
+    co$term[which.max(abs(co$coef))]
+  }
+  cmp_arms <- data.frame(
+    arm = names(en_base_arms),
+    cv_auc_baseline = vapply(en_base_arms, function(e) if (isTRUE(e$ok)) round(e$cv_auc, 3) else NA_real_, numeric(1)),
+    cv_auc_all      = vapply(en_all_arms,  function(e) if (isTRUE(e$ok)) round(e$cv_auc, 3) else NA_real_, numeric(1)),
+    top_baseline_feature = vapply(en_base_arms, top_feat, character(1)),
+    stringsAsFactors = FALSE)
+  print(knitr::kable(cmp_arms,
+        caption = "Table C-cross. Baseline (pre-vaccination) vs all-visit CV-AUC, and the top baseline feature, Tdap-IPV vs TT."))
+  cat("\nA baseline feature (or feature family — e.g. IgG subclass, Fc-receptor binding) that ",
+      "recurs as top-ranked in **both** arms supports a generalisable pre-existing-serology trait; ",
+      "one that only surfaces in Tdap-IPV is more likely tied to the vaccine response itself.\n\n")
+} else {
+  cat("*glmnet not installed — cross-arm serology comparison skipped.*\n\n")
+}
+```
+
+---
+
+# Synthesis Questions to Address {#synthesis}
+
+1. **Within Tdap-IPV mothers, is anything beyond vaccination itself
+   predictive?** With the class now defined and modelled entirely within the
+   vaccinated group (Tables B and C above), which clinical covariates or
+   serology features clear `r params$alpha`, and does the pre-vaccination
+   serology model (Table C2-TdaP, the C22-requested model) recover most of
+   the all-visit CV-AUC?
+2. **Does the same structure hold in TT?** Compare Table B-cross and Table
+   C-cross. A predictor significant in both arms is a generalisable maternal
+   trait; one significant only in Tdap-IPV is arm/vaccine-specific. Read TT
+   effect sizes cautiously given its smaller, unboosted sample and the
+   possible PAM-to-tertile fallback noted in "Why TT is included."
+3. **How much did the within-arm redefinition actually change?** Table
+   Z1-TdaP / Z1-TT quantify reclassification relative to the pooled v24
+   labels — this is the concrete number for the response letter.
+4. **Continuous vs threshold, within-arm.** For any significant continuous
+   covariate, did the continuous or tertile form win in each arm (Tables
+   B, "Form" column), and is that consistent between arms?
+5. **Baseline predictivity, within-arm (the clean policy test).** Table
+   C2/Figure C2 — does the pre-vaccination model alone predict who becomes a
+   High responder within Tdap-IPV? If TT shows a comparable pre-vaccination
+   signal, that argues the trait predates any vaccine and is a property of
+   the mother's baseline pertussis-antibody status, not the vaccine
+   response.
+6. **Mechanistic reading, per arm.** For Tdap-IPV: is "Low responder" (a) a
+   clinical phenotype, (b) a pre-existing serological trait, or (c) largely
+   unpredictable from measured covariates, now that arm can no longer do the
+   work? For TT: is there any real internal structure at all, or is the
+   within-arm split noise around a floor response?
+
+---
+
+# Global Participant Accounting {#global-naccounting}
+
+```{r global-naccount, results='asis'}
+manual_acct <- function() {
+  for (a in names(data_arms_full)) {
+    d <- data_arms_full[[a]]
+    cat(sprintf("**%s** mothers analysed: **%d** (Low = %d, High = %d); classification method: %s.\n\n",
+                a, nrow(d), sum(d$responder == "Low"), sum(d$responder == "High"),
+                unique(cls_arms[[a]]$method)[1]))
+  }
+}
+
+if (!is.null(nt) && exists("nt_render", mode = "function")) {
+  ok <- tryCatch({ nt_render(nt, caption = "Participant accounting for Phase 08, rev1 (within-arm)."); TRUE },
+                 error = function(e) FALSE)
+  if (!ok) manual_acct()
+} else {
+  manual_acct()
+}
+```
+
+---
+
+*Phase 08 branch, rev1 — addresses reviewer comments C20, C21, C22 (analysis
+register item A3). The maternal Low/High class, the clinical-covariate
+screen, and the elastic-net serology signature are each re-derived
+separately within the Tdap-IPV arm and within the TT arm, using the
+unmodified Phase 07/08 engines (`R/C4_within_visit_helpers.R`,
+`R/C3_responder_helpers.R`) applied to an arm-filtered `data_raw`. TT is
+included beyond the reviewer's explicit ask, as a generalisability check —
+see "Why TT is included." No infant-arm analysis anywhere in this document.
+Knit both formats with*
+`rmarkdown::render("C3_responder_phenotype_rev1.Rmd", output_format = "all")`.

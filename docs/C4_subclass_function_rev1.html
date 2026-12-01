@@ -1,0 +1,3267 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+<meta name="author" content="Scot Zens and Anja Saso" />
+
+<meta name="date" content="2026-09-25" />
+
+<title>Subclass-Resolved Models of Infant Function (A4)</title>
+
+<script src="site_libs/header-attrs-2.31/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/readable.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/default.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">GaPs Mat→Infant Serology</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Overview</a>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Data &amp; Methods
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="C0_data_harmonisation.html">C0 · Data Harmonisation &amp; IgG Standardisation</a>
+    </li>
+  </ul>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Results
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="C1_arm_contrast.html">C1 · Arm Contrast (Results A)</a>
+    </li>
+    <li>
+      <a href="C2_antibody_chain.html">C2 · Antibody Chain (Results B)</a>
+    </li>
+    <li>
+      <a href="C3_responder_phenotype.html">C3 · Responder Phenotype (Results C)</a>
+    </li>
+    <li>
+      <a href="#">─── Forward Prediction (Results D–E) ───</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_PTNA.html">C4 · PTNA prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_SBA.html">C4 · SBA prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_WTIgG.html">C4 · WT IgG prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction.html">C4 · Interaction &amp; Deming</a>
+    </li>
+    <li>
+      <a href="C5_concurrent_models.html">C5 · Concurrent Models (Results F)</a>
+    </li>
+    <li>
+      <a href="C6_responder_in_model.html">C6 · Responder in Model (Results J)</a>
+    </li>
+    <li>
+      <a href="C7_effector_pathway.html">C7 · Effector Pathway (Results H)</a>
+    </li>
+    <li>
+      <a href="C8_subclass_balance.html">C8 · Subclass Balance (Results I)</a>
+    </li>
+    <li>
+      <a href="CK_block_ladder.html">CK · Block Ladder (Results K)</a>
+    </li>
+  </ul>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">Subclass-Resolved Models of Infant Function
+(A4)</h1>
+<h3 class="subtitle"><p>Reviewer comments C24 and C36. Which
+antigen-specific IgG SUBCLASS drives each functional endpoint: PTNA on
+PT subclasses, and SBA and whole-cell IgG binding on PRN subclasses —
+fitted with and without total-IgG standardisation, then circled back to
+total IgG. Carries the measurement constraints established in A3 and A6:
+censored outcomes are modelled as censored, standardised features are
+validity-screened before use, and everything is within-arm with BH
+correction.</p></h3>
+<h4 class="author">Scot Zens and Anja Saso</h4>
+<h4 class="date">2026-09-25</h4>
+
+</div>
+
+
+<hr />
+<div id="part-0-design-and-what-a3-and-a6-constrain"
+class="section level1">
+<h1>Part 0 — Design, and what A3 and A6 constrain</h1>
+<div id="what-the-comments-ask" class="section level2">
+<h2>0.1 What the comments ask</h2>
+<p><strong>C24</strong> (Results 4): <em>“Did you happen to also look at
+the various Ag-specific subclass concentrations and their relation to
+functional endpoints? I would assume PTNA to be more dependent on IgG2
+or IgG4 than on IgG3 or IgG1, simply because these antibodies are
+further along in the affinity maturation process. The opposite perhaps
+for SBA, where I would predict that Prn-IgG4 would be much less
+associated with SBA but Prn IgG3 and IgG1 more so.”</em></p>
+<p><strong>C36</strong> (Results 6): <em>“Why not model PTNA with only
+the PT IgG subclasses and see which Ab contributes most to function
+(while correcting for concentration). In the end you can circle back to
+explain that total IgG binding to PT explains PTNA the most.”</em></p>
+<p>These are unusually tractable. The reviewer supplies
+<strong>directional predictions</strong>, which can be stated in advance
+and tested as such rather than discovered:</p>
+<table>
+<colgroup>
+<col width="25%" />
+<col width="25%" />
+<col width="25%" />
+<col width="25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Endpoint</th>
+<th>Predicted stronger</th>
+<th>Predicted weaker</th>
+<th>Rationale offered</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>PTNA</td>
+<td>PT IgG2, PT IgG4</td>
+<td>PT IgG1, PT IgG3</td>
+<td>further through affinity maturation</td>
+</tr>
+<tr class="even">
+<td>SBA</td>
+<td>PRN IgG1, PRN IgG3</td>
+<td>PRN IgG4</td>
+<td>complement-fixing subclasses</td>
+</tr>
+</tbody>
+</table>
+<p>The SBA prediction has independent mechanistic support: complement
+fixation requires IgG1 or IgG3, and galactosylation enhances C1q binding
+only for those two subclasses; IgG2 and IgG4 never acquire
+complement-fixing properties. The PTNA prediction is a different kind of
+claim — about affinity maturation rather than effector mechanism — and
+is the more exploratory of the two.</p>
+<p><strong>Endpoint tiers (A8 / C37).</strong> SBA and PTNA are treated
+as the primary functional endpoints and whole-cell IgG binding as a
+supporting readout. Concretely this changes three things: primary
+endpoints are ordered first in every table and carry a <code>tier</code>
+column; Benjamini-Hochberg correction is applied <em>within</em> tier,
+so a primary result is not penalised against a supporting one; and the
+reviewer’s directional predictions are evaluated only on the endpoints
+they were stated for, with the supporting endpoint reported
+descriptively. The whole-cell binding analysis is retained in full —
+demotion is about inferential weight, not exclusion, and dropping it
+would lose the contrast that makes the SBA result interpretable
+(subclass resolution adds for binding and neutralisation but not for
+bactericidal activity).</p>
+<p><strong>Two analyses, not one.</strong> C24 concerns the
+<em>maternal</em> pool at delivery predicting infant function; C36
+concerns <em>infant</em> subclasses predicting concurrent infant
+function. Both are run.</p>
+</div>
+<div id="constraints-inherited-from-a3-and-a6" class="section level2">
+<h2>0.2 Constraints inherited from A3 and A6</h2>
+<p>This analysis would give wrong answers if run naively, for reasons
+the earlier work established:</p>
+<ol style="list-style-type: decimal">
+<li><strong>The outcomes are censored.</strong> SBA sits at its
+detection limit (titre 4) for ~30% of infants of Tdap-IPV mothers and
+~83% of infants of tetanus-toxoid mothers; PTNA takes only 8 distinct
+values. All models here use a left-censored normal likelihood, with the
+linear fit shown only as the published reference. A6 showed this
+matters: the same estimate halved for PRN in the TT arm on switching.
+<strong>PTNA deserves a further caveat</strong>: with only 8 distinct
+values it is closer to ordinal than continuous, and a proportional- odds
+model would be the better specification. The censored-normal fit is used
+here for comparability across the three endpoints, and the PTNA results
+should be read as resolution-limited rather than precise.</li>
+<li><strong>Standardised features must be validity-screened.</strong> A6
+found several standardised values with <em>more</em> variance than their
+raw counterparts — impossible for a residual — concentrated in the
+low-variance features. The affected set includes most subclasses other
+than IgG1. Part 1 screens them here rather than assuming, but see
+§0.3.</li>
+<li><strong>Standardisation biases between-subclass comparison.</strong>
+Total IgG explains 83–90% of IgG1 because IgG1 is the dominant subclass,
+so standardised IgG1 retains ~0.14 of its variance while other features
+retain more. Comparing standardised subclasses to each other therefore
+has a built-in handicap against IgG1 — the same artefact that inflated
+FcγRIIIb over IgG1 in A6. Any standardised ranking must be read with the
+retention figures beside it.</li>
+<li><strong>Within-arm, BH-corrected.</strong> As in A3 and A6: no
+pooled arm term, and Benjamini-Hochberg across the subclass family.</li>
+<li><strong>Collinearity.</strong> Subclasses correlate with each other
+and with total IgG. v24 already attributed a negative FHA coefficient to
+collinearity rather than biology; the same trap applies between
+subclasses. VIFs and an order-independent decomposition are reported
+alongside the coefficients.</li>
+</ol>
+</div>
+<div id="a-constraint-that-may-block-half-of-the-request"
+class="section level2">
+<h2>0.3 A constraint that may block half of the request</h2>
+<p>The “with IgG standardisation” arm of A4 is exactly the arm most
+exposed to issue 2 above, and the features it needs are the ones that
+failed. On the A6 run, the standardised values that failed validity
+included <strong>PT IgG2, PT IgG3, PT IgG4 and PRN IgG3</strong> — which
+is to say, most of the subclasses the reviewer’s predictions are
+about.</p>
+<p>If that reproduces here, the standardised analysis cannot test the
+hypothesis as posed, and the honest response to C36’s “while correcting
+for concentration” is that the concentration-corrected values are not
+currently fit for the purpose, with the raw-scale analysis carrying the
+answer. Part 1 determines this empirically; Part 6 proceeds with
+whatever survives and states what does not.</p>
+<hr />
+</div>
+</div>
+<div id="part-1-feature-inventory-availability-censoring-validity"
+class="section level1">
+<h1>Part 1 — Feature inventory: availability, censoring, validity</h1>
+<pre class="r"><code>av &lt;- data_raw %&gt;%
+  dplyr::filter(visit_name %in% c(MAT_VISIT, INF_VISIT),
+                feature %in% c(SUB_FEATS, TOT_FEATS, OUT_FEATS)) %&gt;%
+  dplyr::group_by(visit_name, feature) %&gt;%
+  dplyr::summarise(n = sum(is.finite(log_assay_value)), .groups = &quot;drop&quot;) %&gt;%
+  tidyr::pivot_wider(names_from = visit_name, values_from = n, values_fill = 0L)
+print(knitr::kable(av, row.names = FALSE,
+  caption = sprintf(paste0(&quot;Table A1. Observations per feature at the maternal (%s) and infant &quot;,
+    &quot;(%s) visits. A subclass absent at a visit cannot enter that arm of the analysis.&quot;),
+    MAT_VISIT, INF_VISIT)))</code></pre>
+<table>
+<caption>Table A1. Observations per feature at the maternal (MatBirth)
+and infant (InfMon2) visits. A subclass absent at a visit cannot enter
+that arm of the analysis.</caption>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="right">MatBirth</th>
+<th align="right">InfMon2</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PRN_IgG</td>
+<td align="right">283</td>
+<td align="right">287</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG1</td>
+<td align="right">247</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_IgG2</td>
+<td align="right">235</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG3</td>
+<td align="right">241</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_IgG4</td>
+<td align="right">247</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG</td>
+<td align="right">283</td>
+<td align="right">287</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG1</td>
+<td align="right">247</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG2</td>
+<td align="right">235</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG3</td>
+<td align="right">241</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG4</td>
+<td align="right">247</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">WHOLE_PTNA</td>
+<td align="right">0</td>
+<td align="right">237</td>
+</tr>
+<tr class="even">
+<td align="left">WHOLE_SBA</td>
+<td align="right">0</td>
+<td align="right">222</td>
+</tr>
+<tr class="odd">
+<td align="left">WHOLE_WT_IgG</td>
+<td align="right">0</td>
+<td align="right">223</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>cens &lt;- data_raw %&gt;%
+  dplyr::filter(feature %in% OUT_FEATS, visit_name == INF_VISIT,
+                arm_name %in% MAT_ARMS) %&gt;%
+  dplyr::group_by(feature, arm_name) %&gt;%
+  dplyr::summarise(n = sum(is.finite(log_assay_value)),
+                   pct_at_floor = round(.floor_pct(log_assay_value), 1),
+                   n_distinct = dplyr::n_distinct(round(log_assay_value, 6)),
+                   floor_value = round(min(log_assay_value, na.rm = TRUE), 4),
+                   .groups = &quot;drop&quot;)
+print(knitr::kable(cens, row.names = FALSE,
+  caption = paste0(&quot;Table A2. Censoring in each functional outcome, by maternal arm. This is why &quot;,
+    &quot;every model below is fitted with a left-censored likelihood. A `n_distinct` in single &quot;,
+    &quot;figures means the outcome is closer to ordinal than continuous, and its effective &quot;,
+    &quot;resolution limits what any model can recover.&quot;)))</code></pre>
+<table>
+<caption>Table A2. Censoring in each functional outcome, by maternal
+arm. This is why every model below is fitted with a left-censored
+likelihood. A <code>n_distinct</code> in single figures means the
+outcome is closer to ordinal than continuous, and its effective
+resolution limits what any model can recover.</caption>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="left">arm_name</th>
+<th align="right">n</th>
+<th align="right">pct_at_floor</th>
+<th align="right">n_distinct</th>
+<th align="right">floor_value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">WHOLE_PTNA</td>
+<td align="left">TdaP</td>
+<td align="right">116</td>
+<td align="right">4.3</td>
+<td align="right">8</td>
+<td align="right">0.6021</td>
+</tr>
+<tr class="even">
+<td align="left">WHOLE_PTNA</td>
+<td align="left">TT</td>
+<td align="right">121</td>
+<td align="right">14.0</td>
+<td align="right">8</td>
+<td align="right">0.6021</td>
+</tr>
+<tr class="odd">
+<td align="left">WHOLE_SBA</td>
+<td align="left">TdaP</td>
+<td align="right">105</td>
+<td align="right">30.5</td>
+<td align="right">74</td>
+<td align="right">0.6021</td>
+</tr>
+<tr class="even">
+<td align="left">WHOLE_SBA</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">83.8</td>
+<td align="right">21</td>
+<td align="right">0.6021</td>
+</tr>
+<tr class="odd">
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">TdaP</td>
+<td align="right">114</td>
+<td align="right">0.9</td>
+<td align="right">110</td>
+<td align="right">-1.2753</td>
+</tr>
+<tr class="even">
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">TT</td>
+<td align="right">109</td>
+<td align="right">0.9</td>
+<td align="right">102</td>
+<td align="right">-1.1813</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>## The validity screen has MOVED UPSTREAM. The canonical build refuses to write
+## a dataset in which a within-visit residual has more variance than its raw
+## feature -- that is one of its ten gates -- so the check that used to live
+## here cannot fail by the time this document runs. What remains useful is the
+## RETENTION figure, because it is not a validity question but an
+## interpretability one: standardised IgG1 keeps far less of its variance than
+## other subclasses, since total IgG is predominantly IgG1, and any
+## between-subclass ranking on the per-antibody scale has to be read against
+## that handicap.
+if (!.std_ok) {
+  cat(sprintf(&quot;*Per-antibody scale unavailable (%s). Parts 6 and the &quot;,
+              &quot;standardised columns elsewhere are skipped; the raw-scale &quot;,
+              &quot;analysis is unaffected.*\n\n&quot;, STD_NOTE))
+  STD_VALID &lt;- character(); STD_INVALID &lt;- character(); STD_RETAIN &lt;- NULL
+} else {
+  .m &lt;- attr(AD, &quot;manifest&quot;)
+  if (!is.null(.m$validation))
+    print(knitr::kable(.m$validation, row.names = FALSE,
+      caption = paste0(&quot;Gates the canonical dataset passed when it was built. &quot;,
+        &quot;The variance gate below is the one that used to be re-checked here.&quot;)))
+
+  ## retention per subclass, on matched rows, from the dataset itself
+  .rt &lt;- AD %&gt;%
+    dplyr::filter(visit_name == INF_VISIT, arm_name %in% MAT_ARMS,
+                  feature %in% SUB_FEATS,
+                  is.finite(log_assay_value), is.finite(resid_within)) %&gt;%
+    dplyr::group_by(feature) %&gt;%
+    dplyr::summarise(n = dplyr::n(),
+                     var_raw = round(stats::var(log_assay_value), 4),
+                     var_within = round(stats::var(resid_within), 4),
+                     var_retained = round(stats::var(resid_within) /
+                                          stats::var(log_assay_value), 3),
+                     .groups = &quot;drop&quot;) %&gt;%
+    dplyr::arrange(dplyr::desc(var_retained))
+  STD_RETAIN &lt;- as.data.frame(.rt)
+  names(STD_RETAIN)[names(STD_RETAIN) == &quot;var_within&quot;] &lt;- &quot;var_std&quot;
+  STD_VALID &lt;- STD_RETAIN$feature
+  STD_INVALID &lt;- character()
+  print(knitr::kable(STD_RETAIN, row.names = FALSE,
+    caption = paste0(&quot;Variance retained by each subclass after standardisation, &quot;,
+      &quot;on matched rows. Not a validity check -- the build already guarantees &quot;,
+      &quot;the ratio is at most 1 -- but an interpretability one: a subclass &quot;,
+      &quot;retaining little variance is handicapped in any per-antibody comparison &quot;,
+      &quot;irrespective of its biology, which is the artefact that inflated &quot;,
+      &quot;FcgRIIIb over IgG1 in the v24 pathway analysis.&quot;)))
+  .ig1 &lt;- STD_RETAIN$var_retained[grepl(&quot;_IgG1$&quot;, STD_RETAIN$feature)]
+  if (length(.ig1))
+    cat(sprintf(paste0(&quot;\nIgG1 retains a median of **%.3f** of its variance, &quot;,
+      &quot;against **%.3f** across the other subclasses -- a %.1f-fold handicap &quot;,
+      &quot;before any biology. Report per-antibody rankings with these figures &quot;,
+      &quot;beside them.\n\n&quot;),
+      stats::median(.ig1),
+      stats::median(STD_RETAIN$var_retained[!grepl(&quot;_IgG1$&quot;, STD_RETAIN$feature)]),
+      stats::median(STD_RETAIN$var_retained[!grepl(&quot;_IgG1$&quot;, STD_RETAIN$feature)]) /
+        max(stats::median(.ig1), 1e-9)))
+}</code></pre>
+<table>
+<caption>Gates the canonical dataset passed when it was built. The
+variance gate below is the one that used to be re-checked
+here.</caption>
+<colgroup>
+<col width="44%" />
+<col width="4%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">check</th>
+<th align="left">pass</th>
+<th align="left">detail</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">visit labels canonical</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">no pre-recode visit labels</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left">censored flag present, no NA</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">resid_within populated (&gt;50% of STANDARDISABLE
+rows)</td>
+<td align="left">TRUE</td>
+<td align="left">99.9% of 84898 standardisable rows (73.5% of all
+115421)</td>
+</tr>
+<tr class="odd">
+<td align="left">var(resid_within|visit) &lt;= var(raw|visit)</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">family recorded for standardised rows</td>
+<td align="left">TRUE</td>
+<td align="left">84793 of 84793</td>
+</tr>
+<tr class="odd">
+<td align="left">one family per antigen</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">censoring sub-flags present</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left">no missing visit labels</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">unadjusted (no-trend) share below 50%</td>
+<td align="left">TRUE</td>
+<td align="left">24.4% of standardised rows received NO total-IgG
+adjustment</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Variance retained by each subclass after standardisation, on
+matched rows. Not a validity check – the build already guarantees the
+ratio is at most 1 – but an interpretability one: a subclass retaining
+little variance is handicapped in any per-antibody comparison
+irrespective of its biology, which is the artefact that inflated
+FcgRIIIb over IgG1 in the v24 pathway analysis.</caption>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="right">n</th>
+<th align="right">var_raw</th>
+<th align="right">var_std</th>
+<th align="right">var_retained</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PRN_IgG3</td>
+<td align="right">264</td>
+<td align="right">0.0413</td>
+<td align="right">0.0413</td>
+<td align="right">1.001</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG3</td>
+<td align="right">264</td>
+<td align="right">0.0261</td>
+<td align="right">0.0261</td>
+<td align="right">1.000</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG4</td>
+<td align="right">264</td>
+<td align="right">0.0172</td>
+<td align="right">0.0165</td>
+<td align="right">0.959</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG4</td>
+<td align="right">264</td>
+<td align="right">0.0768</td>
+<td align="right">0.0731</td>
+<td align="right">0.952</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG2</td>
+<td align="right">264</td>
+<td align="right">0.0173</td>
+<td align="right">0.0117</td>
+<td align="right">0.676</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG2</td>
+<td align="right">264</td>
+<td align="right">0.0439</td>
+<td align="right">0.0232</td>
+<td align="right">0.530</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG1</td>
+<td align="right">264</td>
+<td align="right">0.3394</td>
+<td align="right">0.0617</td>
+<td align="right">0.182</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG1</td>
+<td align="right">264</td>
+<td align="right">0.5165</td>
+<td align="right">0.0778</td>
+<td align="right">0.151</td>
+</tr>
+</tbody>
+</table>
+<p>IgG1 retains a median of <strong>0.166</strong> of its variance,
+against <strong>0.956</strong> across the other subclasses – a 5.7-fold
+handicap before any biology. Report per-antibody rankings with these
+figures beside them.</p>
+<hr />
+</div>
+<div
+id="part-2-maternal-subclasses-at-delivery-predicting-infant-function-c24"
+class="section level1">
+<h1>Part 2 — Maternal subclasses at delivery predicting infant function
+(C24)</h1>
+<pre class="r"><code>.run_block &lt;- function(W, label, mode = &quot;raw&quot;, allow = NULL) {
+  rows &lt;- list(); coefs &lt;- list(); vifs &lt;- list(); skips &lt;- list()
+  for (pg in PAIRINGS) {
+    subs &lt;- kp(paste0(pg$antigen, &quot;_&quot;, SUBCLASSES))
+    subs &lt;- intersect(subs, names(W))
+    if (!is.null(allow)) subs &lt;- intersect(subs, allow)
+    # A pairing needs at least two subclasses to be a subclass-resolved model.
+    # Record the drop rather than skipping silently: on the first run this
+    # removed PTNA from the standardised block entirely (PT retains only IgG1
+    # after the validity screen), which is a reportable consequence of the
+    # data, not an absence of result.
+    if (length(subs) &lt; 2 || !pg$outcome %in% names(W)) {
+      skips[[length(skips) + 1]] &lt;- data.frame(
+        block = label, mode = mode, endpoint = pg$outcome, antigen = pg$antigen,
+        reason = if (!pg$outcome %in% names(W)) &quot;outcome column absent&quot; else
+          sprintf(&quot;only %d usable subclass(es): %s&quot;, length(subs),
+                  if (length(subs)) paste(sub(&quot;^[^_]*_&quot;, &quot;&quot;, subs), collapse = &quot;+&quot;) else &quot;none&quot;),
+        stringsAsFactors = FALSE)
+      next
+    }
+    for (m in MAT_ARMS) {
+      d &lt;- as.data.frame(W[W$arm_name == m, , drop = FALSE])
+      keep &lt;- c(pg$outcome, subs)
+      ## Guard before complete.cases(): a list-column gives
+      ##     invalid &#39;type&#39; (list)
+      ## with no indication of which column or where it came from.
+      .lc &lt;- keep[vapply(d[, keep, drop = FALSE], is.list, logical(1))]
+      if (length(.lc))
+        stop(&quot;list-column(s) in the model frame: &quot;, paste(.lc, collapse = &quot;, &quot;),
+             &quot; -- a wide frame was built from duplicated rows.&quot;, call. = FALSE)
+      dd &lt;- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+      if (nrow(dd) &lt; MIN_N) next
+      y &lt;- dd[[pg$outcome]]
+      r2lin &lt;- summary(stats::lm(stats::reformulate(subs, response = pg$outcome),
+                                 data = dd))$r.squared
+      rows[[length(rows) + 1]] &lt;- data.frame(
+        block = label, mode = mode, tier = pg$tier,
+        endpoint = pg$outcome, antigen = pg$antigen,
+        arm = m, n = nrow(dd), pct_censored = round(100 * mean(.at_floor(y)), 1),
+        subclasses = paste(sub(&quot;^[^_]*_&quot;, &quot;&quot;, subs), collapse = &quot;+&quot;),
+        R2_linear_ref = round(r2lin, 3),
+        pseudoR2_censored = round(.cens_pseudoR2(dd, pg$outcome, subs), 3),
+        stringsAsFactors = FALSE)
+      cf &lt;- .cens_coefs(dd, pg$outcome, subs)
+      if (!is.null(cf)) {
+        cf$block &lt;- label; cf$mode &lt;- mode; cf$endpoint &lt;- pg$outcome
+        cf$tier &lt;- pg$tier
+        cf$antigen &lt;- pg$antigen; cf$arm &lt;- m; cf$n &lt;- nrow(dd)
+        # each-subclass-last increment, the collinearity-robust statement
+        cf$p_added_last &lt;- vapply(cf$term, function(t)
+          .cens_lrt(dd, pg$outcome, setdiff(subs, t), t)$p, numeric(1))
+        coefs[[length(coefs) + 1]] &lt;- cf
+      }
+      v &lt;- .vif(dd, subs)
+      if (!is.null(v)) { v$block &lt;- label; v$mode &lt;- mode; v$endpoint &lt;- pg$outcome
+                         v$arm &lt;- m; vifs[[length(vifs) + 1]] &lt;- v }
+    }
+  }
+  list(model = if (length(rows)) do.call(rbind, rows) else NULL,
+       coefs = if (length(coefs)) do.call(rbind, coefs) else NULL,
+       vif   = if (length(vifs)) do.call(rbind, vifs) else NULL,
+       skips = if (length(skips)) do.call(rbind, skips) else NULL)
+}
+
+MAT_RAW &lt;- if (isTRUE(params$run_maternal)) .run_block(W_MAT, &quot;maternal&quot;, &quot;raw&quot;) else NULL
+if (is.null(MAT_RAW) || is.null(MAT_RAW$model)) cat(&quot;*No estimable maternal cells.*\n\n&quot;) else {
+  print(knitr::kable(MAT_RAW$model, row.names = FALSE,
+    caption = sprintf(paste0(&quot;Table B1. Maternal (%s) subclass block predicting infant function &quot;,
+      &quot;at %s, within arm. `R2_linear_ref` is the published specification; &quot;,
+      &quot;`pseudoR2_censored` is Cox-Snell from the left-censored model and is NOT on the same &quot;,
+      &quot;scale -- compare direction and rough magnitude only.&quot;), MAT_VISIT, INF_VISIT)))
+  cc &lt;- MAT_RAW$coefs
+  # Correct WITHIN tier: the primary endpoints form the inferential family, and
+  # including a supporting readout in the same correction would cost power on
+  # the primary questions without adding an inferential claim.
+  cc$q_added_last &lt;- NA_real_
+  for (tt in unique(cc$tier)) {
+    ix &lt;- cc$tier == tt
+    cc$q_added_last[ix] &lt;- signif(stats::p.adjust(cc$p_added_last[ix], method = &quot;BH&quot;), 3)
+  }
+  cc$subclass &lt;- sub(&quot;^[^_]*_&quot;, &quot;&quot;, cc$term)
+  print(knitr::kable(cc[order(cc$endpoint, cc$arm, -abs(cc$beta)),
+                        c(&quot;tier&quot;,&quot;endpoint&quot;,&quot;antigen&quot;,&quot;arm&quot;,&quot;subclass&quot;,&quot;n&quot;,&quot;beta&quot;,&quot;se&quot;,
+                          &quot;p_added_last&quot;,&quot;q_added_last&quot;)], row.names = FALSE,
+    caption = paste0(&quot;Table B2. Standardised censored-model coefficients per subclass, with the &quot;,
+      &quot;added-last test. `beta` is per SD of that subclass, conditional on the others; &quot;,
+      &quot;`p_added_last` asks what that subclass adds with all others already in the model, which &quot;,
+      &quot;is the statement robust to their collinearity. `q` is BH-adjusted across this table.&quot;)))
+}</code></pre>
+<table>
+<caption>Table B1. Maternal (MatBirth) subclass block predicting infant
+function at InfMon2, within arm. <code>R2_linear_ref</code> is the
+published specification; <code>pseudoR2_censored</code> is Cox-Snell
+from the left-censored model and is NOT on the same scale – compare
+direction and rough magnitude only.</caption>
+<colgroup>
+<col width="7%" />
+<col width="4%" />
+<col width="9%" />
+<col width="10%" />
+<col width="6%" />
+<col width="4%" />
+<col width="2%" />
+<col width="10%" />
+<col width="16%" />
+<col width="11%" />
+<col width="15%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">block</th>
+<th align="left">mode</th>
+<th align="left">tier</th>
+<th align="left">endpoint</th>
+<th align="left">antigen</th>
+<th align="left">arm</th>
+<th align="right">n</th>
+<th align="right">pct_censored</th>
+<th align="left">subclasses</th>
+<th align="right">R2_linear_ref</th>
+<th align="right">pseudoR2_censored</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">74</td>
+<td align="right">5.4</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.248</td>
+<td align="right">0.238</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">88</td>
+<td align="right">13.6</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.161</td>
+<td align="right">0.144</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">68</td>
+<td align="right">33.8</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.603</td>
+<td align="right">0.574</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">83</td>
+<td align="right">83.1</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.229</td>
+<td align="right">0.207</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">72</td>
+<td align="right">1.4</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.372</td>
+<td align="right">0.366</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">75</td>
+<td align="right">1.3</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.008</td>
+<td align="right">0.008</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Table B2. Standardised censored-model coefficients per
+subclass, with the added-last test. <code>beta</code> is per SD of that
+subclass, conditional on the others; <code>p_added_last</code> asks what
+that subclass adds with all others already in the model, which is the
+statement robust to their collinearity. <code>q</code> is BH-adjusted
+across this table.</caption>
+<colgroup>
+<col width="12%" />
+<col width="14%" />
+<col width="9%" />
+<col width="5%" />
+<col width="10%" />
+<col width="3%" />
+<col width="7%" />
+<col width="6%" />
+<col width="14%" />
+<col width="14%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">tier</th>
+<th align="left">endpoint</th>
+<th align="left">antigen</th>
+<th align="left">arm</th>
+<th align="left">subclass</th>
+<th align="right">n</th>
+<th align="right">beta</th>
+<th align="right">se</th>
+<th align="right">p_added_last</th>
+<th align="right">q_added_last</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="left">IgG1</td>
+<td align="right">74</td>
+<td align="right">0.192</td>
+<td align="right">0.062</td>
+<td align="right">0.0027762</td>
+<td align="right">0.0148</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="left">IgG4</td>
+<td align="right">74</td>
+<td align="right">0.137</td>
+<td align="right">0.062</td>
+<td align="right">0.0305707</td>
+<td align="right">0.0978</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="left">IgG2</td>
+<td align="right">74</td>
+<td align="right">0.020</td>
+<td align="right">0.065</td>
+<td align="right">0.7578088</td>
+<td align="right">0.9330</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="left">IgG3</td>
+<td align="right">74</td>
+<td align="right">0.003</td>
+<td align="right">0.061</td>
+<td align="right">0.9623749</td>
+<td align="right">0.9950</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="left">IgG1</td>
+<td align="right">88</td>
+<td align="right">0.146</td>
+<td align="right">0.062</td>
+<td align="right">0.0204142</td>
+<td align="right">0.0817</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="left">IgG4</td>
+<td align="right">88</td>
+<td align="right">0.089</td>
+<td align="right">0.061</td>
+<td align="right">0.1468522</td>
+<td align="right">0.3360</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="left">IgG2</td>
+<td align="right">88</td>
+<td align="right">0.017</td>
+<td align="right">0.055</td>
+<td align="right">0.7516707</td>
+<td align="right">0.9330</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="left">IgG3</td>
+<td align="right">88</td>
+<td align="right">0.000</td>
+<td align="right">0.056</td>
+<td align="right">0.9954169</td>
+<td align="right">0.9950</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG1</td>
+<td align="right">68</td>
+<td align="right">0.844</td>
+<td align="right">0.124</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG3</td>
+<td align="right">68</td>
+<td align="right">0.189</td>
+<td align="right">0.108</td>
+<td align="right">0.0865548</td>
+<td align="right">0.2310</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG4</td>
+<td align="right">68</td>
+<td align="right">0.087</td>
+<td align="right">0.106</td>
+<td align="right">0.4132691</td>
+<td align="right">0.7350</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG2</td>
+<td align="right">68</td>
+<td align="right">-0.001</td>
+<td align="right">0.111</td>
+<td align="right">0.9907029</td>
+<td align="right">0.9950</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG1</td>
+<td align="right">83</td>
+<td align="right">0.776</td>
+<td align="right">0.264</td>
+<td align="right">0.0004124</td>
+<td align="right">0.0033</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG3</td>
+<td align="right">83</td>
+<td align="right">0.275</td>
+<td align="right">0.252</td>
+<td align="right">0.2616148</td>
+<td align="right">0.5230</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG2</td>
+<td align="right">83</td>
+<td align="right">0.158</td>
+<td align="right">0.254</td>
+<td align="right">0.5290058</td>
+<td align="right">0.8460</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG4</td>
+<td align="right">83</td>
+<td align="right">-0.073</td>
+<td align="right">0.241</td>
+<td align="right">0.7556987</td>
+<td align="right">0.9330</td>
+</tr>
+<tr class="odd">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG1</td>
+<td align="right">72</td>
+<td align="right">0.255</td>
+<td align="right">0.079</td>
+<td align="right">0.0017803</td>
+<td align="right">0.0142</td>
+</tr>
+<tr class="even">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG2</td>
+<td align="right">72</td>
+<td align="right">0.230</td>
+<td align="right">0.081</td>
+<td align="right">0.0058806</td>
+<td align="right">0.0235</td>
+</tr>
+<tr class="odd">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG3</td>
+<td align="right">72</td>
+<td align="right">0.115</td>
+<td align="right">0.074</td>
+<td align="right">0.1244125</td>
+<td align="right">0.3320</td>
+</tr>
+<tr class="even">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG4</td>
+<td align="right">72</td>
+<td align="right">-0.033</td>
+<td align="right">0.075</td>
+<td align="right">0.6628899</td>
+<td align="right">0.8670</td>
+</tr>
+<tr class="odd">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG1</td>
+<td align="right">75</td>
+<td align="right">0.024</td>
+<td align="right">0.050</td>
+<td align="right">0.6258425</td>
+<td align="right">0.8670</td>
+</tr>
+<tr class="even">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG2</td>
+<td align="right">75</td>
+<td align="right">-0.024</td>
+<td align="right">0.049</td>
+<td align="right">0.6315021</td>
+<td align="right">0.8670</td>
+</tr>
+<tr class="odd">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG4</td>
+<td align="right">75</td>
+<td align="right">0.015</td>
+<td align="right">0.050</td>
+<td align="right">0.7712707</td>
+<td align="right">0.8670</td>
+</tr>
+<tr class="even">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG3</td>
+<td align="right">75</td>
+<td align="right">0.008</td>
+<td align="right">0.049</td>
+<td align="right">0.8671135</td>
+<td align="right">0.8670</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>if (!is.null(MAT_RAW) &amp;&amp; !is.null(MAT_RAW$skips))
+  print(knitr::kable(MAT_RAW$skips, row.names = FALSE,
+    caption = &quot;Table B0. Pairings not fitted in the maternal raw block, with the reason.&quot;))
+if (!is.null(MAT_RAW) &amp;&amp; !is.null(MAT_RAW$vif)) {
+  v &lt;- MAT_RAW$vif
+  print(knitr::kable(v[order(-v$VIF), ][seq_len(min(12, nrow(v))), ], row.names = FALSE,
+    caption = paste0(&quot;Table B3. Highest variance-inflation factors among the subclass &quot;,
+      &quot;predictors. VIF above ~5 means the individual coefficients are unstable and only the &quot;,
+      &quot;added-last tests and the block-level fit should be interpreted -- the same caution v24 &quot;,
+      &quot;applied to the negative FHA coefficient.&quot;)))
+}</code></pre>
+<table>
+<caption>Table B3. Highest variance-inflation factors among the subclass
+predictors. VIF above ~5 means the individual coefficients are unstable
+and only the added-last tests and the block-level fit should be
+interpreted – the same caution v24 applied to the negative FHA
+coefficient.</caption>
+<thead>
+<tr class="header">
+<th align="left">term</th>
+<th align="right">VIF</th>
+<th align="left">block</th>
+<th align="left">mode</th>
+<th align="left">endpoint</th>
+<th align="left">arm</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PT_IgG2</td>
+<td align="right">1.37</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">TdaP</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG2</td>
+<td align="right">1.37</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">TdaP</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG1</td>
+<td align="right">1.34</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">TT</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG1</td>
+<td align="right">1.31</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">TdaP</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG4</td>
+<td align="right">1.30</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">TT</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG2</td>
+<td align="right">1.30</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">TdaP</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_IgG1</td>
+<td align="right">1.29</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">TdaP</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG4</td>
+<td align="right">1.27</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">TdaP</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG1</td>
+<td align="right">1.26</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">TdaP</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG3</td>
+<td align="right">1.21</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">TdaP</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_IgG2</td>
+<td align="right">1.20</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">TT</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG3</td>
+<td align="right">1.18</td>
+<td align="left">maternal</td>
+<td align="left">raw</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">TdaP</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</div>
+<div id="part-3-infant-subclasses-predicting-concurrent-function-c36"
+class="section level1">
+<h1>Part 3 — Infant subclasses predicting concurrent function (C36)</h1>
+<pre class="r"><code>INF_RAW &lt;- if (isTRUE(params$run_infant)) .run_block(W_INF, &quot;infant&quot;, &quot;raw&quot;) else NULL
+if (is.null(INF_RAW) || is.null(INF_RAW$model)) cat(&quot;*No estimable infant cells.*\n\n&quot;) else {
+  print(knitr::kable(INF_RAW$model, row.names = FALSE,
+    caption = sprintf(paste0(&quot;Table C1. Infant (%s) subclass block predicting concurrent infant &quot;,
+      &quot;function, within arm. This is the specification C36 asks for.&quot;), INF_VISIT)))
+  cc &lt;- INF_RAW$coefs
+  cc$q_added_last &lt;- NA_real_
+  for (tt in unique(cc$tier)) {
+    ix &lt;- cc$tier == tt
+    cc$q_added_last[ix] &lt;- signif(stats::p.adjust(cc$p_added_last[ix], method = &quot;BH&quot;), 3)
+  }
+  cc$subclass &lt;- sub(&quot;^[^_]*_&quot;, &quot;&quot;, cc$term)
+  print(knitr::kable(cc[order(cc$endpoint, cc$arm, -abs(cc$beta)),
+                        c(&quot;tier&quot;,&quot;endpoint&quot;,&quot;antigen&quot;,&quot;arm&quot;,&quot;subclass&quot;,&quot;n&quot;,&quot;beta&quot;,&quot;se&quot;,
+                          &quot;p_added_last&quot;,&quot;q_added_last&quot;)], row.names = FALSE,
+    caption = &quot;Table C2. Standardised censored-model coefficients per subclass, infant block.&quot;))
+}</code></pre>
+<table>
+<caption>Table C1. Infant (InfMon2) subclass block predicting concurrent
+infant function, within arm. This is the specification C36 asks
+for.</caption>
+<colgroup>
+<col width="5%" />
+<col width="4%" />
+<col width="9%" />
+<col width="11%" />
+<col width="6%" />
+<col width="4%" />
+<col width="3%" />
+<col width="11%" />
+<col width="16%" />
+<col width="11%" />
+<col width="15%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">block</th>
+<th align="left">mode</th>
+<th align="left">tier</th>
+<th align="left">endpoint</th>
+<th align="left">antigen</th>
+<th align="left">arm</th>
+<th align="right">n</th>
+<th align="right">pct_censored</th>
+<th align="left">subclasses</th>
+<th align="right">R2_linear_ref</th>
+<th align="right">pseudoR2_censored</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">raw</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">116</td>
+<td align="right">4.3</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.496</td>
+<td align="right">0.490</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">raw</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">121</td>
+<td align="right">14.0</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.314</td>
+<td align="right">0.278</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">raw</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="right">29.8</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.805</td>
+<td align="right">0.768</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">raw</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">83.8</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.634</td>
+<td align="right">0.348</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">raw</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">114</td>
+<td align="right">0.9</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.542</td>
+<td align="right">0.539</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">raw</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">109</td>
+<td align="right">0.9</td>
+<td align="left">IgG1+IgG2+IgG3+IgG4</td>
+<td align="right">0.221</td>
+<td align="right">0.219</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Table C2. Standardised censored-model coefficients per
+subclass, infant block.</caption>
+<colgroup>
+<col width="12%" />
+<col width="14%" />
+<col width="8%" />
+<col width="5%" />
+<col width="10%" />
+<col width="4%" />
+<col width="7%" />
+<col width="6%" />
+<col width="14%" />
+<col width="14%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">tier</th>
+<th align="left">endpoint</th>
+<th align="left">antigen</th>
+<th align="left">arm</th>
+<th align="left">subclass</th>
+<th align="right">n</th>
+<th align="right">beta</th>
+<th align="right">se</th>
+<th align="right">p_added_last</th>
+<th align="right">q_added_last</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="left">IgG1</td>
+<td align="right">116</td>
+<td align="right">0.335</td>
+<td align="right">0.044</td>
+<td align="right">0.0000000</td>
+<td align="right">0.00e+00</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="left">IgG3</td>
+<td align="right">116</td>
+<td align="right">-0.092</td>
+<td align="right">0.038</td>
+<td align="right">0.0178201</td>
+<td align="right">5.70e-02</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="left">IgG4</td>
+<td align="right">116</td>
+<td align="right">0.059</td>
+<td align="right">0.041</td>
+<td align="right">0.1473416</td>
+<td align="right">3.93e-01</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="left">IgG2</td>
+<td align="right">116</td>
+<td align="right">0.015</td>
+<td align="right">0.046</td>
+<td align="right">0.7418253</td>
+<td align="right">9.13e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="left">IgG1</td>
+<td align="right">121</td>
+<td align="right">0.289</td>
+<td align="right">0.050</td>
+<td align="right">0.0000001</td>
+<td align="right">3.00e-07</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="left">IgG4</td>
+<td align="right">121</td>
+<td align="right">0.059</td>
+<td align="right">0.046</td>
+<td align="right">0.2008514</td>
+<td align="right">4.59e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="left">IgG3</td>
+<td align="right">121</td>
+<td align="right">-0.033</td>
+<td align="right">0.046</td>
+<td align="right">0.4795118</td>
+<td align="right">7.67e-01</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="left">IgG2</td>
+<td align="right">121</td>
+<td align="right">-0.001</td>
+<td align="right">0.051</td>
+<td align="right">0.9869965</td>
+<td align="right">9.87e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG1</td>
+<td align="right">104</td>
+<td align="right">0.932</td>
+<td align="right">0.077</td>
+<td align="right">0.0000000</td>
+<td align="right">0.00e+00</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG4</td>
+<td align="right">104</td>
+<td align="right">0.045</td>
+<td align="right">0.052</td>
+<td align="right">0.3828619</td>
+<td align="right">6.81e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG3</td>
+<td align="right">104</td>
+<td align="right">0.024</td>
+<td align="right">0.054</td>
+<td align="right">0.6636763</td>
+<td align="right">9.13e-01</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG2</td>
+<td align="right">104</td>
+<td align="right">-0.011</td>
+<td align="right">0.067</td>
+<td align="right">0.8735960</td>
+<td align="right">9.50e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG1</td>
+<td align="right">117</td>
+<td align="right">0.716</td>
+<td align="right">0.136</td>
+<td align="right">0.0000000</td>
+<td align="right">0.00e+00</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG4</td>
+<td align="right">117</td>
+<td align="right">0.081</td>
+<td align="right">0.090</td>
+<td align="right">0.3671529</td>
+<td align="right">6.81e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG2</td>
+<td align="right">117</td>
+<td align="right">-0.047</td>
+<td align="right">0.142</td>
+<td align="right">0.7331045</td>
+<td align="right">9.13e-01</td>
+</tr>
+<tr class="even">
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG3</td>
+<td align="right">117</td>
+<td align="right">-0.015</td>
+<td align="right">0.107</td>
+<td align="right">0.8908420</td>
+<td align="right">9.50e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG1</td>
+<td align="right">114</td>
+<td align="right">0.329</td>
+<td align="right">0.060</td>
+<td align="right">0.0000002</td>
+<td align="right">1.80e-06</td>
+</tr>
+<tr class="even">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG2</td>
+<td align="right">114</td>
+<td align="right">0.166</td>
+<td align="right">0.060</td>
+<td align="right">0.0062412</td>
+<td align="right">1.25e-02</td>
+</tr>
+<tr class="odd">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG3</td>
+<td align="right">114</td>
+<td align="right">0.080</td>
+<td align="right">0.048</td>
+<td align="right">0.0972090</td>
+<td align="right">1.56e-01</td>
+</tr>
+<tr class="even">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">IgG4</td>
+<td align="right">114</td>
+<td align="right">0.023</td>
+<td align="right">0.046</td>
+<td align="right">0.6227988</td>
+<td align="right">7.12e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG1</td>
+<td align="right">109</td>
+<td align="right">0.110</td>
+<td align="right">0.035</td>
+<td align="right">0.0022967</td>
+<td align="right">9.19e-03</td>
+</tr>
+<tr class="even">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG3</td>
+<td align="right">109</td>
+<td align="right">0.096</td>
+<td align="right">0.034</td>
+<td align="right">0.0060438</td>
+<td align="right">1.25e-02</td>
+</tr>
+<tr class="odd">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG2</td>
+<td align="right">109</td>
+<td align="right">-0.035</td>
+<td align="right">0.032</td>
+<td align="right">0.2751999</td>
+<td align="right">3.67e-01</td>
+</tr>
+<tr class="even">
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">IgG4</td>
+<td align="right">109</td>
+<td align="right">-0.009</td>
+<td align="right">0.031</td>
+<td align="right">0.7732318</td>
+<td align="right">7.73e-01</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</div>
+<div id="part-4-the-reviewers-directional-predictions-tested-as-stated"
+class="section level1">
+<h1>Part 4 — The reviewer’s directional predictions, tested as
+stated</h1>
+<p>🧭 <em>Stated in advance in §0.1, so this is a test rather than a
+description. The verdict column compares the observed ranking against
+the prediction; it does not ask whether each subclass is individually
+significant, because with collinear predictors the ranking is the claim
+that can actually be evaluated.</em></p>
+<pre class="r"><code>PRED &lt;- dplyr::bind_rows(
+  data.frame(endpoint_kind = &quot;PTNA&quot;, antigen = &quot;PT&quot;,
+             stronger = &quot;IgG2+IgG4&quot;, weaker = &quot;IgG1+IgG3&quot;,
+             basis = &quot;affinity maturation&quot;, stringsAsFactors = FALSE),
+  data.frame(endpoint_kind = &quot;SBA&quot;, antigen = &quot;PRN&quot;,
+             stronger = &quot;IgG1+IgG3&quot;, weaker = &quot;IgG4&quot;,
+             basis = &quot;complement fixation requires IgG1/IgG3&quot;,
+             stringsAsFactors = FALSE))
+print(knitr::kable(PRED, row.names = FALSE,
+  caption = &quot;Table D1. Predictions as stated by the reviewer, recorded before the results below.&quot;))</code></pre>
+<table>
+<caption>Table D1. Predictions as stated by the reviewer, recorded
+before the results below.</caption>
+<colgroup>
+<col width="17%" />
+<col width="9%" />
+<col width="12%" />
+<col width="12%" />
+<col width="48%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">endpoint_kind</th>
+<th align="left">antigen</th>
+<th align="left">stronger</th>
+<th align="left">weaker</th>
+<th align="left">basis</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PTNA</td>
+<td align="left">PT</td>
+<td align="left">IgG2+IgG4</td>
+<td align="left">IgG1+IgG3</td>
+<td align="left">affinity maturation</td>
+</tr>
+<tr class="even">
+<td align="left">SBA</td>
+<td align="left">PRN</td>
+<td align="left">IgG1+IgG3</td>
+<td align="left">IgG4</td>
+<td align="left">complement fixation requires IgG1/IgG3</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>.verdict &lt;- function(cc, kind, antigen, strong, weak) {
+  out &lt;- list()
+  eps &lt;- unique(cc$endpoint[cc$antigen == antigen])
+  for (ep in eps) for (m in MAT_ARMS) {
+    sub &lt;- cc[cc$endpoint == ep &amp; cc$antigen == antigen &amp; cc$arm == m, ]
+    if (!nrow(sub)) next
+    sub$sc &lt;- sub(&quot;^[^_]*_&quot;, &quot;&quot;, sub$term)
+    sv &lt;- mean(abs(sub$beta[sub$sc %in% strong]), na.rm = TRUE)
+    wv &lt;- mean(abs(sub$beta[sub$sc %in% weak]), na.rm = TRUE)
+    if (!is.finite(sv) || !is.finite(wv)) next
+    top &lt;- sub$sc[which.max(abs(sub$beta))]
+    out[[length(out) + 1]] &lt;- data.frame(
+      endpoint = ep, antigen = antigen, arm = m,
+      prediction_scope = if (grepl(kind, ep, ignore.case = TRUE)) &quot;as stated&quot; else
+                         &quot;extended by us&quot;,
+      tier = if (ep %in% names(TIER_OF)) TIER_OF[[ep]] else NA_character_,
+      mean_abs_beta_predicted_stronger = round(sv, 3),
+      mean_abs_beta_predicted_weaker = round(wv, 3),
+      largest_coefficient = top,
+      direction_as_predicted = sv &gt; wv,
+      stringsAsFactors = FALSE)
+  }
+  if (!length(out)) return(NULL)
+  do.call(rbind, out)
+}
+
+vd &lt;- list()
+for (src in list(list(cc = if (!is.null(MAT_RAW)) MAT_RAW$coefs else NULL, lab = &quot;maternal&quot;),
+                 list(cc = if (!is.null(INF_RAW)) INF_RAW$coefs else NULL, lab = &quot;infant&quot;))) {
+  if (is.null(src$cc)) next
+  a &lt;- .verdict(src$cc, &quot;PTNA&quot;, &quot;PT&quot;,  c(&quot;IgG2&quot;,&quot;IgG4&quot;), c(&quot;IgG1&quot;,&quot;IgG3&quot;))
+  b &lt;- .verdict(src$cc, &quot;SBA&quot;,  &quot;PRN&quot;, c(&quot;IgG1&quot;,&quot;IgG3&quot;), c(&quot;IgG4&quot;))
+  for (z in list(a, b)) if (!is.null(z)) { z$block &lt;- src$lab; vd[[length(vd)+1]] &lt;- z }
+}
+if (!length(vd)) cat(&quot;*Not enough coefficients to evaluate the predictions.*\n\n&quot;) else {
+  vdt &lt;- do.call(rbind, vd)
+  print(knitr::kable(vdt[, c(&quot;block&quot;,&quot;tier&quot;,&quot;endpoint&quot;,&quot;antigen&quot;,&quot;arm&quot;,&quot;prediction_scope&quot;,
+                             &quot;mean_abs_beta_predicted_stronger&quot;,
+                             &quot;mean_abs_beta_predicted_weaker&quot;,
+                             &quot;largest_coefficient&quot;,&quot;direction_as_predicted&quot;)],
+        row.names = FALSE,
+    caption = paste0(&quot;Table D2. Observed against predicted. The PT/PTNA rows test the affinity-&quot;,
+      &quot;maturation prediction (IgG2/IgG4 stronger); the PRN/SBA rows test the complement-fixation &quot;,
+      &quot;prediction (IgG1/IgG3 stronger than IgG4). Note the two predictions do not carry equal &quot;,
+      &quot;prior support: complement fixation by IgG1 and IgG3 but not IgG2 or IgG4 is established &quot;,
+      &quot;biochemistry, whereas the PTNA prediction is a plausible inference about affinity &quot;,
+      &quot;maturation and is genuinely exploratory here. `prediction_scope` distinguishes the &quot;,
+      &quot;endpoints the reviewer named from those where we have applied the same prediction by &quot;,
+      &quot;extension -- whole-cell IgG binding was not part of either stated prediction, so its rows &quot;,
+      &quot;are exploratory and should not be counted as confirming or refuting the comment.&quot;)))
+}</code></pre>
+<table>
+<caption>Table D2. Observed against predicted. The PT/PTNA rows test the
+affinity-maturation prediction (IgG2/IgG4 stronger); the PRN/SBA rows
+test the complement-fixation prediction (IgG1/IgG3 stronger than IgG4).
+Note the two predictions do not carry equal prior support: complement
+fixation by IgG1 and IgG3 but not IgG2 or IgG4 is established
+biochemistry, whereas the PTNA prediction is a plausible inference about
+affinity maturation and is genuinely exploratory here.
+<code>prediction_scope</code> distinguishes the endpoints the reviewer
+named from those where we have applied the same prediction by extension
+– whole-cell IgG binding was not part of either stated prediction, so
+its rows are exploratory and should not be counted as confirming or
+refuting the comment.</caption>
+<colgroup>
+<col width="5%" />
+<col width="6%" />
+<col width="7%" />
+<col width="4%" />
+<col width="2%" />
+<col width="10%" />
+<col width="19%" />
+<col width="18%" />
+<col width="11%" />
+<col width="13%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">block</th>
+<th align="left">tier</th>
+<th align="left">endpoint</th>
+<th align="left">antigen</th>
+<th align="left">arm</th>
+<th align="left">prediction_scope</th>
+<th align="right">mean_abs_beta_predicted_stronger</th>
+<th align="right">mean_abs_beta_predicted_weaker</th>
+<th align="left">largest_coefficient</th>
+<th align="left">direction_as_predicted</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="left">as stated</td>
+<td align="right">0.078</td>
+<td align="right">0.098</td>
+<td align="left">IgG1</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="left">as stated</td>
+<td align="right">0.053</td>
+<td align="right">0.073</td>
+<td align="left">IgG1</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">as stated</td>
+<td align="right">0.516</td>
+<td align="right">0.087</td>
+<td align="left">IgG1</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">as stated</td>
+<td align="right">0.526</td>
+<td align="right">0.073</td>
+<td align="left">IgG1</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">extended by us</td>
+<td align="right">0.185</td>
+<td align="right">0.033</td>
+<td align="left">IgG1</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">extended by us</td>
+<td align="right">0.016</td>
+<td align="right">0.015</td>
+<td align="left">IgG1</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="left">as stated</td>
+<td align="right">0.037</td>
+<td align="right">0.214</td>
+<td align="left">IgG1</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="left">as stated</td>
+<td align="right">0.030</td>
+<td align="right">0.161</td>
+<td align="left">IgG1</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">as stated</td>
+<td align="right">0.478</td>
+<td align="right">0.045</td>
+<td align="left">IgG1</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">as stated</td>
+<td align="right">0.366</td>
+<td align="right">0.081</td>
+<td align="left">IgG1</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="left">extended by us</td>
+<td align="right">0.205</td>
+<td align="right">0.023</td>
+<td align="left">IgG1</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="left">extended by us</td>
+<td align="right">0.103</td>
+<td align="right">0.009</td>
+<td align="left">IgG1</td>
+<td align="left">TRUE</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</div>
+<div id="part-5-circling-back-to-total-igg-c36" class="section level1">
+<h1>Part 5 — Circling back to total IgG (C36)</h1>
+<p>🧭 <em>C36’s closing point: having found which subclass matters, show
+whether total IgG is nonetheless an adequate practical summary. Subclass
+set and total IgG are not nested, so they are compared on
+out-of-sample-style criteria, not by an F test.</em></p>
+<pre class="r"><code>.circle &lt;- function(W, label) {
+  out &lt;- list()
+  for (pg in PAIRINGS) {
+    subs &lt;- intersect(kp(paste0(pg$antigen, &quot;_&quot;, SUBCLASSES)), names(W))
+    tot  &lt;- intersect(kp(paste0(pg$antigen, &quot;_IgG&quot;)), names(W))
+    if (length(subs) &lt; 2 || !length(tot) || !pg$outcome %in% names(W)) next
+    for (m in MAT_ARMS) {
+      d &lt;- as.data.frame(W[W$arm_name == m, , drop = FALSE])
+      keep &lt;- unique(c(pg$outcome, subs, tot))
+      dd &lt;- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+      if (nrow(dd) &lt; MIN_N) next
+      out[[length(out) + 1]] &lt;- data.frame(
+        block = label, tier = pg$tier, endpoint = pg$outcome,
+        antigen = pg$antigen, arm = m, n = nrow(dd),
+        pseudoR2_total_only    = round(.cens_pseudoR2(dd, pg$outcome, tot), 3),
+        pseudoR2_subclasses    = round(.cens_pseudoR2(dd, pg$outcome, subs), 3),
+        pseudoR2_both          = round(.cens_pseudoR2(dd, pg$outcome, c(tot, subs)), 3),
+        p_subclasses_beyond_total = signif(.cens_lrt(dd, pg$outcome, tot, subs)$p, 3),
+        p_total_beyond_subclasses = signif(.cens_lrt(dd, pg$outcome, subs, tot)$p, 3),
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (!length(out)) return(NULL)
+  do.call(rbind, out)
+}
+cb &lt;- dplyr::bind_rows(.circle(W_MAT, &quot;maternal&quot;), .circle(W_INF, &quot;infant&quot;))
+if (is.null(cb) || !nrow(cb)) cat(&quot;*No estimable cells.*\n\n&quot;) else {
+  cb$q_sub_beyond_total &lt;- NA_real_
+  for (tt in unique(cb$tier)) {
+    ix &lt;- cb$tier == tt
+    cb$q_sub_beyond_total[ix] &lt;-
+      signif(stats::p.adjust(cb$p_subclasses_beyond_total[ix], method = &quot;BH&quot;), 3)
+  }
+  print(knitr::kable(cb, row.names = FALSE,
+    caption = paste0(&quot;Table E1. Total IgG against the subclass set. &quot;,
+      &quot;`p_subclasses_beyond_total` is the reviewer&#39;s question: do the subclasses add &quot;,
+      &quot;biological information once concentration is accounted for? &quot;,
+      &quot;`p_total_beyond_subclasses` is the practical counterpart: is total IgG carrying anything &quot;,
+      &quot;the subclasses miss? If the subclasses add and total IgG does not, the answer to C36 is &quot;,
+      &quot;that subclass resolution is informative and total IgG is a convenient summary; if neither &quot;,
+      &quot;adds over the other, they are redundant and the practical measure wins on simplicity.&quot;)))
+}</code></pre>
+<table style="width:100%;">
+<caption>Table E1. Total IgG against the subclass set.
+<code>p_subclasses_beyond_total</code> is the reviewer’s question: do
+the subclasses add biological information once concentration is
+accounted for? <code>p_total_beyond_subclasses</code> is the practical
+counterpart: is total IgG carrying anything the subclasses miss? If the
+subclasses add and total IgG does not, the answer to C36 is that
+subclass resolution is informative and total IgG is a convenient
+summary; if neither adds over the other, they are redundant and the
+practical measure wins on simplicity.</caption>
+<colgroup>
+<col width="5%" />
+<col width="6%" />
+<col width="7%" />
+<col width="4%" />
+<col width="2%" />
+<col width="2%" />
+<col width="11%" />
+<col width="11%" />
+<col width="8%" />
+<col width="14%" />
+<col width="14%" />
+<col width="10%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">block</th>
+<th align="left">tier</th>
+<th align="left">endpoint</th>
+<th align="left">antigen</th>
+<th align="left">arm</th>
+<th align="right">n</th>
+<th align="right">pseudoR2_total_only</th>
+<th align="right">pseudoR2_subclasses</th>
+<th align="right">pseudoR2_both</th>
+<th align="right">p_subclasses_beyond_total</th>
+<th align="right">p_total_beyond_subclasses</th>
+<th align="right">q_sub_beyond_total</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">73</td>
+<td align="right">0.254</td>
+<td align="right">0.222</td>
+<td align="right">0.321</td>
+<td align="right">1.40e-01</td>
+<td align="right">0.00161</td>
+<td align="right">0.224000</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">87</td>
+<td align="right">0.181</td>
+<td align="right">0.143</td>
+<td align="right">0.220</td>
+<td align="right">3.66e-01</td>
+<td align="right">0.00410</td>
+<td align="right">0.418000</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">67</td>
+<td align="right">0.547</td>
+<td align="right">0.574</td>
+<td align="right">0.603</td>
+<td align="right">6.43e-02</td>
+<td align="right">0.02970</td>
+<td align="right">0.129000</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">82</td>
+<td align="right">0.188</td>
+<td align="right">0.210</td>
+<td align="right">0.218</td>
+<td align="right">5.56e-01</td>
+<td align="right">0.36300</td>
+<td align="right">0.556000</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">71</td>
+<td align="right">0.287</td>
+<td align="right">0.368</td>
+<td align="right">0.387</td>
+<td align="right">3.03e-02</td>
+<td align="right">0.14100</td>
+<td align="right">0.040400</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">74</td>
+<td align="right">0.006</td>
+<td align="right">0.008</td>
+<td align="right">0.010</td>
+<td align="right">9.87e-01</td>
+<td align="right">0.65200</td>
+<td align="right">0.987000</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">116</td>
+<td align="right">0.389</td>
+<td align="right">0.490</td>
+<td align="right">0.510</td>
+<td align="right">3.89e-05</td>
+<td align="right">0.03390</td>
+<td align="right">0.000311</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">121</td>
+<td align="right">0.162</td>
+<td align="right">0.278</td>
+<td align="right">0.278</td>
+<td align="right">1.24e-03</td>
+<td align="right">0.85000</td>
+<td align="right">0.004960</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="right">0.860</td>
+<td align="right">0.768</td>
+<td align="right">0.866</td>
+<td align="right">3.02e-01</td>
+<td align="right">0.00000</td>
+<td align="right">0.403000</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">primary</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">0.317</td>
+<td align="right">0.348</td>
+<td align="right">0.373</td>
+<td align="right">4.02e-02</td>
+<td align="right">0.03010</td>
+<td align="right">0.107000</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">114</td>
+<td align="right">0.461</td>
+<td align="right">0.539</td>
+<td align="right">0.540</td>
+<td align="right">1.26e-03</td>
+<td align="right">0.67200</td>
+<td align="right">0.002520</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">supporting</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">109</td>
+<td align="right">0.072</td>
+<td align="right">0.219</td>
+<td align="right">0.219</td>
+<td align="right">8.47e-04</td>
+<td align="right">0.87400</td>
+<td align="right">0.002520</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</div>
+<div id="part-6-with-igg-standardisation" class="section level1">
+<h1>Part 6 — With IgG standardisation</h1>
+<pre class="r"><code>if (!isTRUE(params$run_standardised) || (is.null(W_MAT_STD) &amp;&amp; is.null(W_INF_STD))) {
+  cat(&quot;*Standardised analysis not available; see Part 1.*\n\n&quot;)
+} else {
+  allow &lt;- if (length(STD_VALID)) STD_VALID else NULL
+  if (is.null(allow)) cat(&quot;*No standardised subclass passed the validity screen.*\n\n&quot;) else {
+    for (blk in list(list(W = W_MAT_STD, lab = &quot;maternal&quot;),
+                     list(W = W_INF_STD, lab = &quot;infant&quot;))) {
+      if (is.null(blk$W)) next
+      r &lt;- .run_block(blk$W, blk$lab, &quot;igg_std&quot;, allow = allow)
+      if (is.null(r$model)) next
+      print(knitr::kable(r$model, row.names = FALSE,
+        caption = sprintf(paste0(&quot;Table F1-%s. Standardised (per-antibody) subclass block, %s. &quot;,
+          &quot;Restricted to subclasses passing Table A3. Read alongside their `var_retained` &quot;,
+          &quot;values: a subclass retaining little variance is handicapped in this comparison &quot;,
+          &quot;irrespective of its biology.&quot;), blk$lab, blk$lab)))
+      if (!is.null(r$coefs)) {
+        cc &lt;- r$coefs
+        cc$q_added_last &lt;- signif(stats::p.adjust(cc$p_added_last, method = &quot;BH&quot;), 3)
+        cc$subclass &lt;- sub(&quot;^[^_]*_&quot;, &quot;&quot;, cc$term)
+        # Attach the retention figure and the handicap relative to IgG1, so the
+        # ranking cannot be read without it. On the first run IgG2 outranked
+        # IgG1 for whole-cell binding while carrying 4.7x more residual
+        # variance -- the artefact A6 identified for FcgRIIIb over IgG1.
+        if (exists(&quot;STD_RETAIN&quot;) &amp;&amp; !is.null(STD_RETAIN)) {
+          cc &lt;- merge(cc, STD_RETAIN[, c(&quot;feature&quot;, &quot;var_retained&quot;)],
+                      by.x = &quot;term&quot;, by.y = &quot;feature&quot;, all.x = TRUE)
+          cc$retention_vs_IgG1 &lt;- NA_real_
+          for (ag in unique(cc$antigen)) {
+            b &lt;- cc$var_retained[cc$antigen == ag &amp; cc$subclass == &quot;IgG1&quot;][1]
+            if (is.finite(b) &amp;&amp; b &gt; 0)
+              cc$retention_vs_IgG1[cc$antigen == ag] &lt;-
+                round(cc$var_retained[cc$antigen == ag] / b, 1)
+          }
+        }
+        cols &lt;- intersect(c(&quot;endpoint&quot;,&quot;antigen&quot;,&quot;arm&quot;,&quot;subclass&quot;,&quot;n&quot;,&quot;beta&quot;,
+                            &quot;p_added_last&quot;,&quot;q_added_last&quot;,&quot;var_retained&quot;,
+                            &quot;retention_vs_IgG1&quot;), names(cc))
+        print(knitr::kable(cc[order(cc$endpoint, cc$arm, -abs(cc$beta)), cols],
+          row.names = FALSE,
+          caption = sprintf(paste0(&quot;Table F2-%s. Standardised coefficients, %s block. &quot;,
+            &quot;`retention_vs_IgG1` is how much more residual variance each subclass carries than &quot;,
+            &quot;IgG1 after standardisation. A subclass outranking IgG1 while carrying several times &quot;,
+            &quot;its variance is not evidence of greater per-antibody importance, and this ranking &quot;,
+            &quot;should not be reported as one.&quot;), blk$lab, blk$lab)))
+      }
+      if (!is.null(r$skips))
+        print(knitr::kable(r$skips, row.names = FALSE,
+          caption = sprintf(paste0(&quot;Table F3-%s. Pairings that could NOT be fitted in the &quot;,
+            &quot;standardised block, with the reason. An endpoint listed here is unavailable, not &quot;,
+            &quot;unsupported.&quot;), blk$lab)))
+    }
+    if (length(STD_INVALID))
+      cat(sprintf(paste0(&quot;\n&gt; The standardised analysis above omits `%s`. Where those include &quot;,
+        &quot;IgG2, IgG3 or IgG4, the concentration-corrected version of the reviewer&#39;s prediction &quot;,
+        &quot;cannot be tested and should be reported as unavailable rather than unsupported.\n\n&quot;),
+        paste(STD_INVALID, collapse = &quot;`, `&quot;)))
+  }
+}</code></pre>
+<hr />
+</div>
+<div id="part-7-order-independent-variance-decomposition"
+class="section level1">
+<h1>Part 7 — Order-independent variance decomposition</h1>
+<p>🧭 <em>With collinear subclasses, a single coefficient ordering is
+arbitrary. LMG shares average over all orderings. Reported on the linear
+scale because <code>relaimpo</code> has no censored implementation — so
+these shares describe the published specification and should be read
+against the censored fits above, not instead of them.</em></p>
+<pre class="r"><code>if (!isTRUE(params$run_unique_variance) || !have_relimp) {
+  cat(&quot;*`relaimpo` not installed; order-independent shares skipped. The added-last tests in &quot;,
+      &quot;Tables B2 and C2 are the collinearity-robust alternative already reported.*\n\n&quot;, sep = &quot;&quot;)
+} else {
+  rows &lt;- list()
+  for (blk in list(list(W = W_MAT, lab = &quot;maternal&quot;), list(W = W_INF, lab = &quot;infant&quot;))) {
+    for (pg in PAIRINGS) {
+      subs &lt;- intersect(kp(paste0(pg$antigen, &quot;_&quot;, SUBCLASSES)), names(blk$W))
+      if (length(subs) &lt; 2 || !pg$outcome %in% names(blk$W)) next
+      for (m in MAT_ARMS) {
+        d &lt;- as.data.frame(blk$W[blk$W$arm_name == m, , drop = FALSE])
+        keep &lt;- c(pg$outcome, subs)
+        dd &lt;- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+        if (nrow(dd) &lt; MIN_N) next
+        fit &lt;- tryCatch(stats::lm(stats::reformulate(subs, response = pg$outcome), data = dd),
+                        error = function(e) NULL)
+        if (is.null(fit)) next
+        lm0 &lt;- tryCatch(relaimpo::calc.relimp(fit, type = &quot;lmg&quot;, rela = TRUE),
+                        error = function(e) NULL)
+        if (is.null(lm0)) next
+        sh &lt;- lm0@lmg
+        rows[[length(rows) + 1]] &lt;- data.frame(
+          block = blk$lab, endpoint = pg$outcome, antigen = pg$antigen, arm = m,
+          n = nrow(dd), subclass = sub(&quot;^[^_]*_&quot;, &quot;&quot;, names(sh)),
+          lmg_share = round(as.numeric(sh), 3), stringsAsFactors = FALSE)
+      }
+    }
+  }
+  if (!length(rows)) cat(&quot;*No estimable cells.*\n\n&quot;) else
+    print(knitr::kable(do.call(rbind, rows), row.names = FALSE,
+      caption = paste0(&quot;Table G1. LMG relative shares of explained variance per subclass, &quot;,
+        &quot;averaged over all predictor orderings, on the linear scale. Shares sum to 1 within &quot;,
+        &quot;each cell.&quot;)))
+}</code></pre>
+<table>
+<caption>Table G1. LMG relative shares of explained variance per
+subclass, averaged over all predictor orderings, on the linear scale.
+Shares sum to 1 within each cell.</caption>
+<thead>
+<tr class="header">
+<th align="left">block</th>
+<th align="left">endpoint</th>
+<th align="left">antigen</th>
+<th align="left">arm</th>
+<th align="right">n</th>
+<th align="left">subclass</th>
+<th align="right">lmg_share</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">74</td>
+<td align="left">IgG1</td>
+<td align="right">0.514</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">74</td>
+<td align="left">IgG2</td>
+<td align="right">0.126</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">74</td>
+<td align="left">IgG3</td>
+<td align="right">0.061</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">74</td>
+<td align="left">IgG4</td>
+<td align="right">0.300</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">88</td>
+<td align="left">IgG1</td>
+<td align="right">0.636</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">88</td>
+<td align="left">IgG2</td>
+<td align="right">0.028</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">88</td>
+<td align="left">IgG3</td>
+<td align="right">0.018</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">88</td>
+<td align="left">IgG4</td>
+<td align="right">0.319</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">68</td>
+<td align="left">IgG1</td>
+<td align="right">0.751</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">68</td>
+<td align="left">IgG2</td>
+<td align="right">0.060</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">68</td>
+<td align="left">IgG3</td>
+<td align="right">0.175</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">68</td>
+<td align="left">IgG4</td>
+<td align="right">0.014</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">83</td>
+<td align="left">IgG1</td>
+<td align="right">0.790</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">83</td>
+<td align="left">IgG2</td>
+<td align="right">0.098</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">83</td>
+<td align="left">IgG3</td>
+<td align="right">0.008</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">83</td>
+<td align="left">IgG4</td>
+<td align="right">0.103</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">72</td>
+<td align="left">IgG1</td>
+<td align="right">0.461</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">72</td>
+<td align="left">IgG2</td>
+<td align="right">0.365</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">72</td>
+<td align="left">IgG3</td>
+<td align="right">0.158</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">72</td>
+<td align="left">IgG4</td>
+<td align="right">0.016</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">75</td>
+<td align="left">IgG1</td>
+<td align="right">0.525</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">75</td>
+<td align="left">IgG2</td>
+<td align="right">0.240</td>
+</tr>
+<tr class="odd">
+<td align="left">maternal</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">75</td>
+<td align="left">IgG3</td>
+<td align="right">0.032</td>
+</tr>
+<tr class="even">
+<td align="left">maternal</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">75</td>
+<td align="left">IgG4</td>
+<td align="right">0.203</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">116</td>
+<td align="left">IgG1</td>
+<td align="right">0.725</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">116</td>
+<td align="left">IgG2</td>
+<td align="right">0.204</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">116</td>
+<td align="left">IgG3</td>
+<td align="right">0.031</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">116</td>
+<td align="left">IgG4</td>
+<td align="right">0.040</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">121</td>
+<td align="left">IgG1</td>
+<td align="right">0.835</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">121</td>
+<td align="left">IgG2</td>
+<td align="right">0.132</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">121</td>
+<td align="left">IgG3</td>
+<td align="right">0.005</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_PTNA</td>
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">121</td>
+<td align="left">IgG4</td>
+<td align="right">0.028</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="left">IgG1</td>
+<td align="right">0.723</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="left">IgG2</td>
+<td align="right">0.213</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="left">IgG3</td>
+<td align="right">0.056</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="left">IgG4</td>
+<td align="right">0.008</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="left">IgG1</td>
+<td align="right">0.862</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="left">IgG2</td>
+<td align="right">0.031</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="left">IgG3</td>
+<td align="right">0.098</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_SBA</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="left">IgG4</td>
+<td align="right">0.009</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">114</td>
+<td align="left">IgG1</td>
+<td align="right">0.530</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">114</td>
+<td align="left">IgG2</td>
+<td align="right">0.352</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">114</td>
+<td align="left">IgG3</td>
+<td align="right">0.098</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">114</td>
+<td align="left">IgG4</td>
+<td align="right">0.021</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">109</td>
+<td align="left">IgG1</td>
+<td align="right">0.504</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">109</td>
+<td align="left">IgG2</td>
+<td align="right">0.023</td>
+</tr>
+<tr class="odd">
+<td align="left">infant</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">109</td>
+<td align="left">IgG3</td>
+<td align="right">0.470</td>
+</tr>
+<tr class="even">
+<td align="left">infant</td>
+<td align="left">WHOLE_WT_IgG</td>
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">109</td>
+<td align="left">IgG4</td>
+<td align="right">0.003</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</div>
+<div id="part-8-synthesis" class="section level1">
+<h1>Part 8 — Synthesis</h1>
+<ol style="list-style-type: decimal">
+<li><strong>Which subclass drives each endpoint?</strong> Tables B2, C2
+— read <code>q_added_last</code>, not <code>beta</code>, wherever Table
+B3 shows high VIFs.</li>
+<li><strong>Do the reviewer’s predictions hold?</strong> Table D2. The
+PRN/SBA prediction has established biochemistry behind it; the PT/PTNA
+affinity-maturation prediction does not, and a null there is a genuine
+result rather than a failure.</li>
+<li><strong>Maternal or infant?</strong> Compare Tables B and C. A
+subclass that matters in the infant but not the maternal block indicates
+the relationship is established after transfer; the reverse indicates
+selective transfer.</li>
+<li><strong>Is total IgG enough?</strong> Table E1. This is the
+practical answer C36 asks for and the one most likely to go in the
+abstract.</li>
+<li><strong>Does standardisation change the ranking?</strong> Part 6 —
+but only over the subclasses that survived Table A3, and always against
+their retention figures.</li>
+<li><strong>Cross-check against A3 and A6.</strong> A6 found that PRN
+carries SBA through the complement-fixing block, and that Fc-receptor
+binding contributes only through what it shares with subclass and
+galactosylation. If Table B2 shows PRN IgG1 and IgG3 leading SBA here,
+the two analyses agree from different directions. A3 found PRN the one
+antigen whose maternal response did not converge with vaccination; if
+its subclass composition also behaves distinctively, that is a third
+independent sighting of the same asymmetry.</li>
+</ol>
+<hr />
+<p><em>A4. Subclass-resolved models of infant function, within maternal
+arm, with left-censored outcomes, BH correction, validity-screened
+standardised features, and collinearity handled by added-last tests plus
+LMG shares. Knit with</em>
+<code>rmarkdown::render("C4_subclass_function_rev1.Rmd", output_format = "all")</code>.</p>
+</div>
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

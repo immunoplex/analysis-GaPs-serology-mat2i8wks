@@ -5,6 +5,16 @@ output:
   html_document:
     toc: false
     theme: cosmo
+    ## self_contained: embed every figure as base64 INSIDE the .html.
+    ##
+    ## Without this the document only references
+    ##   C1_arm_contrast_files/figure-html/*.png
+    ## so the HTML displays its plots only while that directory sits beside it.
+    ## Opened on its own, moved, emailed or uploaded, every figure is a broken
+    ## link -- which is indistinguishable from "the plots are missing", and is
+    ## what sent us looking for a fault in the data and then in ggplot. The
+    ## figures were correct throughout; the container was not carrying them.
+    self_contained: true
     highlight: textmate
 ---
 
@@ -37,9 +47,61 @@ if (!exists("shared_utils", mode = "function")) {
   rm(.ff_cand, .ff_rmd, .ff_hit)
 }
 
+## ---- figure-path preflight -------------------------------------------------
+## Fail here, with an explanation, rather than 70% of the way through.
+##
+## A knit that cannot overwrite its PNGs leaves the OLD ones on disk and the
+## HTML goes on referencing them, so the document shows obsolete figures no
+## matter what the code or data do. That is exactly what happened here: the
+## standardized panel kept displaying an image with only a total-IgG column
+## through several rounds of fixes, because the image was never rewritten. The
+## failure surfaced only as
+##     unable to open file '...-1.png' for writing
+## in the middle of the run.
+.fig_path <- knitr::opts_chunk$get("fig.path")
+if (is.null(.fig_path) || !nzchar(.fig_path))
+  .fig_path <- "C1_arm_contrast_files/figure-html/"
+dir.create(.fig_path, recursive = TRUE, showWarnings = FALSE)
+.probe <- file.path(.fig_path, ".write_probe")
+.can_write <- isTRUE(tryCatch({
+  writeLines("probe", .probe); unlink(.probe); TRUE
+}, error = function(e) FALSE, warning = function(w) FALSE))
+
+## existing PNGs must be replaceable, not merely the directory writable
+.locked <- character()
+.old_png <- list.files(.fig_path, pattern = "\\.png$", full.names = TRUE)
+for (f in .old_png) {
+  ok <- isTRUE(tryCatch({ con <- file(f, open = "ab"); close(con); TRUE },
+                        error = function(e) FALSE, warning = function(w) FALSE))
+  if (!ok) .locked <- c(.locked, basename(f))
+}
+
+if (!.can_write || length(.locked)) {
+  stop("FIGURE PATH NOT WRITABLE: ", .fig_path,
+       if (length(.locked))
+         paste0("\n  Locked file(s): ", paste(utils::head(.locked, 8), collapse = ", "))
+       else "",
+       "\n\nknitr would leave the existing PNGs in place and the HTML would",
+       "\nreference stale images. Fix before knitting:",
+       "\n  1. close any image viewer or Explorer preview showing these PNGs",
+       "\n  2. pause OneDrive/Dropbox sync on this folder, if applicable",
+       "\n  3. restart the R session to release handles from a failed knit",
+       "\n  4. then delete the directory:",
+       "\n       unlink(\"C1_arm_contrast_files\", recursive = TRUE)",
+       "\n       unlink(\"C1_arm_contrast_cache\", recursive = TRUE)",
+       call. = FALSE)
+}
+message("[preflight] figure path writable: ", .fig_path,
+        " (", length(.old_png), " existing PNG(s), all replaceable)")
+
 source(shared_utils("config/endpoints.R"),      local = FALSE, encoding = "UTF-8")
 source(shared_utils("R/C1_serology_helpers.R"),     local = FALSE, encoding = "UTF-8")
 source(shared_utils("R/C0_connection_transform.R"), local = FALSE, encoding = "UTF-8")
+## Arm-effect plotting now lives in a sourceable module rather than inline here.
+## plot_arm_effect() is re-exported with the same signature, so the loops below
+## are unchanged; it defaults to the TILE form. For the bubble form use
+## options(arm_effect_form = "bubble").
+source(shared_utils("R/C1_arm_effect_plots.R"), local = FALSE, encoding = "UTF-8")
 ```
 
 ```{r dplyr-guards, include=FALSE}
@@ -108,36 +170,11 @@ compute_arm_effect <- function(data = NULL,
   stats_df %>% dplyr::select(-mTT_vals, -mTdaP_vals) %>% dplyr::arrange(antigen, analyte)
 }
 
-plot_arm_effect <- function(data = NULL,
-                            effect_color = c("Lower TdaP" = "salmon",
-                                             "Higher TdaP" = "skyblue",
-                                             "No effect" = "darkgrey"),
-                            analyte_order = ANALYTE_ORDER_BUBBLE,
-                            antigen_order = ANTIGEN_ORDER_BUBBLE,
-                            standstat = NULL) {
-  stats_df <- compute_arm_effect(data = data, analyte_order = analyte_order,
-                                 antigen_order = antigen_order, standstat = standstat) %>%
-    dplyr::mutate(border_size = dplyr::if_else(significant, 1.5, 0.5))
-
-  ggplot2::ggplot(stats_df, ggplot2::aes(x = analyte, y = antigen)) +
-    ggplot2::geom_point(ggplot2::aes(size = abs(effect_size), fill = direction,
-                                     stroke = border_size),
-                        color = "black", shape = 21, show.legend = TRUE) +
-    ggplot2::scale_fill_manual(name = "Effect direction", values = effect_color) +
-    ggplot2::scale_size_continuous(name = "Effect size (|median diff|)", range = c(3, 10)) +
-    ggplot2::scale_x_discrete(name = "Analyte") +
-    ggplot2::scale_y_discrete(name = "Antigen") +
-    ggplot2::labs(
-      title = "Maternal vaccination effects on serology response",
-      caption = "Wilcoxon rank-sum on log10 MFI, Bonferroni-corrected (bold border = adjusted p < 0.05).") +
-    ggplot2::theme_bw() +
-    ## CHANGE #2: rotate the x-axis (analyte) labels 60 degrees to avoid overlap.
-    ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5),
-                   legend.position = "right",
-                   axis.text.x = ggplot2::element_text(angle = 60, hjust = 1)) +
-    ggplot2::guides(fill = ggplot2::guide_legend(order = 1), color = "none",
-                    size = ggplot2::guide_legend(order = 2))
-}
+## plot_arm_effect() comes from R/C1_arm_effect_plots.R. The previous definition
+## lived here, which meant it could not be sourced, tested or reused -- and is
+## why the plot diagnostics had to reconstruct it to inspect it. Removed rather
+## than kept alongside: two definitions of one name is how the bubble code
+## diverged across three documents in the first place.
 
 lancet_pval <- function(p) dplyr::case_when(
   is.na(p)   ~ "..", p < 0.0001 ~ "<0.0001",
@@ -208,90 +245,32 @@ arms <- c("TdaP", "TT"); refarms <- c("TT", "TdaP")
 
 ## CHANGE #2: functional assays remapped to a representative antigen for display.
 ## SBA REMOVED (was WHOLE_SBA -> PRN_SBA); PTNA kept (WHOLE_PTNA -> PT_PTNA).
-functional_remap <- tibble::tribble(
-  ~source_feature, ~display_antigen, ~display_analyte,
-  "WHOLE_PTNA",    "PT",             "PTNA")
-
-## Feature panels (SBA-derived "PRN_SBA" removed; "PT_PTNA" kept).
-include_feature <- c(
-  "DT_IgG","DT_IgG1","DT_IgG2","DT_IgG3","DT_IgG4","DT_ADCD","DT_ADNP","DT_ADCP","DT_FcgR2a","DT_FcgR3b",
-  "TT_IgG","TT_IgG1","TT_IgG2","TT_IgG3","TT_IgG4","TT_ADCD","TT_ADNP","TT_ADCP","TT_FcgR2a","TT_FcgR3b",
-  "PT_IgG","PT_IgG1","PT_IgG2","PT_IgG3","PT_IgG4","PT_ADCD","PT_ADNP","PT_ADCP","PT_FcgR2a","PT_FcgR3b",
-  "FHA_IgG","FHA_IgG1","FHA_IgG2","FHA_IgG3","FHA_IgG4","FHA_ADCD","FHA_ADNP","FHA_ADCP","FHA_FcgR2a","FHA_FcgR3b",
-  "PRN_IgG","PRN_IgG1","PRN_IgG2","PRN_IgG3","PRN_IgG4","PRN_ADCD","PRN_ADNP","PRN_ADCP","PRN_FcgR2a","PRN_FcgR3b",
-  "FIM_IgG","FIM_IgG1","FIM_IgG2","FIM_IgG3","FIM_IgG4","FIM_ADCD","FIM_ADNP","FIM_ADCP","FIM_FcgR2a","FIM_FcgR3b",
-  "PT_PTNA")
-include_feature_wo <- setdiff(include_feature, igglist)   # drop total IgG for standardisation
-
-residual_file_ap <- shared_utils("data/igg_standard_residuals_ap_matpm_prevacvacc_k.RData", optional = TRUE)
-residual_file_wp <- shared_utils("data/igg_standard_residuals_wp_matpm_prevacvacc_k.RData", optional = TRUE)
-have_std <- requireNamespace("data.table", quietly = TRUE) &&
-            !is.null(residual_file_ap) && !is.null(residual_file_wp)
+## Feature panel, visit set, arms and the whole-bacterium remap all now come
+## from config/endpoints.R and are applied by parts/C1_bubble_data.Rmd. The
+## local definitions that used to sit here had drifted from config: they carried
+## FIM_ADNP, FIM_ADCP and PT_PTNA while config carried TT_Bmem, PT_Bmem and
+## FHA_Bmem, so this document and the bubbles child were analysing different
+## panels. There is now one definition.
 ```
 
-```{r loaddata}
-## load_serology_data() applies VISIT_RECODE, builds the mixed-case `feature`,
-## sets `arm_name` (TdaP/TT), and runs the mandatory casing guard.
-data <- load_serology_data(shared_utils("data/d_set.RData"))
-data$antigen  <- as.character(data$antigen)
-data$analyte  <- as.character(data$analyte)
-data$feature  <- as.character(data$feature)
-data$arm_name <- as.character(data$arm_name)
-
-## Remap whole-bacterium functional assays onto a representative antigen column
-## (PTNA under PT). No-op with a warning if the WHOLE_* rows are absent.
-func_src <- data[data$feature %in% functional_remap$source_feature, , drop = FALSE]
-if (nrow(func_src) == 0) {
-  warning("functional_remap: ", paste(functional_remap$source_feature, collapse = ", "),
-          " not found; PTNA will be absent.")
-} else {
-  func_src <- merge(func_src, functional_remap,
-                    by.x = "feature", by.y = "source_feature", all.x = TRUE)
-  func_src$antigen <- func_src$display_antigen
-  func_src$analyte <- func_src$display_analyte
-  func_src$feature <- paste(func_src$antigen, func_src$analyte, sep = "_")
-  func_src$display_antigen <- NULL; func_src$display_analyte <- NULL
-  data <- dplyr::bind_rows(data, func_src[, names(data)])
-}
-
-data <- data[data$feature %in% include_feature &
-             data$arm_name %in% arms &
-             as.character(data$visit_name) %in% visit_list,
-             c("visit_name","subject_accession","antigen","analyte",
-               "arm_name","infant_arm","feature","value_reported","log_assay_value")]
-data <- dplyr::distinct(data, subject_accession, visit_name, feature, .keep_all = TRUE)
-data$arm_name   <- relevel(factor(data$arm_name), ref = refarms[1])   # TT referent
-data$visit_name <- factor(as.character(data$visit_name), levels = visit_list)
-data <- as.data.frame(data)
-
-unstandardized_data <- data
-unstandardized_data$standstat <- "untransformed"
+```{r bubble-data-child, child = shared_utils("analysis/parts/C1_bubble_data.Rmd")}
 ```
 
-```{r standardized}
-if (have_std) {
-  std_wp <- standardized_set("IgG", unstandardized_data[unstandardized_data$infant_arm == "wP", ],
-                             residual_file_wp, include_feature, include_feature_wo)
-  std_ap <- standardized_set("IgG", unstandardized_data[unstandardized_data$infant_arm == "aP", ],
-                             residual_file_ap, include_feature, include_feature_wo)
-  std_not   <- dplyr::bind_rows(std_wp, std_ap)
-  total_igg <- unstandardized_data[unstandardized_data$feature %in% igglist, names(std_not)]
-  standardized_data <- dplyr::bind_rows(std_not[, names(total_igg)], total_igg)
-  standardized_data$standstat <- "standardized"
-  data_all <- dplyr::bind_rows(unstandardized_data, standardized_data)
-} else {
-  data_all <- unstandardized_data
-}
-## recompute antigen/analyte from feature so both scales are consistent
-data_all$antigen <- stringr::str_split_i(as.character(data_all$feature), "_", 1)
-data_all$analyte <- stringr::str_split_i(as.character(data_all$feature), "_", 2)
-dxdata <- dplyr::distinct(data_all, standstat, subject_accession, visit_name, feature, .keep_all = TRUE)
-scales <- if (have_std) c("untransformed", "standardized") else "untransformed"
+```{r loaddata-compat, include=FALSE}
+## parts/C1_bubble_data.Rmd provides data_all, dxdata, scales and have_std, and
+## also re-exports include_feature / include_feature_wo / visit_list / igglist
+## under their old names so the loops below need no change. `data` is kept as an
+## alias for the untransformed rows, which is what the previous chunk left.
+data <- data_all[data_all$standstat == "untransformed", , drop = FALSE]
+t0 <- bubble_cfg$visits[1]
+if (length(bubble_cfg$visits) >= 2) t1 <- bubble_cfg$visits[2]
+if (length(bubble_cfg$visits) >= 3) t2 <- bubble_cfg$visits[3]
+arms    <- bubble_cfg$arms
+refarms <- c(bubble_cfg$ref_arm, setdiff(bubble_cfg$arms, bubble_cfg$ref_arm))
 ```
-
-`r if (!have_std) "> **Note:** IgG-standardized residual files not found (or data.table missing); the standardized section is skipped. The untransformed section is unaffected.\n"`
 
 ```{r trend_loops, results='asis'}
+panel_audit <- list()
 for (standstat in scales) {
   cat("\n\n## ", standstat, " {.tabset}\n\n")
   for (visit in visit_list) {
@@ -304,8 +283,109 @@ for (standstat in scales) {
       txdata <- dxdata[sel, c("subject_accession","antigen","analyte","arm_name","log_assay_value")]
       ok <- nrow(txdata) > 0 && all(c("TT","TdaP") %in% unique(txdata$arm_name))
       if (!ok) { cat("\n*No data / both arms not present for this cell.*\n\n"); next }
+      ## Numeric evidence of what each panel actually received, accumulated and
+      ## printed after the loops. The standardized panels look sparser than the
+      ## untransformed ones because per-antibody effects ARE weaker -- the
+      ## subclass and pathway analyses found the signal is largely antibody
+      ## quantity -- but "looks sparser" and "has no data" are different
+      ## claims and only a count separates them.
+      .st <- compute_arm_effect(data = txdata, standstat = standstat)
+      ## Measure the PLOT INPUT, not the upstream data. The standardized panels
+      ## show only one analyte column on the axis, which cannot be a bubble-size
+      ## effect: a small bubble still puts its column on a discrete axis. So the
+      ## rows for other analytes are either absent from stats_df or dropped by
+      ## ggplot for a missing mapped aesthetic. These columns distinguish the
+      ## two, and name the aesthetic if it is the second.
+      .mapped_na <- c(
+        effect_size = sum(!is.finite(.st$effect_size)),
+        direction   = sum(is.na(.st$direction)),
+        border_size = sum(is.na(dplyr::if_else(.st$significant, 1.5, 0.5))),
+        analyte_lvl = sum(is.na(.st$analyte)),
+        antigen_lvl = sum(is.na(.st$antigen)))
+      panel_audit[[length(panel_audit) + 1]] <- data.frame(
+        scale = standstat, visit = as.character(visit), infant_arm = iarm,
+        n_rows = nrow(txdata),
+        n_cells = nrow(.st),
+        n_analytes_in = dplyr::n_distinct(txdata$analyte),
+        n_analytes_out = dplyr::n_distinct(as.character(.st$analyte)),
+        analytes_out = paste(sort(unique(as.character(.st$analyte))), collapse = "/"),
+        n_effect_finite = sum(is.finite(.st$effect_size)),
+        median_abs_effect = round(stats::median(abs(.st$effect_size), na.rm = TRUE), 3),
+        n_significant = sum(.st$significant, na.rm = TRUE),
+        na_effect = .mapped_na[["effect_size"]],
+        na_direction = .mapped_na[["direction"]],
+        na_border = .mapped_na[["border_size"]],
+        na_analyte_lvl = .mapped_na[["analyte_lvl"]],
+        stringsAsFactors = FALSE)
       print(plot_arm_effect(data = txdata, standstat = standstat))
       cat("\n\n")
+    }
+  }
+}
+```
+
+```{r plot-forensics-child, child = shared_utils("analysis/parts/C1_plot_forensics.Rmd")}
+```
+
+```{r panel-audit, results='asis'}
+## What every bubble panel received. If the standardized rows show n_rows and
+## n_effect_finite comparable to the untransformed ones, the standardised data
+## reached the plots and any visual sparseness is attenuation, not absence.
+if (length(panel_audit)) {
+  pa <- do.call(rbind, panel_audit)
+  ## The decisive columns first: what the axis can possibly show.
+  print(knitr::kable(pa[, c("scale","visit","infant_arm","n_cells",
+                            "n_analytes_in","n_analytes_out","analytes_out")],
+    row.names = FALSE,
+    caption = paste0("What reaches the plot's discrete axes. `n_analytes_in` is ",
+      "the analytes present in the data handed to the plot; `n_analytes_out` is ",
+      "the analytes present in the computed stats. If `n_analytes_out` is 1 for ",
+      "the standardized panels, the rows are lost inside compute_arm_effect(), ",
+      "not in the rendering; if it matches the untransformed panels, they are ",
+      "dropped by ggplot for a missing mapped aesthetic -- the `na_*` columns ",
+      "below name which.")))
+  print(knitr::kable(pa[, c("scale","visit","infant_arm","na_effect",
+                            "na_direction","na_border","na_analyte_lvl")],
+    row.names = FALSE,
+    caption = paste0("Missing values in each MAPPED aesthetic. ggplot silently ",
+      "drops a row with NA in any of these, which removes its column from a ",
+      "discrete axis entirely.")))
+  print(knitr::kable(pa, row.names = FALSE,
+    caption = paste0("Data reaching each bubble panel. `median_abs_effect` is ",
+      "expected to be much smaller on the standardized scale: removing matched ",
+      "total IgG removes antibody quantity, which is where most of the maternal ",
+      "vaccination effect lives. Smaller bubbles and fewer bold borders are ",
+      "therefore the finding, not a fault.")))
+  cmp <- pa %>%
+    dplyr::group_by(scale) %>%
+    dplyr::summarise(panels = dplyr::n(),
+                     rows = sum(n_rows), cells = sum(n_cells),
+                     effects_finite = sum(n_effect_finite),
+                     significant = sum(n_significant),
+                     median_abs_effect = round(stats::median(median_abs_effect), 3),
+                     .groups = "drop")
+  print(knitr::kable(cmp, row.names = FALSE,
+    caption = "Same, totalled per scale."))
+  if (length(unique(pa$scale)) > 1) {
+    .u <- cmp[cmp$scale == "untransformed", ]; .s <- cmp[cmp$scale == "standardized", ]
+    if (nrow(.u) && nrow(.s)) {
+      if (.s$effects_finite >= 0.8 * .u$effects_finite)
+        cat(sprintf(paste0("\n> **The standardized panels received %d finite ",
+          "effect estimates against %d untransformed (%.0f%%).** The data ",
+          "reached the plots. The median absolute effect falls from %.3f to ",
+          "%.3f, and significant cells from %d to %d -- attenuation on removing ",
+          "antibody quantity, which is the expected result rather than a ",
+          "missing-data problem.\n\n"),
+          .s$effects_finite, .u$effects_finite,
+          100 * .s$effects_finite / .u$effects_finite,
+          .u$median_abs_effect, .s$median_abs_effect,
+          .u$significant, .s$significant))
+      else
+        cat(sprintf(paste0("\n> **The standardized panels received only %d of ",
+          "%d effect estimates (%.0f%%).** That IS a data problem: check the ",
+          "raw-fallback extent table above and the C0 build gates.\n\n"),
+          .s$effects_finite, .u$effects_finite,
+          100 * .s$effects_finite / .u$effects_finite))
     }
   }
 }

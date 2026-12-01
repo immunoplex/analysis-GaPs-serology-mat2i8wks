@@ -1,66 +1,89 @@
-# Step 3 — Serial Mediation by Arm {#step3}
+# Step 3 — Complement-chain mediation by arm {#step3}
 
-A path model quantifying the serial indirect effect **IgG1 → FcγR → ADCD → `r cfg$outcome_label`**,
-fit separately in each maternal arm. This is the operational test of "the pathway is intact": if
-the serial indirect through FcγR3b is significant and the residual direct IgG1→outcome path is
-small, the chain is carrying the signal. Standardized (`std.all`) solutions are shown so paths are
-comparable across arms and antigens. The model is fit in each available data mode: **raw**
-(quantity-dominated) and, when residual files are present, **igg_std** (predictors residualized
-on total IgG, outcome kept raw) — the latter being the fair test of whether FcγR/ADCD mediate the
-outcome *independently of antibody quantity*.
+Rev1b (C42 as corrected by the reviewer: it is ADCP and ADNP, not ADCD, that are not upstream of SBA).
+ADCD measures C1q/C3 deposition on the antigen, which is the step that precedes membrane-attack-complex
+formation, so the complement branch is a **chain**:
+
+$$\text{IgG1/IgG3} \rightarrow \text{ADCD} \rightarrow `r cfg$outcome_label`$$
+
+The FcγR readouts (FcγRIIa, FcγRIIIb) and the cell-mediated effectors (ADCP, ADNP) are **not** on this chain
+and are handled in Steps 11–15. This step quantifies the indirect effect through ADCD, with the direct
+subclass-to-outcome path retained (C1q also binds the Fc region directly). Each cell is fitted two ways:
+**linear** (the published form) and **left-censored (Tobit)** for the outcome, since SBA sits at its detection
+limit in many infants. Predictors and ADCD are standardised; the outcome stays on its own scale so the
+detection limit is preserved. Indirect effects are products of coefficients with percentile bootstrap CIs.
 
 ```{r step3-run, results='asis'}
-.stage(3, "serial mediation by arm")
-med_model <- '
-  fcgr2a ~ a1*igg1 + igg3
-  fcgr3b ~ a2*igg1 + igg3
-  adcd   ~ b1*fcgr2a + b2*fcgr3b + d*igg1
-  y      ~ g*adcd + h1*fcgr2a + h2*fcgr3b + k*igg1
-  ind_3b := a2*b2*g
-  ind_2a := a1*b1*g
-  direct := k
-'
-if (!RUN_MEDIATION || !have_lavaan) {
-  cat("*Step 3 skipped (", if (!have_lavaan) "lavaan not installed" else "run_mediation = FALSE", ").*\n\n", sep = "")
-} else {
-  .modes <- if (RUN_STD_RERUNS) MODES else "raw"
-  for (mode in .modes) {
-    cat("## Data mode: `", mode, "`", mode_desc(mode), "\n\n", sep = "")
-    wd <- wide_for(mode)
-    for (A in PATHWAY_ANTIGENS) {
-      need <- paste0(A, c("_IgG1", "_IgG3", "_FcgR2a", "_FcgR3b", "_ADCD"))
-      if (!all(c(need, OUTCOME) %in% names(wd))) { cat("### ", A, "\n\n*Missing nodes; skipped.*\n\n", sep = ""); next }
-      cat("### ", A, "\n\n", sep = "")
-      for (m in cfg$maternal_arms) {
-        d <- arm_data_m(mode, m) %>% dplyr::select(dplyr::all_of(c(need, OUTCOME))) %>% tidyr::drop_na()
-        colnames(d) <- c("igg1", "igg3", "fcgr2a", "fcgr3b", "adcd", "y")
-        d <- as.data.frame(scale(d))
-        nt_log(nt, "Pathway", paste0("Step3 mediation [", mode, "]: ", A), A, m, need, arm_data_m(mode, m))
-        cat("#### ", m, " mothers (n = ", nrow(d), ")\n\n", sep = "")
-        .info("step3 [%s] %s %s mediation n=%d", mode, A, m, nrow(d))
-        if (nrow(d) < NETWORK_MIN) { cat(sprintf("*n < %d; skipped.*\n\n", NETWORK_MIN)); next }
-        fit <- tryCatch(lavaan::sem(med_model, data = d, fixed.x = FALSE), error = function(e) NULL)
-        if (is.null(fit) || !lavaan::lavInspect(fit, "converged")) {
-          cat("*Model did not converge.*\n\n"); next }
-        ss <- lavaan::standardizedSolution(fit)
-        key <- ss[ss$label %in% c("a2", "b2", "g", "k", "ind_3b", "ind_2a", "direct"),
-                   c("label", "est.std", "se", "z", "pvalue")]
-        names(key) <- c("path", "std_est", "se", "z", "p")
-        key$path <- c(a2 = "IgG1→FcγR3b (a2)", b2 = "FcγR3b→ADCD (b2)", g = "ADCD→OUTCOME (g)",
-                      k = "IgG1→OUTCOME direct (k)", ind_3b = "serial via FcγR3b (a2·b2·g)",
-                      ind_2a = "serial via FcγR2a (a1·b1·g)", direct = "direct (k)")[key$path]
-        key[, c("std_est", "se", "z", "p")] <- lapply(key[, c("std_est", "se", "z", "p")],
-                                                       function(x) signif(x, 3))
-        print(knitr::kable(key, row.names = FALSE,
-                           caption = paste0("Standardized key paths — ", A, ", ", m, " [", mode, "]."))); cat("\n")
+.stage(3, "complement-chain mediation by arm")
+MED_B <- 500L
+# step 17 defines these later in the knit; local copies so this step stands alone
+have_surv <- requireNamespace("survival", quietly = TRUE)
+.at_floor <- function(x) { x <- as.numeric(x); m <- min(x, na.rm = TRUE); is.finite(x) & abs(x - m) < 1e-9 }
+if (!exists(".mc_node", mode = "function")) .mc_node <- function(d, A, suffix) { f <- paste0(A, suffix); f <- f[f %in% names(d)]; if (length(f)) f[1] else NA_character_ }
+.med_one <- function(dd, subs, ad, y, tobit) {
+  # dd: standardised predictors/ADCD (columns subs, ad) plus y and .ev (1 = observed, 0 = censored)
+  fa <- stats::lm(stats::reformulate(subs, response = ad), data = dd)
+  a  <- stats::coef(fa)[subs]
+  if (tobit) {
+    fb <- tryCatch(survival::survreg(stats::as.formula(paste0(
+            "survival::Surv(", y, ", .ev, type = 'left') ~ ", paste(c(ad, subs), collapse = " + "))),
+            data = dd, dist = "gaussian"), error = function(e) NULL)
+    if (is.null(fb)) return(NULL)
+    cb <- stats::coef(fb)
+  } else {
+    cb <- stats::coef(stats::lm(stats::reformulate(c(ad, subs), response = y), data = dd))
+  }
+  b <- unname(cb[ad]); cdir <- cb[subs]
+  c(setNames(a, paste0("a_", subs)), b = b, setNames(cdir, paste0("c_", subs)),
+    setNames(a * b, paste0("ind_", subs)), ind_sum = sum(a * b))
+}
+if (!have_surv) {
+  cat("*Step 3 Tobit variant skipped (survival not installed).*\n\n")
+}
+med_rows <- list()
+for (mode in (if (RUN_STD_RERUNS) MODES else "raw")) {
+  W <- wide_for(mode); if (is.null(W) || !OUTCOME %in% names(W)) next
+  for (A in PATHWAY_ANTIGENS) {
+    subs <- as.character(stats::na.omit(c(.mc_node(W, A, "_IgG1"), .mc_node(W, A, "_IgG3"))))
+    ad <- .mc_node(W, A, "_ADCD")
+    if (!length(subs) || is.na(ad)) next
+    for (m in cfg$maternal_arms) {
+      d <- as.data.frame(W[W$arm_name == m, , drop = FALSE])
+      keep <- c(OUTCOME, ad, subs)
+      dd <- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+      if (nrow(dd) < NETWORK_MIN) next
+      yv <- dd[[OUTCOME]]; fl <- .at_floor(yv)
+      dd[, c(ad, subs)] <- scale(dd[, c(ad, subs)]); dd$.ev <- as.integer(!fl)
+      nt_log(nt, "Pathway", paste0("Step3 complement chain [", mode, "]: ", A), A, m, keep, arm_data_m(mode, m))
+      for (tob in c(FALSE, TRUE)) {
+        if (tob && (!have_surv || !any(fl))) next
+        est <- .med_one(dd, subs, ad, OUTCOME, tob); if (is.null(est)) next
+        set.seed(20261028)
+        bt <- replicate(MED_B, { ii <- sample.int(nrow(dd), replace = TRUE); tryCatch(.med_one(dd[ii, , drop = FALSE], subs, ad, OUTCOME, tob), error = function(e) rep(NA_real_, length(est))) })
+        bt <- matrix(bt, nrow = length(est)); ci <- t(apply(bt, 1, stats::quantile, c(.025, .975), na.rm = TRUE))
+        rr <- data.frame(mode = mode, antigen = A, arm = m, n = nrow(dd), pct_censored = round(100 * mean(fl), 1),
+                         model = if (tob) "Tobit" else "linear", term = names(est), est = round(unname(est), 3),
+                         lo = round(ci[, 1], 3), hi = round(ci[, 2], 3), stringsAsFactors = FALSE)
+        rr$ci_excludes_0 <- rr$lo > 0 | rr$hi < 0
+        med_rows[[length(med_rows) + 1]] <- rr
       }
     }
   }
 }
+if (!length(med_rows)) {
+  cat("*Step 3: no estimable cells.*\n\n")
+} else {
+  med_tb <- do.call(rbind, med_rows)
+  print(knitr::kable(med_tb[med_tb$term %in% c("b", "ind_sum") | grepl("^(a_|ind_|c_)", med_tb$term), ], row.names = FALSE,
+    caption = paste0("Table MED1. Complement-chain mediation, IgG1/IgG3 -> ADCD -> ", OUTCOME,
+      ". `a_*` subclass->ADCD (per SD); `b` ADCD->outcome given subclasses; `c_*` direct subclass->outcome; ",
+      "`ind_*` indirect through ADCD; `ind_sum` over IgG1 and IgG3. Percentile bootstrap, ", MED_B, " resamples.")))
+  cat("\n")
+}
 ```
 
-**How to read this.** A significant `serial via FcγR3b (a2·b2·g)` indirect effect is direct support
-that the FcγR3b-specific chain transmits antibody quantity to killing. If the `direct
-(k)` path shrinks toward zero once the chain is in the model, mediation is (near-)complete; a large
-surviving direct path means routes outside ADCD also matter. Comparing arms, similar indirect
-magnitudes = the mechanism operates in both; a collapsed indirect in one arm = a broken link there.
+**How to read this.** A bootstrap CI for `ind_sum` that excludes zero, with `b` positive, supports ADCD as a step between
+the complement-fixing subclasses and killing. A direct path (`c_*`) that survives alongside it means C1q binding that
+the bead-based ADCD readout does not capture. Linear and Tobit rows are shown together; where they disagree the Tobit
+row is the one the data call for. These are statistical mediation estimates on observational data, so the
+identifying assumptions (no unmeasured common cause of ADCD and SBA beyond the subclass block) are stated, not tested.

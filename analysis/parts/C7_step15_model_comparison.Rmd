@@ -1,0 +1,648 @@
+# Step 15 — Four competing pathway structures, compared {#step15}
+
+```{r step15-setup, include=FALSE}
+.stage("15", "competing pathway structures M1-M4")
+
+# ---- antigen accessibility classes (M4) -------------------------------------
+# Pertactin is retained on the bacterial surface and is the aP antigen that
+# induces bactericidal antibodies. PT is secreted and mature FHA is shed, so
+# antibodies against them bind antigen that has diffused away from the
+# bacterium and cannot opsonise it: they neutralise, but they do not localise
+# complement to the surface. Fimbriae are surface-exposed. A bead assay removes
+# this distinction by construction, which is exactly why ADCD on a secreted
+# antigen can look informative while being causally inert for SBA.
+SURFACE_ANTIGENS  <- if (exists("SURFACE_ANTIGENS"))  SURFACE_ANTIGENS  else c("PRN", "FIM")
+SECRETED_ANTIGENS <- if (exists("SECRETED_ANTIGENS")) SECRETED_ANTIGENS else c("PT", "FHA")
+
+MC_MIN_N <- if (exists("MC_MIN_N")) MC_MIN_N else max(40L, as.integer(NETWORK_MIN))
+
+# ---- the Fc-independent negative-control endpoint --------------------------
+# Toxin neutralisation is Fab-mediated: it is steric blockade of PT, requiring
+# neither complement nor Fc receptors. So no Fc feature should predict it once
+# PT-specific IgG quantity is held. If one does, that feature is a proxy for
+# antibody quantity/quality rather than a mechanistic participant -- the same
+# logical role the TT arm plays in the maternal analysis.
+# The parent bootstrap already defines these (the validity screen needs them
+# early). Only compute them here if this fragment is being run standalone.
+if (!exists("NEG_OUTCOME")) {
+  NEG_OUTCOME <- tryCatch(get_endpoint_config("PTNA")$outcome_feature,
+                          error = function(e) NULL)
+  if (!is.null(NEG_OUTCOME) && !NEG_OUTCOME %in% present_feats) NEG_OUTCOME <- NULL
+}
+if (!exists("NEG_IS_OUTCOME"))
+  NEG_IS_OUTCOME <- !is.null(NEG_OUTCOME) && identical(NEG_OUTCOME, OUTCOME)
+
+.mc_add_neg <- function(d) {
+  if (is.null(NEG_OUTCOME) || NEG_IS_OUTCOME || NEG_OUTCOME %in% names(d)) return(d)
+  neg <- data_raw %>%
+    dplyr::filter(feature == NEG_OUTCOME, visit_name == CONC_VISIT) %>%
+    dplyr::distinct(subject_accession, .keep_all = TRUE) %>%
+    dplyr::select(subject_accession, !!NEG_OUTCOME := log_assay_value)
+  dplyr::left_join(d, neg, by = "subject_accession")
+}
+
+# ---- local helpers ---------------------------------------------------------
+# Node lookup MUST be per-frame, not against present_feats. A feature can exist
+# in data_raw yet have no column in a given wide matrix: path_wide is filtered to
+# CONC_VISIT and the maternal arms, and std_wide/mixed_wide are additionally
+# restricted to BUBBLE_INCLUDE_FEATURE. Resolving names globally produced
+# "Columns `PT_FcgR3b` and `PT_FcgR2a` don't exist" on the first cell where an
+# analyte was absent at the 8-week visit.
+.mc_node <- function(d, A, suffix) {
+  f <- paste0(A, suffix)
+  f <- f[f %in% names(d)]
+  if (length(f)) f[1] else NA_character_
+}
+.mc_has <- function(d, v) all(!is.na(v)) && all(v %in% names(d))
+
+#' Added-variable test: coefficient of `add` in lm(y ~ cond + add).
+#' Every model below PREDICTS this to be null for its own test, so a small p is
+#' evidence against that model, not for it.
+.mc_indep <- function(d, y, add, cond) {
+  add  <- intersect(add,  names(d)); cond <- intersect(cond, names(d))
+  if (!length(add) || is.na(y) || !y %in% names(d))
+    return(data.frame(n = NA_integer_, est = NA_real_, se = NA_real_,
+                      t = NA_real_, p = NA_real_, partial_R2 = NA_real_))
+  keep <- unique(c(y, add, cond))
+  d  <- as.data.frame(d)
+  dd <- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+  if (nrow(dd) < MC_MIN_N)
+    return(data.frame(n = nrow(dd), est = NA_real_, se = NA_real_,
+                      t = NA_real_, p = NA_real_, partial_R2 = NA_real_))
+  dd <- as.data.frame(scale(dd))
+  m0 <- if (length(cond)) stats::lm(stats::reformulate(cond, response = y), data = dd) else
+                          stats::lm(stats::reformulate("1",  response = y), data = dd)
+  m1 <- stats::lm(stats::reformulate(c(cond, add), response = y), data = dd)
+  cf <- summary(m1)$coefficients
+  r  <- rownames(cf)[rownames(cf) %in% add]
+  # when `add` is a block, report the block F test instead of a single coefficient
+  if (length(add) > 1L) {
+    an <- tryCatch(stats::anova(m0, m1), error = function(e) NULL)
+    return(data.frame(n = nrow(dd), est = NA_real_, se = NA_real_,
+                      t = NA_real_,
+                      p = if (is.null(an)) NA_real_ else an$`Pr(>F)`[2],
+                      partial_R2 = summary(m1)$r.squared - summary(m0)$r.squared))
+  }
+  if (!length(r))
+    return(data.frame(n = nrow(dd), est = NA_real_, se = NA_real_,
+                      t = NA_real_, p = NA_real_, partial_R2 = NA_real_))
+  data.frame(n = nrow(dd), est = cf[r[1], 1], se = cf[r[1], 2],
+             t = cf[r[1], 3], p = cf[r[1], 4],
+             partial_R2 = summary(m1)$r.squared - summary(m0)$r.squared)
+}
+
+#' Residual of FcgR3b on FcgR2a, appended as a new column.
+#' FcgRIIIb binding is strongly enhanced by Fc afucosylation (~17-fold),
+#' whereas afucosylation does NOT enhance C1q binding; FcgRIIa is comparatively
+#' fucose-insensitive. So this residual approximates the afucosylation-specific
+#' component of Fc quality -- the component with no route to complement-mediated
+#' killing at all. If it predicts a complement endpoint, the association cannot
+#' be mechanistic.
+.mc_resid_3b <- function(d, A) {
+  f3 <- .mc_node(d, A, "_FcgR3b"); f2 <- .mc_node(d, A, "_FcgR2a")
+  nm <- paste0(A, "_FcgR3b_resid2a")
+  if (!.mc_has(d, c(f3, f2))) return(list(d = d, col = NA_character_))
+  ok <- stats::complete.cases(as.data.frame(d)[, c(f3, f2), drop = FALSE])
+  d[[nm]] <- NA_real_
+  if (sum(ok) >= MC_MIN_N) {
+    fit <- tryCatch(stats::lm(d[[f3]][ok] ~ d[[f2]][ok]), error = function(e) NULL)
+    if (!is.null(fit)) d[[nm]][ok] <- as.numeric(stats::residuals(fit))
+  }
+  list(d = d, col = nm)
+}
+```
+
+## 15.0 What each structure forbids
+
+Model comparison is only informative when the candidates forbid different
+things. These four do. The column that matters is the last one: each model
+**predicts its own test to be null**, so a significant result is evidence
+*against* that model.
+
+| Model | Structure | Test | Model predicts |
+|---|---|---|---|
+| **M1** v24 serial | IgG → FcγR → ADCD → outcome | FcγR3b added to (ADCD + subclass) | null |
+| **M2** pure branches | subclass → {outcome, ADCD}; subclass → FcγR; ADCD ⊥ outcome │ subclass | FcγR3b added to subclass | null |
+| **M2b** branches + shared complement term | as M2, plus ADCD ↔ outcome residual covariance | — (fit comparison against M2 and M3) | — |
+| **M3** common cause | latent Fc-quality → {FcγR2a, FcγR3b, ADCD} and → outcome | **afucosylation residual** added to (subclass + FcγR2a) | null |
+| **M4** accessibility-gated | outcome ← surface-antigen antibody only | secreted-antigen block added to surface block | null |
+| **NC** negative control | outcome is Fab-mediated | any Fc feature added to PT IgG, predicting PTNA | null |
+
+M1 is stated here in its **falsifiable** form. v24 fitted the chain *and* free
+FcγR→outcome paths simultaneously, which makes the chain unfalsifiable — a
+saturated model forbids nothing. The restriction "no direct FcγR path to the
+outcome" is what the chain actually claims.
+
+## 15.1 Implied-independence tests
+
+```{r step15-indep, results='asis'}
+mc_rows <- list(); mc_skips <- list()
+for (mode in (if (RUN_STD_RERUNS) MODES else "raw")) {
+  W <- .mc_add_neg(wide_for(mode))
+  if (is.null(W) || !nrow(W)) {
+    mc_skips[[length(mc_skips) + 1]] <- data.frame(
+      mode = mode, antigen = NA_character_, reason = "no wide matrix for this mode",
+      stringsAsFactors = FALSE); next
+  }
+  if (!OUTCOME %in% names(W)) {
+    mc_skips[[length(mc_skips) + 1]] <- data.frame(
+      mode = mode, antigen = NA_character_,
+      reason = paste0("outcome column ", OUTCOME, " absent"), stringsAsFactors = FALSE); next
+  }
+  for (A in PATHWAY_ANTIGENS) {
+    ig1 <- .mc_node(W, A, "_IgG1"); ig3 <- .mc_node(W, A, "_IgG3")
+    f2  <- .mc_node(W, A, "_FcgR2a"); f3 <- .mc_node(W, A, "_FcgR3b")
+    ad  <- .mc_node(W, A, "_ADCD")
+    cfx <- as.character(stats::na.omit(c(ig1, ig3)))
+    miss <- c(if (is.na(f3)) "FcgR3b", if (is.na(f2)) "FcgR2a",
+              if (is.na(ad)) "ADCD", if (!length(cfx)) "IgG1/IgG3")
+    if (is.na(f3) || !length(cfx)) {
+      mc_skips[[length(mc_skips) + 1]] <- data.frame(
+        mode = mode, antigen = A,
+        reason = paste("no column at", CONC_VISIT, "for:", paste(miss, collapse = ", ")),
+        stringsAsFactors = FALSE); next
+    }
+    if (length(miss))
+      mc_skips[[length(mc_skips) + 1]] <- data.frame(
+        mode = mode, antigen = A,
+        reason = paste("partial: tests needing", paste(miss, collapse = ", "), "omitted"),
+        stringsAsFactors = FALSE)
+    for (m in cfg$maternal_arms) {
+      d <- W[W$arm_name == m, , drop = FALSE]
+      rr <- .mc_resid_3b(d, A); d <- rr$d
+
+      tests <- list()
+      if (!is.na(ad))
+        tests$M1 <- list(add = f3, cond = as.character(c(ad, cfx)),
+                         lab = "FcgR3b | ADCD + subclass")
+      tests$M2 <- list(add = f3, cond = cfx, lab = "FcgR3b | subclass")
+      # M2 also forbids ADCD -> outcome beyond subclass; M5 requires it (so M2 rejected here SUPPORTS M5)
+      if (!is.na(ad)) tests$M2_ADCD <- list(add = ad, cond = cfx, lab = "ADCD | subclass (M2 forbids; M5 requires)")
+      # M5 forbids FcgR (either receptor) beyond ADCD + subclass
+      if (!is.na(ad) && !is.na(f2)) tests$M5 <- list(add = as.character(c(f2, f3)), cond = as.character(c(ad, cfx)),
+                                                      lab = "FcgR2a + FcgR3b | ADCD + subclass")
+      if (!is.na(rr$col) && !is.na(f2))
+        tests$M3 <- list(add = rr$col, cond = as.character(c(cfx, f2)),
+                         lab = "afuc. residual | subclass + FcgR2a")
+      for (mn in names(tests)) {
+        tt <- tests[[mn]]
+        if (all(is.na(tt$add))) next
+        res <- .mc_indep(d, OUTCOME, tt$add, tt$cond)
+        mc_rows[[length(mc_rows) + 1]] <- data.frame(
+          mode = mode, antigen = A, arm = m, model = mn, test = tt$lab,
+          n = res$n, est = round(res$est, 3), p = signif(res$p, 3),
+          partial_R2 = round(res$partial_R2, 3),
+          verdict = ifelse(is.na(res$p), "not estimable",
+                    ifelse(res$p < 0.05, "REJECTS model", "consistent")),
+          stringsAsFactors = FALSE)
+      }
+    }
+  }
+}
+
+# ---- M4: cross-antigen accessibility gate ----------------------------------
+for (mode in (if (RUN_STD_RERUNS) MODES else "raw")) {
+  W <- .mc_add_neg(wide_for(mode))
+  if (is.null(W) || !nrow(W) || !OUTCOME %in% names(W)) next
+  for (m in cfg$maternal_arms) {
+    d <- W[W$arm_name == m, , drop = FALSE]
+    surf <- unlist(lapply(SURFACE_ANTIGENS,  function(A)
+      paste0(A, c("_IgG1", "_IgG3", "_IgG"))))
+    secr <- unlist(lapply(SECRETED_ANTIGENS, function(A)
+      paste0(A, c("_IgG1", "_IgG3"))))
+    surf <- intersect(surf, names(d)); secr <- intersect(secr, names(d))
+    if (!length(surf) || !length(secr)) {
+      mc_skips[[length(mc_skips) + 1]] <- data.frame(
+        mode = mode, antigen = "cross",
+        reason = sprintf("M4 needs both blocks; surface=%d secreted=%d columns",
+                         length(surf), length(secr)),
+        stringsAsFactors = FALSE); next
+    }
+    res <- .mc_indep(d, OUTCOME, secr, surf)
+    mc_rows[[length(mc_rows) + 1]] <- data.frame(
+      mode = mode, antigen = "cross", arm = m, model = "M4",
+      test = "secreted block | surface block",
+      n = res$n, est = NA_real_, p = signif(res$p, 3),
+      partial_R2 = round(res$partial_R2, 3),
+      verdict = ifelse(is.na(res$p), "not estimable",
+                ifelse(res$p < 0.05, "REJECTS model", "consistent")),
+      stringsAsFactors = FALSE)
+  }
+}
+
+if (!length(mc_rows)) {
+  cat("*No estimable cells for the model-comparison tests.*\n\n")
+} else {
+  mc_tb <- do.call(rbind, mc_rows)
+  print(knitr::kable(mc_tb, row.names = FALSE,
+    caption = paste0("Table M1. Implied-independence tests. Each row tests what one model ",
+      "FORBIDS, so `REJECTS model` means the data contradict that structure. M1 rejected with M2 ",
+      "consistent supports branch separation; M2 rejected with M3 consistent supports a shared ",
+      "Fc-quality common cause rather than either pathway; M3 rejected means the ",
+      "afucosylation-specific component of FcgR3b predicts a complement endpoint, which has no ",
+      "mechanistic route and points to confounding or artefact.")))
+  cat("\n")
+  sm <- mc_tb %>% dplyr::filter(verdict != "not estimable") %>%
+    dplyr::group_by(model) %>%
+    dplyr::summarise(cells = dplyr::n(),
+                     rejected = sum(verdict == "REJECTS model"),
+                     pct_rejected = round(100 * mean(verdict == "REJECTS model"), 1),
+                     .groups = "drop")
+  print(knitr::kable(sm, row.names = FALSE,
+    caption = "Table M2. Rejection rate per model across all estimable cells."))
+}
+
+if (length(mc_skips)) {
+  sk <- unique(do.call(rbind, mc_skips))
+  print(knitr::kable(sk, row.names = FALSE,
+    caption = paste0("Table M2b. Cells omitted, with the reason. Most will be analytes not ",
+      "measured at ", CONC_VISIT, ", or features outside BUBBLE_INCLUDE_FEATURE in the ",
+      "standardised modes. Check this before reading an absent row as a null result.")))
+}
+```
+
+## 15.2 The Fc-independent negative control
+
+```{r step15-negctrl, results='asis'}
+if (is.null(NEG_OUTCOME)) {
+  cat("*Toxin-neutralisation endpoint not available in this dataset; negative control skipped.*\n\n")
+} else if (NEG_IS_OUTCOME) {
+  cat("**This render's endpoint IS the toxin-neutralisation assay**, so the whole document is the ",
+      "negative control: neutralisation is Fab-mediated, and no Fc feature should predict it once ",
+      "PT-specific IgG is held. Read Table M1 accordingly — a `consistent` verdict everywhere is ",
+      "the expected result, and any rejection is evidence that the Fc features are tracking ",
+      "antibody quantity.\n\n", sep = "")
+} else {
+  nc <- list()
+  for (mode in (if (RUN_STD_RERUNS) MODES else "raw")) {
+    W <- .mc_add_neg(wide_for(mode))
+    if (is.null(W) || !nrow(W) || !NEG_OUTCOME %in% names(W)) next
+    for (m in cfg$maternal_arms) {
+      d <- W[W$arm_name == m, , drop = FALSE]
+      pt_q <- intersect(c("PT_IgG", "PT_IgG1"), names(d))
+      if (!length(pt_q)) next
+      for (fe in intersect(c("PT_FcgR2a", "PT_FcgR3b", "PT_ADCD",
+                             "PRN_FcgR3b", "PRN_ADCD"), names(d))) {
+        res <- .mc_indep(d, NEG_OUTCOME, fe, pt_q)
+        nc[[length(nc) + 1]] <- data.frame(
+          mode = mode, arm = m, Fc_feature = fe,
+          n = res$n, est = round(res$est, 3), p = signif(res$p, 3),
+          partial_R2 = round(res$partial_R2, 3),
+          reading = ifelse(is.na(res$p), "not estimable",
+                    ifelse(res$p < 0.05,
+                           "Fc feature predicts a Fab-mediated endpoint -> proxy for quantity/quality",
+                           "as expected: no Fc route")),
+          stringsAsFactors = FALSE)
+      }
+    }
+  }
+  if (!length(nc)) cat("*Negative control not estimable.*\n\n") else
+    print(knitr::kable(do.call(rbind, nc), row.names = FALSE,
+      caption = paste0("Table M3. Negative control. Toxin neutralisation is steric blockade by the ",
+        "Fab and requires neither complement nor Fc receptors, so no Fc feature should add to it ",
+        "beyond PT-specific IgG. A feature that DOES predict it is carrying antibody quantity or ",
+        "general Fc quality, and its association with the complement endpoint should be discounted ",
+        "by the same amount.")))
+}
+```
+
+## 15.3 Structural model comparison (M1, M2, M3)
+
+```{r step15-sem, results='asis'}
+if (!have_lavaan) {
+  cat("> `lavaan` is not installed, so the structural comparison is skipped. The ",
+      "implied-independence tests above carry the same logic in regression form.\n\n", sep = "")
+} else {
+  # All three models are fitted to the SAME six observed variables, which is a
+  # requirement for AIC/BIC to be comparable -- M4 spans several antigens and so
+  # CANNOT be put on this scale; it is tested by Table M1 only.
+  # The subclass block ADAPTS per cell. A fixed IgG1+IgG3 syntax cost 8 of 18
+  # SEM cells once the Table D5 validity screen removed the invalid IgG3
+  # columns, because the model could not be fitted without them. AIC is compared
+  # BETWEEN MODELS WITHIN a cell, and all three models in a cell use the same
+  # variables, so a cell fitted on IgG1 alone remains internally valid. It is
+  # only cross-CELL AIC comparison that the differing blocks would invalidate,
+  # and that was never the intent.
+  .syntax <- function(v) list(
+    M1 = sprintf("
+      %s ~ %s
+      %s ~ %s
+      %s ~ %s + %s + %s
+      %s ~ %s + %s",
+      v$f2, v$sub,
+      v$f3, v$sub,
+      v$ad, v$f2, v$f3, v$sub,
+      v$y,  v$ad, v$sub),
+    # M2: PURE branch model. No FcgR path to ADCD or to the outcome, and ADCD
+    # and the outcome are conditionally independent given the subclass block.
+    # The `ad ~~ y` residual covariance that the first version carried has been
+    # REMOVED: together with fixed.x = FALSE it left the model just-identified
+    # (df = 0) in every cell, so it fitted the covariance matrix exactly and
+    # forbade nothing -- the same unfalsifiability this document criticises in
+    # the v24 chain. f2 ~~ f3 is retained: the two receptor readouts are taken
+    # on the same molecules and their covariance is a measurement fact, not a
+    # structural claim.
+    M2 = sprintf("
+      %s ~ %s
+      %s ~ %s
+      %s ~ %s
+      %s ~ %s
+      %s ~~ %s",
+      v$f2, v$sub,
+      v$f3, v$sub,
+      v$ad, v$sub,
+      v$y,  v$sub,
+      v$f2, v$f3),
+    # M2b: branches PLUS a residual covariance between the two complement
+    # readouts. This is the hypothesis that ADCD and the outcome share an
+    # unmeasured complement-activation capacity beyond subclass -- a common
+    # cause LOCAL to the complement branch, as against M3's common cause across
+    # all Fc features. M2 vs M2b vs M3 therefore asks how far the shared
+    # determinant reaches, which is the question the glycan biology raises.
+    M2b = sprintf("
+      %s ~ %s
+      %s ~ %s
+      %s ~ %s
+      %s ~ %s
+      %s ~~ %s
+      %s ~~ %s",
+      v$f2, v$sub,
+      v$f3, v$sub,
+      v$ad, v$sub,
+      v$y,  v$sub,
+      v$ad, v$y,
+      v$f2, v$f3),
+    # M5 (C42 as corrected): the COMPLEMENT CHAIN. Subclass -> ADCD -> outcome, with the direct subclass path
+    # retained (C1q binds Fc directly). FcgR readouts depend on the subclass block only: they are not on the
+    # route to the outcome. No FcgR -> ADCD or FcgR -> outcome path, so it is falsifiable (df > 0).
+    M5 = sprintf("
+      %s ~ %s
+      %s ~ %s
+      %s ~ %s
+      %s ~ %s + %s
+      %s ~~ %s",
+      v$f2, v$sub,
+      v$f3, v$sub,
+      v$ad, v$sub,
+      v$y,  v$ad, v$sub,
+      v$f2, v$f3),
+    M3 = sprintf("
+      FcQ =~ %s + %s + %s
+      FcQ ~ %s
+      %s ~ FcQ + %s",
+      v$f2, v$f3, v$ad,
+      v$sub,
+      v$y, v$sub))
+
+  sem_rows <- list()
+  for (mode in (if (RUN_STD_RERUNS) MODES else "raw")) {
+    Wm <- wide_for(mode)
+    if (is.null(Wm) || !nrow(Wm) || !OUTCOME %in% names(Wm)) next
+    for (A in PATHWAY_ANTIGENS) {
+      .subs <- as.character(stats::na.omit(c(.mc_node(Wm, A, "_IgG1"),
+                                             .mc_node(Wm, A, "_IgG3"))))
+      v <- list(f2 = .mc_node(Wm, A, "_FcgR2a"), f3 = .mc_node(Wm, A, "_FcgR3b"),
+                ad = .mc_node(Wm, A, "_ADCD"),  y  = OUTCOME)
+      if (!length(.subs) ||
+          any(vapply(v, function(z) length(z) != 1L || is.na(z), logical(1)))) next
+      v$sub      <- paste(.subs, collapse = " + ")
+      v$sub_vars <- .subs
+      for (m in cfg$maternal_arms) {
+        d <- Wm[Wm$arm_name == m, , drop = FALSE]
+        vars <- unique(c(v$f2, v$f3, v$ad, v$y, v$sub_vars))
+        if (!all(vars %in% names(d))) next
+        dd <- d[stats::complete.cases(d[, vars, drop = FALSE]), vars, drop = FALSE]
+        if (nrow(dd) < MC_MIN_N) next
+        dd <- as.data.frame(scale(dd))
+        syn <- .syntax(v)
+        for (mn in names(syn)) {
+          # auto.cov.y = FALSE is ESSENTIAL here. lavaan::sem() defaults it to
+          # TRUE, which automatically frees the residual covariances of every
+          # endogenous variable. In a model where all endogenous variables are
+          # regressed on the same predictor block -- which M2, M2b and M3 all
+          # are -- that frees exactly enough extra parameters to saturate the
+          # model: 21 moments, 16 specified parameters, plus the 5 automatic
+          # endogenous covariances = 21, so df = 0. That is why M2 and M2b
+          # returned IDENTICAL fit and AIC: the `ad ~~ y` term distinguishing
+          # them was already free by default. With auto.cov.y = FALSE the only
+          # residual covariances are the ones written in the syntax, so the
+          # models differ as intended and each retains positive df.
+          ## A WARNING IS NOT A FAILURE. tryCatch's warning handler ABORTS the
+          ## call, so `warning = function(w) NULL` discarded any model that
+          ## merely warned -- and lavaan warns readily (negative estimated
+          ## variances, slow convergence). Table M6b's "M3 not fitted in 10
+          ## cells" was produced this way and is therefore unreliable: some of
+          ## those cells almost certainly fitted with a warning. The same fault
+          ## in the standardisation code turned 25 warned-but-successful cgam
+          ## fits into "failures".
+          ##
+          ## withCallingHandlers records the warning and lets the fit through;
+          ## only a genuine error yields NULL. `lav_warned` is reported so a
+          ## warned fit can be judged rather than silently trusted.
+          .lav_msg <- character()
+          fit <- tryCatch(
+            withCallingHandlers(
+              lavaan::sem(syn[[mn]], data = dd,
+                          fixed.x = FALSE, auto.cov.y = FALSE),
+              warning = function(w) {
+                .lav_msg <<- c(.lav_msg, conditionMessage(w))
+                invokeRestart("muffleWarning")
+              }),
+            error = function(e) NULL)
+          if (is.null(fit) || !lavaan::lavInspect(fit, "converged")) {
+            sem_rows[[length(sem_rows) + 1]] <- data.frame(
+              mode = mode, antigen = A, arm = m, model = mn, n = nrow(dd),
+              subclass_block = paste(sub("^[^_]*_", "", v$sub_vars), collapse = "+"),
+              lav_warned = length(.lav_msg) > 0L,
+              lav_message = if (length(.lav_msg)) .lav_msg[1] else NA_character_,
+              chisq = NA_real_, df = NA_integer_, p_chisq = NA_real_,
+              CFI = NA_real_, RMSEA = NA_real_, AIC = NA_real_, BIC = NA_real_,
+              stringsAsFactors = FALSE); next
+          }
+          fm <- tryCatch(lavaan::fitMeasures(
+                  fit, c("chisq","df","pvalue","cfi","rmsea","aic","bic")),
+                 error = function(e) rep(NA_real_, 7))
+          sem_rows[[length(sem_rows) + 1]] <- data.frame(
+            mode = mode, antigen = A, arm = m, model = mn, n = nrow(dd),
+            subclass_block = paste(sub("^[^_]*_", "", v$sub_vars), collapse = "+"),
+            lav_warned = length(.lav_msg) > 0L,
+            lav_message = if (length(.lav_msg)) .lav_msg[1] else NA_character_,
+            chisq = round(unname(fm["chisq"]), 2), df = as.integer(unname(fm["df"])),
+            p_chisq = signif(unname(fm["pvalue"]), 3),
+            CFI = round(unname(fm["cfi"]), 3), RMSEA = round(unname(fm["rmsea"]), 3),
+            AIC = round(unname(fm["aic"]), 1), BIC = round(unname(fm["bic"]), 1),
+            stringsAsFactors = FALSE)
+        }
+      }
+    }
+  }
+  if (!length(sem_rows)) {
+    cat("*No cell had enough complete cases for the structural comparison.*\n\n")
+  } else {
+    sem_tb <- do.call(rbind, sem_rows)
+    print(knitr::kable(sem_tb, row.names = FALSE,
+      caption = paste0("Table M4. Structural comparison of M1, M2 and M3 on identical observed ",
+        "variables (subclass IgG1/IgG3, FcgR2a, FcgR3b, ADCD, outcome), standardised, complete ",
+        "cases. A non-significant chi-square means the model's restrictions are compatible with ",
+        "the covariance matrix. AIC/BIC are comparable ACROSS these three models only because the ",
+        "observed variable set is identical; M4 spans multiple antigens and is therefore absent ",
+        "from this table by necessity, not oversight. `subclass_block` records which subclasses ",
+        "the cell was fitted on: cells whose IgG3 failed the Table D5 validity screen run on IgG1 ",
+        "alone. That is valid within a cell, since all three models there share the same variables, ",
+        "but AIC is not comparable BETWEEN cells with different blocks.")))
+    # A model with df = 0 reproduces the covariance matrix exactly and forbids
+    # nothing, so its AIC advantage is an identification artefact, not evidence.
+    # The first version of M2 was saturated in all 18 cells and "won" 16 of them
+    # on that basis. Saturated fits are excluded from the winner tally and
+    # reported separately rather than silently dropped.
+    sem_tb$saturated <- !is.na(sem_tb$df) & sem_tb$df == 0L
+    ## A solution that trips lavaan's post-estimation check is IMPROPER, not
+    ## merely noisy: the message fires for negative estimated variances or a
+    ## non-positive-definite latent covariance matrix. Retaining warned fits was
+    ## the right correction -- discarding them understated which models were
+    ## estimable -- but crediting a Heywood case as a win would be an error in
+    ## the opposite direction. Improper solutions are therefore excluded from
+    ## the winner tally alongside saturated ones, and reported separately.
+    sem_tb$improper <- FALSE
+    if ("lav_message" %in% names(sem_tb))
+      sem_tb$improper <- !is.na(sem_tb$lav_message) &
+        grepl("post_check|estoptim|not positive definite|negative", 
+              sem_tb$lav_message, ignore.case = TRUE)
+    n_sat <- sum(sem_tb$saturated, na.rm = TRUE)
+    if (n_sat) {
+      print(knitr::kable(
+        sem_tb[sem_tb$saturated, c("mode","antigen","arm","model","df","AIC")],
+        row.names = FALSE,
+        caption = paste0("Table M4b. Saturated fits (df = 0), EXCLUDED from the winner tally. ",
+          "These reproduce the observed covariance matrix exactly, so they cannot be preferred ",
+          "on fit: perfect CFI and zero RMSEA here mean the model forbids nothing, not that it ",
+          "is correct.")))
+    }
+    # ---- absolute fit, BEFORE any relative comparison ---------------------
+    # AIC ranks models against each other; it says nothing about whether the
+    # best of them describes the data. On the previous run M1 "won" 13 cells
+    # while its CFI never reached 0.95 and its RMSEA never fell below 0.20 --
+    # winning by elimination, because M2/M2b were saturated and M3 would not
+    # converge. Conventional thresholds (chi-square p >= 0.05, CFI >= 0.95,
+    # RMSEA <= 0.08) are applied first, and a cell in which nothing is
+    # admissible is reported as such rather than awarded to the least bad fit.
+    sem_tb$admissible <- !sem_tb$saturated & !is.na(sem_tb$df) & sem_tb$df > 0L &
+      is.finite(sem_tb$CFI) & is.finite(sem_tb$RMSEA) &
+      !sem_tb$improper &
+      sem_tb$CFI >= 0.95 & sem_tb$RMSEA <= 0.08
+    # NOTE on the two lines below: `summarise()` evaluates sequentially, so a
+    # later expression sees columns created earlier in the same call. The first
+    # version computed `admissible = sum(admissible)` and then
+    # `paste(model[admissible])`, at which point `admissible` was the scalar
+    # count, not the logical vector -- so it silently returned model[1] and
+    # reported "M1" as the admissible model in the one cell where M3 was
+    # actually the admissible one. The names are collected FIRST, from an
+    # explicitly distinct column, to make that impossible.
+    adm <- sem_tb %>%
+      dplyr::group_by(mode, antigen, arm) %>%
+      dplyr::summarise(models_fitted   = sum(!is.na(AIC)),
+                       over_identified = sum(!saturated & !is.na(df) & df > 0L),
+                       admissible_models = paste(model[which(admissible)],
+                                                 collapse = "/"),
+                       n_admissible = sum(admissible),
+                       .groups = "drop") %>%
+      dplyr::rename(admissible = n_admissible) %>%
+      dplyr::relocate(admissible, .before = admissible_models)
+    print(knitr::kable(adm, row.names = FALSE,
+      caption = paste0("Table M4c. Absolute fit per cell. `admissible` counts over-identified ",
+        "models meeting CFI >= 0.95 AND RMSEA <= 0.08. Cells with 0 admissible models mean none ",
+        "of the candidate structures describes that cell's covariance matrix -- which is a ",
+        "finding, not a tie to be broken by AIC.")))
+    if (sum(adm$admissible) == 0L)
+      cat("\n> **No cell has an admissible structure.** None of M1, M2, M2b or M3 reproduces the ",
+          "observed covariances to conventional standards. Report that directly: the pathway is ",
+          "not well described by any of these four forms, and the AIC ranking below is a ",
+          "comparison among inadequate models.\n\n", sep = "")
+
+    if (any(sem_tb$improper))
+      print(knitr::kable(
+        sem_tb[sem_tb$improper, c("mode","antigen","arm","model","df","AIC","lav_message")],
+        row.names = FALSE,
+        caption = paste0("Table M4d. IMPROPER solutions, excluded from the winner tally. ",
+          "lavaan's post-estimation check reports negative estimated variances or a ",
+          "non-positive-definite latent covariance matrix. These are inadmissible, not ",
+          "merely warned: they are reported so the exclusion is visible, since retaining ",
+          "warned fits is otherwise the correct behaviour.")))
+    best <- sem_tb %>% dplyr::filter(is.finite(AIC), !saturated, !improper, df > 0L) %>%
+      dplyr::group_by(mode, antigen, arm) %>%
+      dplyr::slice_min(AIC, n = 1, with_ties = FALSE) %>%
+      dplyr::ungroup() %>%
+      dplyr::select(mode, antigen, arm, subclass_block, best_model = model,
+                    df, AIC, BIC, CFI, RMSEA, admissible)
+    if (nrow(best)) {
+      print(knitr::kable(best, row.names = FALSE,
+        caption = paste0("Table M5. Lowest-AIC over-identified structure per cell. The ",
+          "`admissible` column is the one to read first: FALSE means this model is merely the ",
+          "least bad in that cell, not an adequate description of it.")))
+      tally <- best %>% dplyr::count(best_model, name = "cells_won")
+      print(knitr::kable(tally, row.names = FALSE,
+        caption = paste0("Table M6. How often each over-identified structure wins on AIC. ",
+          "Saturated fits are excluded (Table M4b), so a model absent from this table either ",
+          "never won or was never testable.")))
+      nonconv <- sem_tb %>% dplyr::filter(is.na(AIC)) %>%
+        dplyr::count(model, name = "cells_not_fitted")
+      if (nrow(nonconv))
+        print(knitr::kable(nonconv, row.names = FALSE,
+          caption = paste0("Table M6b. Cells where a model did not converge or could not be ",
+            "fitted. A structure that fails to converge in most cells is not thereby refuted, ",
+            "but neither can it be credited -- read its wins against this count. NOTE: an ",
+            "earlier version of this fragment discarded any fit that merely WARNED, so a ",
+            "previous count of 10 non-fitting M3 cells overstated the problem; warned fits are ",
+            "now retained and flagged in `lav_warned`.")))
+      if ("lav_warned" %in% names(sem_tb) && any(sem_tb$lav_warned, na.rm = TRUE))
+        print(knitr::kable(
+          unique(sem_tb[sem_tb$lav_warned & !is.na(sem_tb$lav_warned),
+                        c("mode","antigen","arm","model","lav_message")]),
+          row.names = FALSE,
+          caption = paste0("Table M6c. Fits retained despite a warning. Judge these rather ",
+            "than trusting them: a negative estimated variance or a boundary solution can ",
+            "make an otherwise acceptable fit meaningless.")))
+    }
+  }
+}
+```
+
+## 15.4 Reading the four tables together
+
+The informative patterns, in the order they should be checked:
+
+0. **Check df, then absolute fit, then AIC — in that order.** A model with
+   `df = 0` (Table M4b) is saturated and tells you nothing. A model that wins on
+   AIC but fails CFI/RMSEA (Table M4c) is only the least bad of a bad set. Both
+   traps have already fired in this analysis: the first M2 was saturated in all
+   18 cells and appeared to win 16, and M1 then "won" 13 cells with RMSEA above
+   0.20 throughout. Neither was evidence of anything.
+1. **M1 rejected, M2 consistent** — branch separation is right and the v24 chain
+   is wrong. The straightforward A6 answer.
+1b. **M2 rejected but M2b acceptable** — the branches are right, but ADCD and the
+   outcome share something beyond subclass: a common cause local to the
+   complement branch. Compare M2b against M3 to see whether that shared
+   determinant extends to the Fc receptors as well.
+2. **M1 and M2 both rejected, M3 consistent** — neither structure is a pathway;
+   FcγR3b, ADCD and the outcome are co-effects of a shared Fc-quality factor.
+   This is the most likely outcome given the glycan biology: galactosylation
+   raises both C1q binding and FcγRIII binding, so the correlation needs no
+   causal edge between them.
+3. **M3 also rejected** — the afucosylation-specific residual predicts a
+   complement endpoint. There is no mechanistic route for that (afucosylation
+   does not enhance C1q binding), so this indicates residual quantity
+   confounding or the standardisation artefact audited in Part 1 of the parent.
+   Check those before reaching for biology.
+4. **M4 rejected** — secreted-antigen (PT, FHA) features predict the bactericidal
+   outcome beyond surface-antigen features. Since PT and shed FHA do not localise
+   antibody to the bacterial surface, that association cannot be opsonic and is
+   most likely a marker of overall response magnitude.
+5. **Negative control fires** — an Fc feature predicts toxin neutralisation.
+   Then that feature is carrying antibody quantity, and its association with the
+   complement endpoint should be discounted by the same amount.
+
+A useful consistency check across A3 and A6: PRN was the one antigen whose
+maternal response did **not** converge with vaccination, and it is also the only
+defining antigen retained on the bacterial surface. If PRN behaves differently
+from PT and FHA in Tables M1 and M4 as well, that is the same antigen asymmetry
+appearing in the maternal and the infant analyses, from independent data.

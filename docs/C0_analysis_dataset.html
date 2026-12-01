@@ -1,0 +1,5055 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+<meta name="author" content="Scot Zens and Anja Saso" />
+
+<meta name="date" content="2026-09-24" />
+
+<title>C0 · Build the canonical analysis dataset (v2)</title>
+
+<script src="site_libs/header-attrs-2.31/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/readable.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/default.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">GaPs Mat→Infant Serology</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Overview</a>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Data &amp; Methods
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="C0_data_harmonisation.html">C0 · Data Harmonisation &amp; IgG Standardisation</a>
+    </li>
+  </ul>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Results
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="C1_arm_contrast.html">C1 · Arm Contrast (Results A)</a>
+    </li>
+    <li>
+      <a href="C2_antibody_chain.html">C2 · Antibody Chain (Results B)</a>
+    </li>
+    <li>
+      <a href="C3_responder_phenotype.html">C3 · Responder Phenotype (Results C)</a>
+    </li>
+    <li>
+      <a href="#">─── Forward Prediction (Results D–E) ───</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_PTNA.html">C4 · PTNA prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_SBA.html">C4 · SBA prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_WTIgG.html">C4 · WT IgG prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction.html">C4 · Interaction &amp; Deming</a>
+    </li>
+    <li>
+      <a href="C5_concurrent_models.html">C5 · Concurrent Models (Results F)</a>
+    </li>
+    <li>
+      <a href="C6_responder_in_model.html">C6 · Responder in Model (Results J)</a>
+    </li>
+    <li>
+      <a href="C7_effector_pathway.html">C7 · Effector Pathway (Results H)</a>
+    </li>
+    <li>
+      <a href="C8_subclass_balance.html">C8 · Subclass Balance (Results I)</a>
+    </li>
+    <li>
+      <a href="CK_block_ladder.html">CK · Block Ladder (Results K)</a>
+    </li>
+  </ul>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">C0 · Build the canonical analysis dataset
+(v2)</h1>
+<h3 class="subtitle"><p>Runs the slope-homogeneity test, builds the
+combined raw + standardised dataset with validation gates enabled,
+prints the manifest, and writes data/analysis_serology_v2.RData. Read
+Part 2 before running: it says what to do when a gate fails, which is
+the whole point of the gates.</p></h3>
+<h4 class="author">Scot Zens and Anja Saso</h4>
+<h4 class="date">2026-09-24</h4>
+
+</div>
+
+
+<pre class="r"><code>.load_resolver &lt;- function() {
+  for (rel in c(&quot;R/shared_utils.R&quot;, &quot;R/find_proj_file.R&quot;)) {
+    cand &lt;- c(rel, file.path(&quot;..&quot;, rel), file.path(&quot;analysis&quot;, rel))
+    if (requireNamespace(&quot;here&quot;, quietly = TRUE))
+      cand &lt;- c(here::here(rel), here::here(file.path(&quot;analysis&quot;, rel)), cand)
+    hit &lt;- cand[file.exists(cand)]
+    if (length(hit)) source(hit[1], local = FALSE)
+  }
+  if (exists(&quot;shared_utils&quot;, mode = &quot;function&quot;)) return(get(&quot;shared_utils&quot;))
+  if (exists(&quot;find_proj_file&quot;, mode = &quot;function&quot;)) return(get(&quot;find_proj_file&quot;))
+  stop(&quot;Cannot locate R/shared_utils.R or R/find_proj_file.R.&quot;, call. = FALSE)
+}
+pf &lt;- .load_resolver()
+
+source(pf(&quot;config/endpoints.R&quot;),               local = FALSE, encoding = &quot;UTF-8&quot;)
+for (h in c(&quot;R/C1_serology_helpers.R&quot;, &quot;R/serology_helpers.R&quot;)) {
+  p &lt;- tryCatch(pf(h), error = function(e) NULL)
+  if (!is.null(p) &amp;&amp; file.exists(p)) { source(p, local = FALSE, encoding = &quot;UTF-8&quot;); break }
+}</code></pre>
+<pre><code>## Warning: package &#39;tidyverse&#39; was built under R version 4.5.2</code></pre>
+<pre><code>## Warning: package &#39;ggplot2&#39; was built under R version 4.5.3</code></pre>
+<pre><code>## Warning: package &#39;tibble&#39; was built under R version 4.5.2</code></pre>
+<pre><code>## Warning: package &#39;readr&#39; was built under R version 4.5.2</code></pre>
+<pre><code>## Warning: package &#39;purrr&#39; was built under R version 4.5.3</code></pre>
+<pre><code>## Warning: package &#39;stringr&#39; was built under R version 4.5.2</code></pre>
+<pre><code>## Warning: package &#39;forcats&#39; was built under R version 4.5.2</code></pre>
+<pre><code>## Warning: package &#39;lubridate&#39; was built under R version 4.5.2</code></pre>
+<pre><code>## Warning: package &#39;broom&#39; was built under R version 4.5.2</code></pre>
+<pre><code>## Warning: package &#39;relaimpo&#39; was built under R version 4.5.3</code></pre>
+<pre><code>## Warning: package &#39;survey&#39; was built under R version 4.5.3</code></pre>
+<pre><code>## Warning: package &#39;mitools&#39; was built under R version 4.5.3</code></pre>
+<pre><code>## Warning: package &#39;knitr&#39; was built under R version 4.5.2</code></pre>
+<pre class="r"><code>source(pf(&quot;R/C0_standardise_v2.R&quot;),            local = FALSE, encoding = &quot;UTF-8&quot;)
+source(pf(&quot;R/C0_build_analysis_dataset.R&quot;),    local = FALSE, encoding = &quot;UTF-8&quot;)
+
+data_raw &lt;- load_serology_data(pf(params$data_file), object_name = params$data_object)</code></pre>
+<pre><code>## verify_predictor_casing(): 30/30 requested features present.  All present — casing OK.</code></pre>
+<pre class="r"><code>cat(sprintf(&quot;input: %d rows, %d features, visits %s\n&quot;,
+            nrow(data_raw), dplyr::n_distinct(data_raw$feature),
+            paste(sort(unique(as.character(data_raw$visit_name))), collapse = &quot;/&quot;)))</code></pre>
+<pre><code>## input: 127743 rows, 87 features, visits CordBlood/InfMon2/InfMon4/InfMon5/InfMon9/MatBirth/PregEarly</code></pre>
+<hr />
+<div id="part-0-is-the-censoring-flag-present" class="section level1">
+<h1>Part 0 — Is the censoring flag present?</h1>
+<p>Check this first. <code>scratch/diagnose_censoring.R</code> shows the
+normalisation stage computes an <code>oor_flag</code> with levels
+<code>ok</code>, <code>below_clamped</code>, <code>above_clamped</code>
+and <code>no_transfer</code>. That is the authoritative record of which
+observations were clamped to the infant standard’s calibration limits,
+and it distinguishes left from right censoring and both from a failed
+transfer — none of which can be recovered by inspecting values
+afterwards.</p>
+<p><strong>If <code>oor_flag</code> is present here, the non-detect
+question is answered and no substitution rule needs guessing.</strong>
+If it is absent, it exists upstream in <code>mat_baa_norm</code> but has
+not been propagated into <code>d_set.RData</code>, and propagating it is
+a plumbing change rather than an analytical decision.</p>
+<pre class="r"><code>has_flag &lt;- &quot;oor_flag&quot; %in% names(data_raw)
+if (has_flag) {
+  print(table(data_raw$oor_flag, useNA = &quot;ifany&quot;))
+  cat(&quot;\noor_flag IS present -- censoring will be taken from it.\n&quot;)
+} else {
+  cat(&quot;oor_flag is NOT present in&quot;, params$data_object, &quot;\n\n&quot;)
+  cat(&quot;Columns available:\n&quot;); print(names(data_raw))
+  cat(&quot;\nThe build will fall back to inferring the detection limit from the\n&quot;,
+      &quot;value distribution (spike-and-gap). That works, but it cannot separate\n&quot;,
+      &quot;left- from right-clamping or either from a failed transfer. Propagating\n&quot;,
+      &quot;oor_flag from mat_baa_norm into d_set.RData is the better fix and is\n&quot;,
+      &quot;worth doing before this dataset is used for anything final.\n&quot;, sep = &quot;&quot;)
+}</code></pre>
+<pre><code>## oor_flag is NOT present in ebaa_extra2 
+## 
+## Columns available:
+##  [1] &quot;subject_accession&quot; &quot;sample_type&quot;       &quot;assay&quot;            
+##  [4] &quot;visit_name&quot;        &quot;antigen&quot;           &quot;analyte&quot;          
+##  [7] &quot;feature&quot;           &quot;value_reported&quot;    &quot;log_assay_value&quot;  
+## [10] &quot;arm_name&quot;          &quot;maternal_arm&quot;      &quot;infant_arm&quot;       
+## 
+## The build will fall back to inferring the detection limit from the
+## value distribution (spike-and-gap). That works, but it cannot separate
+## left- from right-clamping or either from a failed transfer. Propagating
+## oor_flag from mat_baa_norm into d_set.RData is the better fix and is
+## worth doing before this dataset is used for anything final.</code></pre>
+<hr />
+</div>
+<div id="part-0b-the-rows-with-no-visit-label" class="section level1">
+<h1>Part 0b — The rows with no visit label</h1>
+<p>🧭 <em>A row that cannot be placed in time cannot enter either the
+between-visit or the within-visit analysis, so these should not exist.
+This names them before any decision is taken.</em></p>
+<pre class="r"><code>## WHICH visit code is unmapped?
+##
+## The NA labels are one row per subject per feature -- an entire visit, not
+## scattered corruption. VISIT_RECODE is a named lookup, and a lookup against a
+## name that is not in the map returns NA rather than passing the original
+## through. So an unmapped visit code silently becomes NA and the whole
+## timepoint disappears.
+##
+## The recode has already overwritten the code by the time data_raw exists, so
+## read it from the raw object directly.
+.rawfile &lt;- pf(params$data_file)
+.e &lt;- new.env(parent = emptyenv())
+.ok &lt;- isTRUE(tryCatch({ load(.rawfile, envir = .e); TRUE },
+                       error = function(e) FALSE))
+if (!.ok || !exists(params$data_object, envir = .e)) {
+  cat(&quot;*Could not load the raw object to inspect visit codes.*\n\n&quot;)
+} else {
+  .ro &lt;- as.data.frame(get(params$data_object, envir = .e))
+  .vcol &lt;- intersect(c(&quot;visit_name&quot;, &quot;visit&quot;, &quot;visit_code&quot;, &quot;timepoint&quot;),
+                     names(.ro))
+  if (!length(.vcol)) {
+    cat(&quot;*No visit column found in the raw object; columns are:*\n\n&quot;)
+    print(utils::head(names(.ro), 40))
+  } else {
+    vv &lt;- as.character(.ro[[.vcol[1]]])
+    tb &lt;- as.data.frame(table(visit_code = vv), stringsAsFactors = FALSE)
+    tb$in_VISIT_RECODE &lt;- tb$visit_code %in% names(VISIT_RECODE)
+    tb$maps_to &lt;- ifelse(tb$in_VISIT_RECODE,
+                         unname(VISIT_RECODE[tb$visit_code]), &quot;— UNMAPPED → NA&quot;)
+    print(knitr::kable(tb[order(tb$in_VISIT_RECODE, -tb$Freq), ],
+      row.names = FALSE,
+      caption = sprintf(paste0(&quot;Raw visit codes in `%s` (column `%s`) against &quot;,
+        &quot;VISIT_RECODE. Any code with `in_VISIT_RECODE = FALSE` becomes NA, and &quot;,
+        &quot;that whole timepoint is dropped from every analysis.&quot;),
+        params$data_object, .vcol[1])))
+    unmapped &lt;- tb$visit_code[!tb$in_VISIT_RECODE]
+    if (length(unmapped)) {
+      cat(sprintf(paste0(&quot;\n&gt; **Unmapped visit code(s): `%s`.** Add them to &quot;,
+        &quot;`VISIT_RECODE` in `config/endpoints.R` (and to `VISIT_ORDER` if they &quot;,
+        &quot;should appear in ordered output), or confirm they are deliberately &quot;,
+        &quot;excluded. Until then the timepoint is silently absent from every &quot;,
+        &quot;analysis rather than reported as missing.\n\n&quot;),
+        paste(unmapped, collapse = &quot;`, `&quot;)))
+      cat(paste0(&quot;&gt; This matters beyond tidiness. If the unmapped code is a &quot;,
+        &quot;maternal draw, the A3 response calculations are computed over an &quot;,
+        &quot;incomplete set of timepoints; if it is an infant draw, the &quot;,
+        &quot;concurrent-visit analyses are missing a visit they should have had &quot;,
+        &quot;the option to use.\n\n&quot;))
+    } else {
+      cat(&quot;\nEvery raw visit code is mapped. The NA labels arise elsewhere.\n\n&quot;)
+    }
+  }
+}</code></pre>
+<table>
+<caption>Raw visit codes in <code>ebaa_extra2</code> (column
+<code>visit_name</code>) against VISIT_RECODE. Any code with
+<code>in_VISIT_RECODE = FALSE</code> becomes NA, and that whole
+timepoint is dropped from every analysis.</caption>
+<thead>
+<tr class="header">
+<th align="left">visit_code</th>
+<th align="right">Freq</th>
+<th align="left">in_VISIT_RECODE</th>
+<th align="left">maps_to</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">M05</td>
+<td align="right">23040</td>
+<td align="left">TRUE</td>
+<td align="left">InfMon5</td>
+</tr>
+<tr class="even">
+<td align="left">M09</td>
+<td align="right">22403</td>
+<td align="left">TRUE</td>
+<td align="left">InfMon9</td>
+</tr>
+<tr class="odd">
+<td align="left">M02</td>
+<td align="right">21916</td>
+<td align="left">TRUE</td>
+<td align="left">InfMon2</td>
+</tr>
+<tr class="even">
+<td align="left">M04</td>
+<td align="right">12469</td>
+<td align="left">TRUE</td>
+<td align="left">InfMon4</td>
+</tr>
+<tr class="odd">
+<td align="left">P02</td>
+<td align="right">12384</td>
+<td align="left">TRUE</td>
+<td align="left">PregEarly</td>
+</tr>
+<tr class="even">
+<td align="left">P18</td>
+<td align="right">12316</td>
+<td align="left">TRUE</td>
+<td align="left">MatBirth+9</td>
+</tr>
+<tr class="odd">
+<td align="left">M00</td>
+<td align="right">11645</td>
+<td align="left">TRUE</td>
+<td align="left">CordBlood</td>
+</tr>
+<tr class="even">
+<td align="left">P09</td>
+<td align="right">11564</td>
+<td align="left">TRUE</td>
+<td align="left">MatBirth</td>
+</tr>
+<tr class="odd">
+<td align="left">P05</td>
+<td align="right">6</td>
+<td align="left">TRUE</td>
+<td align="left">MatMidPreg</td>
+</tr>
+</tbody>
+</table>
+<p>Every raw visit code is mapped. The NA labels arise elsewhere.</p>
+<pre class="r"><code>## Run on the SOURCE data, not on the built dataset: `ad` does not exist until
+## Part 3, and the question is where these rows come from upstream rather than
+## what the build did with them. `antigen` is derived here because the source
+## frame may not carry it.
+.src &lt;- as.data.frame(data_raw)
+if (!&quot;antigen&quot; %in% names(.src))
+  .src$antigen &lt;- sub(&quot;_.*$&quot;, &quot;&quot;, as.character(.src$feature))
+nv &lt;- ad_diagnose_na_visit(.src)
+if (nv$n == 0L) {
+  cat(&quot;No rows with a missing visit label.\n\n&quot;)
+} else {
+  cat(sprintf(paste0(&quot;**%d source rows (%.1f%% of the input) have no visit label**, &quot;,
+    &quot;across %d of %d features and %d of %d subjects. %d carry a finite assay &quot;,
+    &quot;value.\n\n&quot;), nv$n, 100 * nv$n / nrow(.src),
+    nv$n_features_affected, nv$n_features_total,
+    nv$n_subjects_affected, nv$n_subjects_total, nv$n_with_finite_value))
+  cat(&quot;Shape of the problem: **&quot;, nv$shape, &quot;**\n\n&quot;, sep = &quot;&quot;)
+  print(knitr::kable(utils::head(nv$by_feature, 25), row.names = FALSE,
+    col.names = c(&quot;feature&quot;, &quot;n_rows_with_NA_visit&quot;),
+    caption = &quot;Features carrying rows with no visit label, most affected first.&quot;))
+  if (nrow(nv$by_antigen))
+    print(knitr::kable(nv$by_antigen, row.names = FALSE,
+      col.names = c(&quot;antigen&quot;, &quot;n_rows_with_NA_visit&quot;),
+      caption = &quot;Same, by antigen.&quot;))
+  print(knitr::kable(utils::head(nv$by_subject, 15), row.names = FALSE,
+    col.names = c(&quot;subject_accession&quot;, &quot;n_rows_with_NA_visit&quot;),
+    caption = paste0(&quot;Subjects with the most NA-visit rows. Identifiers outside &quot;,
+      &quot;the study series would indicate control or standard wells carried &quot;,
+      &quot;through as samples.&quot;)))
+  cat(paste0(&quot;\n**Does this corrupt the standardisation?** No, but it needed &quot;,
+    &quot;checking. Both fitting branches exclude these rows from estimation (the &quot;,
+    &quot;linear model through `na.omit`, cgam through an explicit filter), so the &quot;,
+    &quot;adjustment coefficient is unbiased. Two leaks have now been closed: the &quot;,
+    &quot;weight pilot had no visit term and so was learning from these rows, and &quot;,
+    &quot;they were receiving an `adj_value` with no `resid_within` -- which would &quot;,
+    &quot;have let a between-visit delta silently include rows with no timepoint. &quot;,
+    &quot;They now carry neither.\n\n&quot;))
+  cat(paste0(&quot;**What to do.** Find them at source rather than dropping them &quot;,
+    &quot;here. The `shape` line above says where to look: a single feature block &quot;,
+    &quot;points at one assay or plate; a subject subset points at an unmapped &quot;,
+    &quot;visit label or non-study wells; spread across both points at a join or a &quot;,
+    &quot;missing visit column upstream.\n\n&quot;))
+}</code></pre>
+<p><strong>12322 source rows (9.6% of the input) have no visit
+label</strong>, across 47 of 87 features and 310 of 312 subjects. 12316
+carry a finite assay value.</p>
+<p>Shape of the problem: <strong>spread across features AND subjects –
+suspect a join or a missing visit column</strong></p>
+<table>
+<caption>Features carrying rows with no visit label, most affected
+first.</caption>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="right">n_rows_with_NA_visit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DT_IgG</td>
+<td align="right">310</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_IgG</td>
+<td align="right">310</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG</td>
+<td align="right">310</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG</td>
+<td align="right">310</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG</td>
+<td align="right">310</td>
+</tr>
+<tr class="even">
+<td align="left">TT_IgG</td>
+<td align="right">310</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_IgG1</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">DT_IgG4</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_IgG1</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_IgG4</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1_IgG1</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_IgG4</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2_IgG1</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2_IgG4</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3_IgG1</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3_IgG4</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_IgG1</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG4</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG1</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG4</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_IgG1</td>
+<td align="right">264</td>
+</tr>
+<tr class="even">
+<td align="left">TT_IgG4</td>
+<td align="right">264</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_ADCD</td>
+<td align="right">260</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_ADCD</td>
+<td align="right">260</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1_ADCD</td>
+<td align="right">260</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Same, by antigen.</caption>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="right">n_rows_with_NA_visit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DT</td>
+<td align="right">1592</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="right">1592</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM</td>
+<td align="right">310</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1</td>
+<td align="right">1264</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2</td>
+<td align="right">1264</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3</td>
+<td align="right">1264</td>
+</tr>
+<tr class="odd">
+<td align="left">PENTAMER</td>
+<td align="right">260</td>
+</tr>
+<tr class="even">
+<td align="left">PRN</td>
+<td align="right">1592</td>
+</tr>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="right">1592</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="right">1592</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Subjects with the most NA-visit rows. Identifiers outside the
+study series would indicate control or standard wells carried through as
+samples.</caption>
+<thead>
+<tr class="header">
+<th align="left">subject_accession</th>
+<th align="right">n_rows_with_NA_visit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">205</td>
+<td align="right">53</td>
+</tr>
+<tr class="even">
+<td align="left">1</td>
+<td align="right">47</td>
+</tr>
+<tr class="odd">
+<td align="left">10</td>
+<td align="right">47</td>
+</tr>
+<tr class="even">
+<td align="left">101</td>
+<td align="right">47</td>
+</tr>
+<tr class="odd">
+<td align="left">102</td>
+<td align="right">47</td>
+</tr>
+<tr class="even">
+<td align="left">103</td>
+<td align="right">47</td>
+</tr>
+<tr class="odd">
+<td align="left">105</td>
+<td align="right">47</td>
+</tr>
+<tr class="even">
+<td align="left">106</td>
+<td align="right">47</td>
+</tr>
+<tr class="odd">
+<td align="left">107</td>
+<td align="right">47</td>
+</tr>
+<tr class="even">
+<td align="left">108</td>
+<td align="right">47</td>
+</tr>
+<tr class="odd">
+<td align="left">109</td>
+<td align="right">47</td>
+</tr>
+<tr class="even">
+<td align="left">11</td>
+<td align="right">47</td>
+</tr>
+<tr class="odd">
+<td align="left">110</td>
+<td align="right">47</td>
+</tr>
+<tr class="even">
+<td align="left">111</td>
+<td align="right">47</td>
+</tr>
+<tr class="odd">
+<td align="left">112</td>
+<td align="right">47</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Does this corrupt the standardisation?</strong> No, but it
+needed checking. Both fitting branches exclude these rows from
+estimation (the linear model through <code>na.omit</code>, cgam through
+an explicit filter), so the adjustment coefficient is unbiased. Two
+leaks have now been closed: the weight pilot had no visit term and so
+was learning from these rows, and they were receiving an
+<code>adj_value</code> with no <code>resid_within</code> – which would
+have let a between-visit delta silently include rows with no timepoint.
+They now carry neither.</p>
+<p><strong>What to do.</strong> Find them at source rather than dropping
+them here. The <code>shape</code> line above says where to look: a
+single feature block points at one assay or plate; a subject subset
+points at an unmapped visit label or non-study wells; spread across both
+points at a join or a missing visit column upstream.</p>
+<hr />
+</div>
+<div
+id="part-1-slope-homogeneity-does-one-adjustment-coefficient-serve-every-visit"
+class="section level1">
+<h1>Part 1 — Slope homogeneity: does one adjustment coefficient serve
+every visit?</h1>
+<p>🧭 <em>This decides the specification. The common-slope design
+assumes the relationship between a feature and its matched total IgG has
+the same slope at every visit, with only the level shifting. If that
+fails for a feature, the adjusted value for that feature is not
+comparable across visits and the reference-standardised fallback is
+needed instead.</em></p>
+<pre class="r"><code>d &lt;- ad_attach_total_igg(as.data.frame(data_raw))
+d &lt;- if (has_flag) ad_censor_from_flag(d) else ad_flag_censored(d)
+
+feat_ok &lt;- d %&gt;%
+  dplyr::filter(is.finite(log_total_IgG_MFI), analyte != &quot;IgG&quot;) %&gt;%
+  dplyr::count(feature) %&gt;%
+  dplyr::filter(n &gt;= 40) %&gt;%
+  dplyr::pull(feature) %&gt;% as.character() %&gt;% sort()
+cat(sprintf(&quot;%d features testable (&gt;=40 rows with a matched total IgG)\n&quot;,
+            length(feat_ok)))</code></pre>
+<pre><code>## 74 features testable (&gt;=40 rows with a matched total IgG)</code></pre>
+<pre class="r"><code>hom &lt;- std_homogeneity(
+  d[, c(&quot;subject_accession&quot;, &quot;visit_name&quot;, &quot;feature&quot;,
+        &quot;log_assay_value&quot;, &quot;log_total_IgG_MFI&quot;, &quot;censored&quot;)],
+  features = feat_ok, censor_col = &quot;censored&quot;)
+
+if (!nrow(hom)) {
+  cat(&quot;No feature was testable. Check that more than one visit is present.\n&quot;)
+} else {
+  knitr::kable(utils::head(hom, 25), row.names = FALSE,
+    caption = paste0(&quot;Slope-homogeneity test per feature. A significant &quot;,
+      &quot;interaction (q &lt; 0.05) means the feature-to-total-IgG slope differs by &quot;,
+      &quot;visit, so no single adjustment coefficient is valid across visits for &quot;,
+      &quot;that feature. Sorted by raw p.&quot;))
+}</code></pre>
+<table>
+<caption>Slope-homogeneity test per feature. A significant interaction
+(q &lt; 0.05) means the feature-to-total-IgG slope differs by visit, so
+no single adjustment coefficient is valid across visits for that
+feature. Sorted by raw p.</caption>
+<colgroup>
+<col width="9%" />
+<col width="3%" />
+<col width="6%" />
+<col width="10%" />
+<col width="10%" />
+<col width="7%" />
+<col width="10%" />
+<col width="40%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="right">n</th>
+<th align="right">n_visits</th>
+<th align="right">common_slope</th>
+<th align="right">p_interaction</th>
+<th align="right">dR2</th>
+<th align="right">q_interaction</th>
+<th align="left">verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DT_ADCD</td>
+<td align="right">1969</td>
+<td align="right">8</td>
+<td align="right">0.3352267</td>
+<td align="right">0e+00</td>
+<td align="right">0.0674222</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_ADCD</td>
+<td align="right">1969</td>
+<td align="right">8</td>
+<td align="right">0.3161723</td>
+<td align="right">0e+00</td>
+<td align="right">0.0293792</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_IgG4</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.1773073</td>
+<td align="right">0e+00</td>
+<td align="right">0.1248582</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG3</td>
+<td align="right">1933</td>
+<td align="right">8</td>
+<td align="right">0.2248934</td>
+<td align="right">0e+00</td>
+<td align="right">0.0430235</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_FcgR3b</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.3936701</td>
+<td align="right">0e+00</td>
+<td align="right">0.1002053</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">DT_FcgR2a</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.5534891</td>
+<td align="right">0e+00</td>
+<td align="right">0.0462260</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG3</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.3381298</td>
+<td align="right">0e+00</td>
+<td align="right">0.0498896</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG1</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.5224527</td>
+<td align="right">0e+00</td>
+<td align="right">0.0117895</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_IgG1</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.6714307</td>
+<td align="right">0e+00</td>
+<td align="right">0.0145634</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG2</td>
+<td align="right">1920</td>
+<td align="right">8</td>
+<td align="right">0.2094939</td>
+<td align="right">0e+00</td>
+<td align="right">0.0315028</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_ADCD</td>
+<td align="right">1969</td>
+<td align="right">8</td>
+<td align="right">0.3908042</td>
+<td align="right">0e+00</td>
+<td align="right">0.0254442</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_IgG1</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.8196934</td>
+<td align="right">0e+00</td>
+<td align="right">0.0118807</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG1</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.6336916</td>
+<td align="right">0e+00</td>
+<td align="right">0.0121422</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">PT_ADNP</td>
+<td align="right">945</td>
+<td align="right">4</td>
+<td align="right">0.1156911</td>
+<td align="right">0e+00</td>
+<td align="right">0.0590658</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_FcgR3b</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.4425933</td>
+<td align="right">0e+00</td>
+<td align="right">0.0393934</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_FcgR3b</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.5391947</td>
+<td align="right">0e+00</td>
+<td align="right">0.0311383</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_ADNP</td>
+<td align="right">945</td>
+<td align="right">4</td>
+<td align="right">0.0378327</td>
+<td align="right">0e+00</td>
+<td align="right">0.0619018</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2_IgG3</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.5817462</td>
+<td align="right">0e+00</td>
+<td align="right">0.0467236</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_ADCD</td>
+<td align="right">963</td>
+<td align="right">4</td>
+<td align="right">0.3148891</td>
+<td align="right">0e+00</td>
+<td align="right">0.0310788</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">DT_FcgR3b</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.6917252</td>
+<td align="right">0e+00</td>
+<td align="right">0.0209281</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG4</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.1293926</td>
+<td align="right">0e+00</td>
+<td align="right">0.0222307</td>
+<td align="right">0e+00</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2_FcgR3b</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.9444859</td>
+<td align="right">0e+00</td>
+<td align="right">0.0150981</td>
+<td align="right">2e-07</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_FcgR2a</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.5370698</td>
+<td align="right">1e-07</td>
+<td align="right">0.0143353</td>
+<td align="right">2e-07</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3_IgG1</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.7794956</td>
+<td align="right">1e-07</td>
+<td align="right">0.0102039</td>
+<td align="right">2e-07</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1_ADCD</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.3349095</td>
+<td align="right">1e-07</td>
+<td align="right">0.0219546</td>
+<td align="right">3e-07</td>
+<td align="left">slopes differ by visit - common adjustment NOT
+valid</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>if (nrow(hom)) {
+  n_fail &lt;- sum(hom$q_interaction &lt; 0.05, na.rm = TRUE)
+  cat(sprintf(&quot;\n**%d of %d features reject slope homogeneity at BH q &lt; 0.05.**\n\n&quot;,
+              n_fail, nrow(hom)))
+  cat(&quot;How to read this:\n\n&quot;)
+  cat(&quot;- **0, or a small handful of features:** proceed with the common-slope\n&quot;,
+      &quot;  specification (`visit_term: true`). Name the exceptions in Methods and\n&quot;,
+      &quot;  treat their cross-visit comparisons with caution.\n&quot;, sep = &quot;&quot;)
+  cat(&quot;- **A substantial minority, but not the features the analyses depend on:**\n&quot;,
+      &quot;  proceed, and check whether any affected feature appears in A3&#39;s\n&quot;,
+      &quot;  response score (PT/FHA/PRN total IgG) or in A4&#39;s subclass sets. If not,\n&quot;,
+      &quot;  the risk is contained.\n&quot;, sep = &quot;&quot;)
+  cat(&quot;- **Most features, or any of the defining antigens:** stop. The common\n&quot;,
+      &quot;  adjustment is not valid and the reference-standardised fallback is\n&quot;,
+      &quot;  needed (STANDARDISATION_v2_strategy.md Part 5). Do not build with\n&quot;,
+      &quot;  `visit_term: true` and report cross-visit comparisons from it.\n&quot;, sep = &quot;&quot;)
+  if (n_fail &gt; 0) {
+    cat(&quot;\nFeatures rejecting homogeneity:\n\n&quot;)
+    print(knitr::kable(hom[which(hom$q_interaction &lt; 0.05),
+                           c(&quot;feature&quot;, &quot;n&quot;, &quot;n_visits&quot;, &quot;common_slope&quot;,
+                             &quot;p_interaction&quot;, &quot;q_interaction&quot;, &quot;dR2&quot;)],
+                       row.names = FALSE))
+  }
+}</code></pre>
+<p><strong>59 of 74 features reject slope homogeneity at BH q &lt;
+0.05.</strong></p>
+<p>How to read this:</p>
+<ul>
+<li><strong>0, or a small handful of features:</strong> proceed with the
+common-slope specification (<code>visit_term: true</code>). Name the
+exceptions in Methods and treat their cross-visit comparisons with
+caution.</li>
+<li><strong>A substantial minority, but not the features the analyses
+depend on:</strong> proceed, and check whether any affected feature
+appears in A3’s response score (PT/FHA/PRN total IgG) or in A4’s
+subclass sets. If not, the risk is contained.</li>
+<li><strong>Most features, or any of the defining antigens:</strong>
+stop. The common adjustment is not valid and the reference-standardised
+fallback is needed (STANDARDISATION_v2_strategy.md Part 5). Do not build
+with <code>visit_term: true</code> and report cross-visit comparisons
+from it.</li>
+</ul>
+<p>Features rejecting homogeneity:</p>
+<table style="width:100%;">
+<colgroup>
+<col width="15%" />
+<col width="6%" />
+<col width="11%" />
+<col width="16%" />
+<col width="18%" />
+<col width="18%" />
+<col width="12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="right">n</th>
+<th align="right">n_visits</th>
+<th align="right">common_slope</th>
+<th align="right">p_interaction</th>
+<th align="right">q_interaction</th>
+<th align="right">dR2</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DT_ADCD</td>
+<td align="right">1969</td>
+<td align="right">8</td>
+<td align="right">0.3352267</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0674222</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_ADCD</td>
+<td align="right">1969</td>
+<td align="right">8</td>
+<td align="right">0.3161723</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0293792</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_IgG4</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.1773073</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.1248582</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG3</td>
+<td align="right">1933</td>
+<td align="right">8</td>
+<td align="right">0.2248934</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0430235</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_FcgR3b</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.3936701</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.1002053</td>
+</tr>
+<tr class="even">
+<td align="left">DT_FcgR2a</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.5534891</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0462260</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG3</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.3381298</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0498896</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG1</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.5224527</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0117895</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_IgG1</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.6714307</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0145634</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG2</td>
+<td align="right">1920</td>
+<td align="right">8</td>
+<td align="right">0.2094939</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0315028</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_ADCD</td>
+<td align="right">1969</td>
+<td align="right">8</td>
+<td align="right">0.3908042</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0254442</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_IgG1</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.8196934</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0118807</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG1</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.6336916</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0121422</td>
+</tr>
+<tr class="even">
+<td align="left">PT_ADNP</td>
+<td align="right">945</td>
+<td align="right">4</td>
+<td align="right">0.1156911</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0590658</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_FcgR3b</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.4425933</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0393934</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_FcgR3b</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.5391947</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0311383</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_ADNP</td>
+<td align="right">945</td>
+<td align="right">4</td>
+<td align="right">0.0378327</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0619018</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2_IgG3</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.5817462</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0467236</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_ADCD</td>
+<td align="right">963</td>
+<td align="right">4</td>
+<td align="right">0.3148891</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0310788</td>
+</tr>
+<tr class="even">
+<td align="left">DT_FcgR3b</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.6917252</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0209281</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG4</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.1293926</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0222307</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2_FcgR3b</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.9444859</td>
+<td align="right">0.0000000</td>
+<td align="right">0.0000002</td>
+<td align="right">0.0150981</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_FcgR2a</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.5370698</td>
+<td align="right">0.0000001</td>
+<td align="right">0.0000002</td>
+<td align="right">0.0143353</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3_IgG1</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.7794956</td>
+<td align="right">0.0000001</td>
+<td align="right">0.0000002</td>
+<td align="right">0.0102039</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1_ADCD</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.3349095</td>
+<td align="right">0.0000001</td>
+<td align="right">0.0000003</td>
+<td align="right">0.0219546</td>
+</tr>
+<tr class="even">
+<td align="left">PT_FcgR3b</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.5854566</td>
+<td align="right">0.0000001</td>
+<td align="right">0.0000004</td>
+<td align="right">0.0138127</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_IgG2</td>
+<td align="right">1920</td>
+<td align="right">8</td>
+<td align="right">0.2394007</td>
+<td align="right">0.0000003</td>
+<td align="right">0.0000007</td>
+<td align="right">0.0239343</td>
+</tr>
+<tr class="even">
+<td align="left">DT_IgG3</td>
+<td align="right">1933</td>
+<td align="right">8</td>
+<td align="right">0.0988145</td>
+<td align="right">0.0000004</td>
+<td align="right">0.0000011</td>
+<td align="right">0.0039355</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_IgG1</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.5345495</td>
+<td align="right">0.0000012</td>
+<td align="right">0.0000029</td>
+<td align="right">0.0099569</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG3</td>
+<td align="right">1933</td>
+<td align="right">8</td>
+<td align="right">0.1299458</td>
+<td align="right">0.0000022</td>
+<td align="right">0.0000055</td>
+<td align="right">0.0148402</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_ADCD</td>
+<td align="right">1969</td>
+<td align="right">8</td>
+<td align="right">0.0746792</td>
+<td align="right">0.0000036</td>
+<td align="right">0.0000084</td>
+<td align="right">0.0184152</td>
+</tr>
+<tr class="even">
+<td align="left">TT_FcgR2a</td>
+<td align="right">964</td>
+<td align="right">4</td>
+<td align="right">0.4043124</td>
+<td align="right">0.0000036</td>
+<td align="right">0.0000084</td>
+<td align="right">0.0126313</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3_FcgR3b</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.8137433</td>
+<td align="right">0.0000080</td>
+<td align="right">0.0000180</td>
+<td align="right">0.0127389</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_FcgR3b</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.8831368</td>
+<td align="right">0.0000102</td>
+<td align="right">0.0000221</td>
+<td align="right">0.0107559</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG2</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.2304049</td>
+<td align="right">0.0000108</td>
+<td align="right">0.0000229</td>
+<td align="right">0.0120251</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_IgG3</td>
+<td align="right">1933</td>
+<td align="right">8</td>
+<td align="right">0.3245203</td>
+<td align="right">0.0000177</td>
+<td align="right">0.0000363</td>
+<td align="right">0.0111996</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_FcgR2a</td>
+<td align="right">964</td>
+<td align="right">4</td>
+<td align="right">0.5714254</td>
+<td align="right">0.0000374</td>
+<td align="right">0.0000748</td>
+<td align="right">0.0069161</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_ADCP</td>
+<td align="right">945</td>
+<td align="right">4</td>
+<td align="right">0.0288731</td>
+<td align="right">0.0000517</td>
+<td align="right">0.0001006</td>
+<td align="right">0.0219636</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_Bmem</td>
+<td align="right">190</td>
+<td align="right">3</td>
+<td align="right">0.1781027</td>
+<td align="right">0.0000612</td>
+<td align="right">0.0001161</td>
+<td align="right">0.0748538</td>
+</tr>
+<tr class="even">
+<td align="left">DT_IgG4</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.4710779</td>
+<td align="right">0.0000702</td>
+<td align="right">0.0001299</td>
+<td align="right">0.0135324</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_IgG4</td>
+<td align="right">1979</td>
+<td align="right">8</td>
+<td align="right">0.0316978</td>
+<td align="right">0.0000720</td>
+<td align="right">0.0001300</td>
+<td align="right">0.0142122</td>
+</tr>
+<tr class="even">
+<td align="left">PT_ADCP</td>
+<td align="right">945</td>
+<td align="right">4</td>
+<td align="right">0.2312144</td>
+<td align="right">0.0000868</td>
+<td align="right">0.0001530</td>
+<td align="right">0.0120712</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_Bmem</td>
+<td align="right">170</td>
+<td align="right">3</td>
+<td align="right">0.2343751</td>
+<td align="right">0.0001095</td>
+<td align="right">0.0001885</td>
+<td align="right">0.0773460</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_IgG1</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.9154280</td>
+<td align="right">0.0002202</td>
+<td align="right">0.0003703</td>
+<td align="right">0.0034669</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG1</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.6632418</td>
+<td align="right">0.0002452</td>
+<td align="right">0.0004031</td>
+<td align="right">0.0035239</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2_IgG2</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.2081940</td>
+<td align="right">0.0004346</td>
+<td align="right">0.0006992</td>
+<td align="right">0.0090296</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_IgG2</td>
+<td align="right">1920</td>
+<td align="right">8</td>
+<td align="right">0.3383900</td>
+<td align="right">0.0005076</td>
+<td align="right">0.0007993</td>
+<td align="right">0.0085583</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2_IgG1</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.9086928</td>
+<td align="right">0.0005326</td>
+<td align="right">0.0008211</td>
+<td align="right">0.0036829</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_FcgR3b</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.8084558</td>
+<td align="right">0.0010850</td>
+<td align="right">0.0016385</td>
+<td align="right">0.0081179</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG2</td>
+<td align="right">1920</td>
+<td align="right">8</td>
+<td align="right">0.1608254</td>
+<td align="right">0.0016199</td>
+<td align="right">0.0023974</td>
+<td align="right">0.0091246</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2_IgG4</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.3097993</td>
+<td align="right">0.0021478</td>
+<td align="right">0.0031164</td>
+<td align="right">0.0154192</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_ADCD</td>
+<td align="right">1969</td>
+<td align="right">8</td>
+<td align="right">0.4301217</td>
+<td align="right">0.0037186</td>
+<td align="right">0.0052918</td>
+<td align="right">0.0047953</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2_ADCD</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.3167523</td>
+<td align="right">0.0057049</td>
+<td align="right">0.0079654</td>
+<td align="right">0.0085856</td>
+</tr>
+<tr class="even">
+<td align="left">FIM_IgG4</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="right">0.0689982</td>
+<td align="right">0.0128584</td>
+<td align="right">0.0176208</td>
+<td align="right">0.0104902</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_ADNP</td>
+<td align="right">945</td>
+<td align="right">4</td>
+<td align="right">0.1215341</td>
+<td align="right">0.0145067</td>
+<td align="right">0.0195181</td>
+<td align="right">0.0101699</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_FcgR2a</td>
+<td align="right">964</td>
+<td align="right">4</td>
+<td align="right">0.5895932</td>
+<td align="right">0.0182160</td>
+<td align="right">0.0236893</td>
+<td align="right">0.0026139</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_ADCP</td>
+<td align="right">945</td>
+<td align="right">4</td>
+<td align="right">0.2333831</td>
+<td align="right">0.0182471</td>
+<td align="right">0.0236893</td>
+<td align="right">0.0059768</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3_FcgR2a</td>
+<td align="right">853</td>
+<td align="right">4</td>
+<td align="right">0.7009271</td>
+<td align="right">0.0197172</td>
+<td align="right">0.0251564</td>
+<td align="right">0.0041825</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_FcgR2a</td>
+<td align="right">964</td>
+<td align="right">4</td>
+<td align="right">0.6530045</td>
+<td align="right">0.0361563</td>
+<td align="right">0.0453485</td>
+<td align="right">0.0023673</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>cat(&quot;\n&gt; `homogeneity_only = TRUE`: stopping here. Review Part 1 before building.\n\n&quot;)
+knitr::knit_exit()</code></pre>
+<hr />
+</div>
+<div id="part-2-what-to-do-when-a-gate-fails" class="section level1">
+<h1>Part 2 — What to do when a gate fails</h1>
+<p>Read this before running Part 3. The gates exist because every defect
+in this revision was invalid data existing quietly, so each gate
+corresponds to a failure that actually happened.</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Gate</th>
+<th>If it fails</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>visit labels canonical</strong></td>
+<td>A visit label is outside <code>VISIT_ORDER</code></td>
+<td>A new visit has entered the data, or <code>VISIT_RECODE</code> is
+incomplete. Fix the config, not the dataset</td>
+</tr>
+<tr class="even">
+<td><strong>no pre-recode visit labels</strong></td>
+<td><code>M02</code>/<code>M05</code>/<code>M09</code> survived</td>
+<td><code>load_serology_data()</code> did not recode. Do
+<strong>not</strong> patch here — the recode belongs upstream or every
+consumer inherits the problem again</td>
+</tr>
+<tr class="odd">
+<td><strong>censored flag present, no NA</strong></td>
+<td>Missing or <code>NA</code></td>
+<td>Part 0 showed no <code>oor_flag</code> and the inference also
+failed. Supply detection limits explicitly rather than building without
+them</td>
+</tr>
+<tr class="even">
+<td><strong>censoring sub-flags present</strong></td>
+<td><code>censored_above</code> / <code>no_transfer</code> absent</td>
+<td>Only reachable if the builder was modified. Restore them: folding
+right-censoring into the left flag is the kind of silent conflation this
+design exists to prevent</td>
+</tr>
+<tr class="odd">
+<td><strong>resid_within populated &gt;50%</strong></td>
+<td>Sparse or empty</td>
+<td>The standardisation produced little. Check
+<code>manifest$pass1</code> for how many features returned
+<code>selmodel = 7</code>, and <code>manifest$std_stats</code> for fits
+that failed</td>
+</tr>
+<tr class="even">
+<td><strong>var(resid_within│visit) ≤ 1.05 ×
+var(raw│visit)</strong></td>
+<td>Any feature exceeds it</td>
+<td><strong>The important one.</strong> This is the <code>PT_IgG3</code>
+anomaly. Under the common within-visit slope it should be impossible. If
+it fails, the Part 1 diagnosis in the strategy document is incomplete —
+investigate before proceeding, do not raise the threshold</td>
+</tr>
+<tr class="odd">
+<td><strong>family recorded for standardised rows</strong></td>
+<td>Any missing</td>
+<td>A feature was standardised without its family recorded. Bug in
+<code>std_standardise()</code>; do not work around</td>
+</tr>
+<tr class="even">
+<td><strong>one family per antigen</strong></td>
+<td>An antigen has two families</td>
+<td>The promotion rule did not apply. Check
+<code>manifest$family_map</code>; a split family is what makes
+within-antigen comparisons non-comparable</td>
+</tr>
+</tbody>
+</table>
+<p><strong>On <code>strict</code>.</strong> Leave it <code>TRUE</code>.
+<code>strict = FALSE</code> exists to <em>diagnose</em> a failing gate
+by letting the object be returned for inspection, never to produce an
+analysis input. If you build with <code>strict = FALSE</code>, do not
+save the result.</p>
+<p><strong>On <code>write_output</code>.</strong> Default
+<code>FALSE</code>. Run once to see the gates, then set
+<code>TRUE</code>. The two-step is deliberate: it makes writing an
+explicit act rather than a side effect of knitting.</p>
+<hr />
+</div>
+<div id="part-3-build" class="section level1">
+<h1>Part 3 — Build</h1>
+<pre class="r"><code>## Build NON-strict first so the gate table is always visible, then apply the
+## strict decision ourselves. A build that aborts before printing its own
+## diagnostics is not much use, and that is what happened on the first run.
+ad &lt;- ad_build(data_raw,
+               visit_term    = isTRUE(params$visit_term),
+               strict        = FALSE,
+               drop_na_visit = isTRUE(params$drop_na_visit),
+               verbose       = TRUE)</code></pre>
+<pre><code>## [ad] input: 127743 rows, 87 features</code></pre>
+<pre><code>## [ad] dropped 12322 row(s) with no visit label (unmapped maternal 15-month draw); 115421 rows remain</code></pre>
+<pre><code>## [ad] oor_flag NOT present -- censoring INFERRED from the value distribution. Propagating oor_flag from the normalisation stage would remove this inference.</code></pre>
+<pre><code>## [ad] censoring: 4 feature(s) with a detection limit; 488 observations flagged</code></pre>
+<pre><code>## [ad] standardising 74 features</code></pre>
+<pre><code>## [std] pass 1: family preference over 74 features</code></pre>
+<pre><code>## [std] antigen families: DT=linear FHA=linear FIM=linear IPV1=linear IPV2=linear IPV3=linear PRN=linear PT=linear TT=linear</code></pre>
+<pre><code>## [std] * = promoted to cgam because at least one feature preferred it</code></pre>
+<pre><code>## [std] pass 2: refitting within antigen family</code></pre>
+<pre><code>## [ad] PASS visit labels canonical</code></pre>
+<pre><code>## [ad] PASS no pre-recode visit labels</code></pre>
+<pre><code>## [ad] PASS censored flag present, no NA</code></pre>
+<pre><code>## [ad] PASS resid_within populated (&gt;50% of STANDARDISABLE rows) -- 99.9% of 84898 standardisable rows (73.5% of all 115421)</code></pre>
+<pre><code>## [ad] PASS var(resid_within|visit) &lt;= var(raw|visit)</code></pre>
+<pre><code>## [ad] PASS family recorded for standardised rows -- 84793 of 84793</code></pre>
+<pre><code>## [ad] PASS one family per antigen</code></pre>
+<pre><code>## [ad] PASS censoring sub-flags present</code></pre>
+<pre><code>## [ad] PASS no missing visit labels</code></pre>
+<pre><code>## [ad] PASS unadjusted (no-trend) share below 50% -- 24.4% of standardised rows received NO total-IgG adjustment</code></pre>
+<pre class="r"><code>cat(sprintf(&quot;\nbuilt: %d rows x %d columns\n&quot;, nrow(ad), ncol(ad)))</code></pre>
+<pre><code>## 
+## built: 115421 rows x 33 columns</code></pre>
+<pre class="r"><code>VAL &lt;- attr(ad, &quot;manifest&quot;)$validation
+GATES_PASS &lt;- all(VAL$pass)</code></pre>
+<pre class="r"><code>print(knitr::kable(VAL, row.names = FALSE,
+  caption = &quot;Validation gates.&quot;))</code></pre>
+<table>
+<caption>Validation gates.</caption>
+<colgroup>
+<col width="44%" />
+<col width="4%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">check</th>
+<th align="left">pass</th>
+<th align="left">detail</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">visit labels canonical</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">no pre-recode visit labels</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left">censored flag present, no NA</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">resid_within populated (&gt;50% of STANDARDISABLE
+rows)</td>
+<td align="left">TRUE</td>
+<td align="left">99.9% of 84898 standardisable rows (73.5% of all
+115421)</td>
+</tr>
+<tr class="odd">
+<td align="left">var(resid_within|visit) &lt;= var(raw|visit)</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">family recorded for standardised rows</td>
+<td align="left">TRUE</td>
+<td align="left">84793 of 84793</td>
+</tr>
+<tr class="odd">
+<td align="left">one family per antigen</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">censoring sub-flags present</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left">no missing visit labels</td>
+<td align="left">TRUE</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left">unadjusted (no-trend) share below 50%</td>
+<td align="left">TRUE</td>
+<td align="left">24.4% of standardised rows received NO total-IgG
+adjustment</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>if (!GATES_PASS) {
+  cat(&quot;\n&gt; **&quot;, sum(!VAL$pass), &quot; gate(s) failed.** The diagnostics below run &quot;,
+      &quot;anyway so the cause is visible. Nothing is written while any gate fails &quot;,
+      &quot;(Part 4), so this is safe to inspect.\n\n&quot;, sep = &quot;&quot;)
+}</code></pre>
+<pre class="r"><code>## The variance gate is the one that carries a real finding. If it fails, show
+## every offending cell rather than the first six.
+vd &lt;- ad_diagnose_variance(ad)
+if (nrow(vd)) {
+  print(knitr::kable(vd, row.names = FALSE,
+    caption = paste0(&quot;Cells where var(resid_within | visit) exceeds var(raw | visit). &quot;,
+      &quot;Under a common WITHIN-visit slope this should be empty. `family` and &quot;,
+      &quot;`selmodel` are shown because a cgam fit with few knots, or a feature &quot;,
+      &quot;whose selector returned no-trend, are the two benign explanations; &quot;,
+      &quot;anything else means the within-visit specification is not doing what it &quot;,
+      &quot;should. `ratio_weighted` is the ratio in the WEIGHTED norm, which is the &quot;,
+      &quot;one that must not exceed 1 for a weighted fit -- models 2, 3, 5 and 6 &quot;,
+      &quot;can show a modest unweighted excess legitimately.&quot;)))
+  cat(sprintf(&quot;\n%d offending cell(s) across %d feature(s) and %d visit(s).\n\n&quot;,
+              nrow(vd), dplyr::n_distinct(vd$feature),
+              dplyr::n_distinct(vd$visit_name)))
+  cat(&quot;Check in this order:\n\n&quot;)
+  cat(&quot;1. **Is `selmodel` 7 (no trend) for the offending features?** Then the\n&quot;,
+      &quot;   fit is effectively a mean, the adjustment is near-null, and the ratio\n&quot;,
+      &quot;   should be ~1 rather than &gt;1 -- so a large ratio here is still wrong.\n&quot;, sep = &quot;&quot;)
+  cat(&quot;2. **Is `family` cgam with selmodel 7?** That combination was a bug in\n&quot;,
+      &quot;   the first version -- a monotone smooth applied where the selector\n&quot;,
+      &quot;   found no trend. It is now handled by the mean-only reference, so it\n&quot;,
+      &quot;   should not appear. If it does, the fix did not take.\n&quot;, sep = &quot;&quot;)
+  cat(&quot;3. **Did the visit term actually enter?** Check `manifest$visit_term`\n&quot;,
+      &quot;   and, in `manifest$std_stats`, whether `backfit` is TRUE -- a failed\n&quot;,
+      &quot;   cgam factor fit falling back to backfitting that did not converge\n&quot;,
+      &quot;   would leave a pooled-like coefficient in place.\n&quot;, sep = &quot;&quot;)
+  cat(&quot;4. **Is the offending feature heavily censored?** With few uncensored\n&quot;,
+      &quot;   rows the slope is estimated on little data and can be far from the\n&quot;,
+      &quot;   within-visit optimum.\n\n&quot;, sep = &quot;&quot;)
+} else {
+  cat(&quot;No cell exceeds the variance tolerance. The `PT_IgG3` class of anomaly &quot;,
+      &quot;is resolved under this specification.\n\n&quot;, sep = &quot;&quot;)
+}</code></pre>
+<p>No cell exceeds the variance tolerance. The <code>PT_IgG3</code>
+class of anomaly is resolved under this specification.</p>
+<pre class="r"><code>## DEFINITIVE per-feature fit status, straight from manifest$std_stats.
+## Added because the derived flags disagreed: `cgam_failed` was TRUE for ~64
+## features while `fit_failures` was empty, and no code path sets one without
+## the other. Rather than infer which flag is wrong, report the primary record.
+ss &lt;- attr(ad, &quot;manifest&quot;)$std_stats
+if (is.data.frame(ss) &amp;&amp; nrow(ss)) {
+  st &lt;- ss %&gt;%
+    dplyr::group_by(feature) %&gt;%
+    dplyr::summarise(
+      models = paste(sort(unique(modeln)), collapse = &quot;,&quot;),
+      any_linear = any(modeln %in% 1:3),
+      any_cgam   = any(modeln %in% 4:6),
+      has_mean_only = any(modeln == 7L),
+      model_used = if (&quot;model_used&quot; %in% names(ss)) model_used[1] else NA,
+      family_assigned = if (&quot;family_assigned&quot; %in% names(ss)) family_assigned[1] else NA,
+      .groups = &quot;drop&quot;)
+  print(knitr::kable(as.data.frame(table(
+      linear = st$any_linear, cgam = st$any_cgam)), row.names = FALSE,
+    caption = paste0(&quot;How many features had each family successfully fitted. &quot;,
+      &quot;`cgam = FALSE` here is the only thing that justifies a cgam_failed flag; &quot;,
+      &quot;if this row is empty while cgam_failed is widespread, the FLAG is wrong, &quot;,
+      &quot;not the fits.&quot;)))
+  nocgam &lt;- st[!st$any_cgam, ]
+  if (nrow(nocgam))
+    print(knitr::kable(utils::head(nocgam, 30), row.names = FALSE,
+      caption = &quot;Features with NO cgam model fitted (the primary record).&quot;))
+  else
+    cat(&quot;\n**Every feature has at least one cgam model fitted.** Any widespread &quot;,
+        &quot;`cgam_failed` flag below is therefore a reporting fault in how the flag &quot;,
+        &quot;is derived, not a fitting problem.\n\n&quot;, sep = &quot;&quot;)
+  ## and the mirror image, for completeness
+  nolin &lt;- st[!st$any_linear, ]
+  if (nrow(nolin))
+    print(knitr::kable(utils::head(nolin, 20), row.names = FALSE,
+      caption = &quot;Features with NO linear model fitted.&quot;))
+}</code></pre>
+<table>
+<caption>How many features had each family successfully fitted.
+<code>cgam = FALSE</code> here is the only thing that justifies a
+cgam_failed flag; if this row is empty while cgam_failed is widespread,
+the FLAG is wrong, not the fits.</caption>
+<thead>
+<tr class="header">
+<th align="left">linear</th>
+<th align="left">cgam</th>
+<th align="right">Freq</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="right">74</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Features with NO cgam model fitted (the primary
+record).</caption>
+<colgroup>
+<col width="14%" />
+<col width="9%" />
+<col width="13%" />
+<col width="11%" />
+<col width="17%" />
+<col width="13%" />
+<col width="19%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="left">models</th>
+<th align="left">any_linear</th>
+<th align="left">any_cgam</th>
+<th align="left">has_mean_only</th>
+<th align="right">model_used</th>
+<th align="left">family_assigned</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DT_ADCD</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">7</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">DT_ADCP</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">1</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_ADNP</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">7</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">DT_FcgR2a</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">1</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_FcgR3b</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">DT_IgG1</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_IgG2</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">DT_IgG3</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">7</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_IgG4</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">7</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_ADCD</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">2</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_Bmem</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">7</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_FcgR2a</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">2</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_FcgR3b</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_IgG1</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_IgG2</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">7</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_IgG3</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_IgG4</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">7</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">FIM_ADCD</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">7</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_FcgR2a</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">2</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">FIM_FcgR3b</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG1</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">FIM_IgG2</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG3</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">7</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">FIM_IgG4</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">2</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1_ADCD</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_FcgR2a</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1_FcgR3b</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">2</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_IgG1</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1_IgG2</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_IgG3</td>
+<td align="left">1,2,3,7</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="right">3</td>
+<td align="left">linear</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>## The actual cgam error messages. The retry ladder rescued nothing, so the
+## failures are not knot placement -- read what cgam reports rather than
+## hypothesising further.
+ff &lt;- attr(ad, &quot;manifest&quot;)$fit_failures
+if (is.data.frame(ff) &amp;&amp; nrow(ff)) {
+  print(knitr::kable(unique(ff[, c(&quot;feature&quot;, &quot;family&quot;, &quot;n_fit&quot;,
+                                   &quot;n_distinct_x&quot;, &quot;n_visits&quot;, &quot;message&quot;)]),
+    row.names = FALSE,
+    caption = paste0(&quot;Why each cgam fit failed, as reported by cgam. `n_fit`, &quot;,
+      &quot;`n_distinct_x` and `n_visits` are included because the failing set is &quot;,
+      &quot;exactly the all-visit features (subclasses and ADCD) and not the &quot;,
+      &quot;infant-only ones (FcgR, ADCP, ADNP), so sample size or the spread of the &quot;,
+      &quot;predictor across visits is the leading suspect.&quot;)))
+  msg &lt;- unique(sub(&quot;^rung [0-9]+[^:]*: &quot;, &quot;&quot;, unlist(strsplit(ff$message, &quot; \\| &quot;))))
+  cat(&quot;\nDistinct messages:\n\n&quot;)
+  for (m in utils::head(msg, 10)) cat(&quot;- &quot;, m, &quot;\n&quot;, sep = &quot;&quot;)
+  cat(&quot;\n&quot;)
+} else cat(&quot;No cgam fit failures recorded.\n\n&quot;)</code></pre>
+<table>
+<caption>Why each cgam fit failed, as reported by cgam.
+<code>n_fit</code>, <code>n_distinct_x</code> and <code>n_visits</code>
+are included because the failing set is exactly the all-visit features
+(subclasses and ADCD) and not the infant-only ones (FcgR, ADCP, ADNP),
+so sample size or the spread of the predictor across visits is the
+leading suspect.</caption>
+<colgroup>
+<col width="13%" />
+<col width="8%" />
+<col width="6%" />
+<col width="15%" />
+<col width="10%" />
+<col width="45%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="left">family</th>
+<th align="right">n_fit</th>
+<th align="right">n_distinct_x</th>
+<th align="right">n_visits</th>
+<th align="left">message</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DT_ADCD</td>
+<td align="left">cgam</td>
+<td align="right">1709</td>
+<td align="right">1709</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">DT_ADCP</td>
+<td align="left">cgam</td>
+<td align="right">945</td>
+<td align="right">945</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_ADNP</td>
+<td align="left">cgam</td>
+<td align="right">944</td>
+<td align="right">944</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">DT_FcgR2a</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_FcgR3b</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">DT_IgG1</td>
+<td align="left">cgam</td>
+<td align="right">1716</td>
+<td align="right">1716</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_IgG2</td>
+<td align="left">cgam</td>
+<td align="right">1675</td>
+<td align="right">1675</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">DT_IgG3</td>
+<td align="left">cgam</td>
+<td align="right">1686</td>
+<td align="right">1686</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">DT_IgG4</td>
+<td align="left">cgam</td>
+<td align="right">1716</td>
+<td align="right">1716</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_ADCD</td>
+<td align="left">cgam</td>
+<td align="right">1709</td>
+<td align="right">1709</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_Bmem</td>
+<td align="left">cgam</td>
+<td align="right">190</td>
+<td align="right">190</td>
+<td align="right">3</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_FcgR2a</td>
+<td align="left">cgam</td>
+<td align="right">964</td>
+<td align="right">964</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_FcgR3b</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_IgG1</td>
+<td align="left">cgam</td>
+<td align="right">1716</td>
+<td align="right">1716</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_IgG2</td>
+<td align="left">cgam</td>
+<td align="right">1675</td>
+<td align="right">1675</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_IgG3</td>
+<td align="left">cgam</td>
+<td align="right">1686</td>
+<td align="right">1686</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_IgG4</td>
+<td align="left">cgam</td>
+<td align="right">1716</td>
+<td align="right">1716</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">FIM_ADCD</td>
+<td align="left">cgam</td>
+<td align="right">963</td>
+<td align="right">844</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_FcgR2a</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">846</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">FIM_FcgR3b</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">846</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG1</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">846</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">FIM_IgG2</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">846</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG3</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">846</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">FIM_IgG4</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">846</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1_ADCD</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">736</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_FcgR2a</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">736</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1_FcgR3b</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">736</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_IgG1</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">736</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1_IgG2</td>
+<td align="left">cgam</td>
+<td align="right">560</td>
+<td align="right">510</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_IgG3</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">736</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1_IgG4</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">736</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2_ADCD</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">720</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2_FcgR2a</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">720</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2_FcgR3b</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">720</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2_IgG1</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">720</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2_IgG2</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">720</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2_IgG3</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">720</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2_IgG4</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">720</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3_ADCD</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">753</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3_FcgR2a</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">753</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3_FcgR3b</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">753</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3_IgG1</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">753</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3_IgG2</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">753</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3_IgG3</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">753</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3_IgG4</td>
+<td align="left">cgam</td>
+<td align="right">853</td>
+<td align="right">753</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_ADCD</td>
+<td align="left">cgam</td>
+<td align="right">1709</td>
+<td align="right">1703</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_ADCP</td>
+<td align="left">cgam</td>
+<td align="right">945</td>
+<td align="right">942</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_ADNP</td>
+<td align="left">cgam</td>
+<td align="right">945</td>
+<td align="right">942</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_FcgR2a</td>
+<td align="left">cgam</td>
+<td align="right">964</td>
+<td align="right">961</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_FcgR3b</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">962</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_IgG1</td>
+<td align="left">cgam</td>
+<td align="right">1716</td>
+<td align="right">1710</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG2</td>
+<td align="left">cgam</td>
+<td align="right">1675</td>
+<td align="right">1669</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_IgG3</td>
+<td align="left">cgam</td>
+<td align="right">1686</td>
+<td align="right">1680</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">PRN_IgG4</td>
+<td align="left">cgam</td>
+<td align="right">1716</td>
+<td align="right">1710</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_ADCD</td>
+<td align="left">cgam</td>
+<td align="right">1709</td>
+<td align="right">1701</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">PT_ADCP</td>
+<td align="left">cgam</td>
+<td align="right">945</td>
+<td align="right">940</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_ADNP</td>
+<td align="left">cgam</td>
+<td align="right">945</td>
+<td align="right">940</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">PT_Bmem</td>
+<td align="left">cgam</td>
+<td align="right">170</td>
+<td align="right">170</td>
+<td align="right">3</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_FcgR2a</td>
+<td align="left">cgam</td>
+<td align="right">964</td>
+<td align="right">959</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">PT_FcgR3b</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">960</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG1</td>
+<td align="left">cgam</td>
+<td align="right">1716</td>
+<td align="right">1708</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG2</td>
+<td align="left">cgam</td>
+<td align="right">1675</td>
+<td align="right">1667</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG3</td>
+<td align="left">cgam</td>
+<td align="right">1686</td>
+<td align="right">1678</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG4</td>
+<td align="left">cgam</td>
+<td align="right">1716</td>
+<td align="right">1708</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_ADCD</td>
+<td align="left">cgam</td>
+<td align="right">1709</td>
+<td align="right">1705</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">TT_ADCP</td>
+<td align="left">cgam</td>
+<td align="right">945</td>
+<td align="right">945</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_ADNP</td>
+<td align="left">cgam</td>
+<td align="right">945</td>
+<td align="right">945</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">TT_Bmem</td>
+<td align="left">cgam</td>
+<td align="right">234</td>
+<td align="right">234</td>
+<td align="right">3</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_FcgR2a</td>
+<td align="left">cgam</td>
+<td align="right">964</td>
+<td align="right">964</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">TT_FcgR3b</td>
+<td align="left">cgam</td>
+<td align="right">965</td>
+<td align="right">965</td>
+<td align="right">4</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_IgG1</td>
+<td align="left">cgam</td>
+<td align="right">1716</td>
+<td align="right">1712</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">TT_IgG2</td>
+<td align="left">cgam</td>
+<td align="right">1675</td>
+<td align="right">1672</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_IgG3</td>
+<td align="left">cgam</td>
+<td align="right">1686</td>
+<td align="right">1683</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+<tr class="even">
+<td align="left">TT_IgG4</td>
+<td align="left">cgam</td>
+<td align="right">1716</td>
+<td align="right">1712</td>
+<td align="right">7</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+</tr>
+</tbody>
+</table>
+<p>Distinct messages:</p>
+<ul>
+<li>non-conformable arrays</li>
+</ul>
+<pre class="r"><code>if (is.data.frame(ff) &amp;&amp; nrow(ff)) {
+  ## Exit-route tally. Every model that did not produce a fit now appears here
+  ## with a reason, so &quot;cgam absent but nothing logged&quot; cannot recur.
+  print(knitr::kable(as.data.frame(table(family = ff$family,
+                                         reason = substr(ff$message, 1, 60))),
+    row.names = FALSE,
+    caption = paste0(&quot;Exit routes for models that produced no fit, by family. &quot;,
+      &quot;The counts here plus the successful fits must account for every &quot;,
+      &quot;family x weighting x feature combination -- if they do not, a path is &quot;,
+      &quot;still escaping unlogged.&quot;)))
+}</code></pre>
+<table>
+<caption>Exit routes for models that produced no fit, by family. The
+counts here plus the successful fits must account for every family x
+weighting x feature combination – if they do not, a path is still
+escaping unlogged.</caption>
+<thead>
+<tr class="header">
+<th align="left">family</th>
+<th align="left">reason</th>
+<th align="right">Freq</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">cgam</td>
+<td align="left">rung 1 (error): non-conformable arrays</td>
+<td align="right">222</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>## Features whose cgam fit failed, and features adjusted on a form other than
+## their antigen&#39;s assigned family. Both were previously invisible: a cgam
+## failure was recorded as a linear preference, and the feature then received
+## no adjustment at all.
+if (&quot;cgam_failed&quot; %in% names(ad)) {
+  cf &lt;- unique(ad[is.finite(ad$resid_within),
+                  c(&quot;antigen&quot;, &quot;feature&quot;, &quot;family&quot;, &quot;family_used&quot;,
+                    &quot;family_mismatch&quot;, &quot;cgam_failed&quot;, &quot;adjusted&quot;)])
+  fails &lt;- cf[cf$cgam_failed, , drop = FALSE]
+  if (nrow(fails)) {
+    print(knitr::kable(fails, row.names = FALSE,
+      caption = paste0(&quot;Features whose cgam fit did not converge. `family_used` &quot;,
+        &quot;shows what was fitted instead. These are worth investigating at source: &quot;,
+        &quot;a monotone smooth failing on a feature that fits linearly usually means &quot;,
+        &quot;too few distinct predictor values, or knots placed outside the data.&quot;)))
+    print(knitr::kable(as.data.frame(table(fails$antigen)), row.names = FALSE,
+      col.names = c(&quot;antigen&quot;, &quot;n_features_cgam_failed&quot;)))
+  } else cat(&quot;cgam fitted for every feature.\n\n&quot;)
+  ## Which knot specification each cgam fit needed. Rung 1 is the configured
+  ## quantile placement; rungs 2 and 3 are progressively weaker. A feature
+  ## needing rung 3 is fitted on cgam&#39;s defaults rather than the project&#39;s
+  ## specification, which is worth knowing when its estimates are quoted.
+  ss &lt;- attr(ad, &quot;manifest&quot;)$std_stats
+  if (is.data.frame(ss) &amp;&amp; &quot;cgam_rung&quot; %in% names(ss)) {
+    rg &lt;- ss[!is.na(ss$cgam_rung), c(&quot;feature&quot;, &quot;modeln&quot;, &quot;cgam_rung&quot;)]
+    if (nrow(rg)) {
+      print(knitr::kable(as.data.frame(table(rung = rg$cgam_rung)),
+        row.names = FALSE,
+        caption = paste0(&quot;cgam knot-specification rung actually used. 1 = &quot;,
+          &quot;configured quantile knots; 2 = one fewer knot; 3 = cgam defaults. &quot;,
+          &quot;Features on rung 3 are not fitted to the project specification.&quot;)))
+    }
+  }
+  mm &lt;- cf[cf$family_mismatch, , drop = FALSE]
+  if (nrow(mm))
+    print(knitr::kable(mm, row.names = FALSE,
+      caption = paste0(&quot;Features adjusted on a functional form other than their &quot;,
+        &quot;antigen&#39;s assigned family, because the assigned family would not fit. &quot;,
+        &quot;Cross-feature comparisons WITHIN these antigens are affected -- note it &quot;,
+        &quot;where subclass rankings are reported. Features listed with &quot;,
+        &quot;`family_used = linear` carry a linear adjustment in a cgam antigen: &quot;,
+        &quot;less comparable than a matched form, but far closer than no adjustment, &quot;,
+        &quot;which is the alternative.&quot;)))
+}</code></pre>
+<table>
+<caption>Features whose cgam fit did not converge.
+<code>family_used</code> shows what was fitted instead. These are worth
+investigating at source: a monotone smooth failing on a feature that
+fits linearly usually means too few distinct predictor values, or knots
+placed outside the data.</caption>
+<colgroup>
+<col width="10%" />
+<col width="15%" />
+<col width="9%" />
+<col width="15%" />
+<col width="21%" />
+<col width="15%" />
+<col width="11%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="left">feature</th>
+<th align="left">family</th>
+<th align="left">family_used</th>
+<th align="left">family_mismatch</th>
+<th align="left">cgam_failed</th>
+<th align="left">adjusted</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DT</td>
+<td align="left">DT_IgG4</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">DT</td>
+<td align="left">DT_FcgR2a</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">DT</td>
+<td align="left">DT_IgG3</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">DT</td>
+<td align="left">DT_IgG1</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">DT</td>
+<td align="left">DT_ADCD</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">DT</td>
+<td align="left">DT_FcgR3b</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">DT</td>
+<td align="left">DT_IgG2</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">FHA_ADCD</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA</td>
+<td align="left">FHA_FcgR3b</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">FHA_FcgR2a</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA</td>
+<td align="left">FHA_IgG2</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">FHA_IgG4</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA</td>
+<td align="left">FHA_IgG3</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">FHA_IgG1</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM</td>
+<td align="left">FIM_FcgR3b</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">FIM</td>
+<td align="left">FIM_IgG3</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM</td>
+<td align="left">FIM_IgG1</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">FIM</td>
+<td align="left">FIM_IgG2</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM</td>
+<td align="left">FIM_FcgR2a</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">FIM</td>
+<td align="left">FIM_IgG4</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM</td>
+<td align="left">FIM_ADCD</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">PRN</td>
+<td align="left">PRN_FcgR3b</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="left">PRN_IgG3</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">PRN</td>
+<td align="left">PRN_IgG1</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="left">PRN_FcgR2a</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">PRN</td>
+<td align="left">PRN_ADCD</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="left">PRN_IgG4</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">PRN</td>
+<td align="left">PRN_IgG2</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">PT_FcgR2a</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">PT</td>
+<td align="left">PT_IgG2</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">PT_IgG4</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">PT</td>
+<td align="left">PT_FcgR3b</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">PT_IgG3</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">PT</td>
+<td align="left">PT_ADCD</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">PT_IgG1</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">TT_IgG2</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">TT_IgG3</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">TT_FcgR2a</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">TT_FcgR3b</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">TT_IgG4</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">TT_ADCD</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">TT_IgG1</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">DT</td>
+<td align="left">DT_ADNP</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">DT</td>
+<td align="left">DT_ADCP</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1</td>
+<td align="left">IPV1_ADCD</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1</td>
+<td align="left">IPV1_IgG2</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1</td>
+<td align="left">IPV1_FcgR2a</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1</td>
+<td align="left">IPV1_IgG4</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1</td>
+<td align="left">IPV1_IgG1</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1</td>
+<td align="left">IPV1_FcgR3b</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1</td>
+<td align="left">IPV1_IgG3</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2</td>
+<td align="left">IPV2_IgG1</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2</td>
+<td align="left">IPV2_IgG2</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2</td>
+<td align="left">IPV2_IgG3</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2</td>
+<td align="left">IPV2_FcgR2a</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2</td>
+<td align="left">IPV2_ADCD</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2</td>
+<td align="left">IPV2_FcgR3b</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2</td>
+<td align="left">IPV2_IgG4</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3</td>
+<td align="left">IPV3_FcgR2a</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3</td>
+<td align="left">IPV3_FcgR3b</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3</td>
+<td align="left">IPV3_IgG3</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3</td>
+<td align="left">IPV3_IgG2</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3</td>
+<td align="left">IPV3_IgG1</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3</td>
+<td align="left">IPV3_IgG4</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3</td>
+<td align="left">IPV3_ADCD</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">PRN</td>
+<td align="left">PRN_ADCP</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="left">PRN_ADNP</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">PT</td>
+<td align="left">PT_ADNP</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">PT_ADCP</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">TT_ADCP</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">TT_ADNP</td>
+<td align="left">linear</td>
+<td align="left">linear</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">FHA_Bmem</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">PT_Bmem</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">TT_Bmem</td>
+<td align="left">linear</td>
+<td align="left">mean-only</td>
+<td align="left">FALSE</td>
+<td align="left">TRUE</td>
+<td align="left">FALSE</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="right">n_features_cgam_failed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DT</td>
+<td align="right">9</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="right">8</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM</td>
+<td align="right">7</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1</td>
+<td align="right">7</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2</td>
+<td align="right">7</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3</td>
+<td align="right">7</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="right">9</td>
+</tr>
+<tr class="even">
+<td align="left">PT</td>
+<td align="right">10</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="right">10</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>## Which features needed the post-fit variance guard. An empty table is the
+## expected result; entries mean a fitted f_common violated the variance
+## property and a simpler model was substituted.
+if (&quot;fallback&quot; %in% names(ad)) {
+  fb &lt;- unique(ad[!is.na(ad$fallback), c(&quot;antigen&quot;, &quot;feature&quot;, &quot;family&quot;, &quot;fallback&quot;)])
+  if (nrow(fb)) {
+    print(knitr::kable(fb, row.names = FALSE,
+      caption = paste0(&quot;Features where the variance guard substituted a simpler &quot;,
+        &quot;model. These are cases where the selected fit produced a residual with &quot;,
+        &quot;more within-visit variance than the raw value -- impossible for a &quot;,
+        &quot;genuine least-squares fit, so the guard caught a specification problem &quot;,
+        &quot;rather than a data feature.&quot;)))
+  } else cat(&quot;Variance guard: no substitutions needed.\n\n&quot;)
+}</code></pre>
+<table>
+<caption>Features where the variance guard substituted a simpler model.
+These are cases where the selected fit produced a residual with more
+within-visit variance than the raw value – impossible for a genuine
+least-squares fit, so the guard caught a specification problem rather
+than a data feature.</caption>
+<colgroup>
+<col width="10%" />
+<col width="13%" />
+<col width="8%" />
+<col width="67%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="left">feature</th>
+<th align="left">family</th>
+<th align="left">fallback</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DT</td>
+<td align="left">DT_IgG4</td>
+<td align="left">linear</td>
+<td align="left">model 3 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+<tr class="even">
+<td align="left">DT</td>
+<td align="left">DT_FcgR2a</td>
+<td align="left">linear</td>
+<td align="left">model 3 -&gt; 1 (variance guard)</td>
+</tr>
+<tr class="odd">
+<td align="left">DT</td>
+<td align="left">DT_IgG3</td>
+<td align="left">linear</td>
+<td align="left">model 3 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+<tr class="even">
+<td align="left">DT</td>
+<td align="left">DT_ADCD</td>
+<td align="left">linear</td>
+<td align="left">model 2 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA</td>
+<td align="left">FHA_IgG4</td>
+<td align="left">linear</td>
+<td align="left">model 1 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+<tr class="even">
+<td align="left">FIM</td>
+<td align="left">FIM_IgG3</td>
+<td align="left">linear</td>
+<td align="left">model 3 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM</td>
+<td align="left">FIM_IgG4</td>
+<td align="left">linear</td>
+<td align="left">model 1 -&gt; 2 (variance guard)</td>
+</tr>
+<tr class="even">
+<td align="left">FIM</td>
+<td align="left">FIM_ADCD</td>
+<td align="left">linear</td>
+<td align="left">model 2 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="left">PRN_FcgR3b</td>
+<td align="left">linear</td>
+<td align="left">model 3 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+<tr class="even">
+<td align="left">PRN</td>
+<td align="left">PRN_ADCD</td>
+<td align="left">linear</td>
+<td align="left">model 2 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">PT_IgG4</td>
+<td align="left">linear</td>
+<td align="left">model 3 -&gt; 2 (variance guard)</td>
+</tr>
+<tr class="even">
+<td align="left">PT</td>
+<td align="left">PT_IgG3</td>
+<td align="left">linear</td>
+<td align="left">model 2 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2</td>
+<td align="left">IPV2_IgG3</td>
+<td align="left">linear</td>
+<td align="left">model 3 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2</td>
+<td align="left">IPV2_IgG4</td>
+<td align="left">linear</td>
+<td align="left">model 1 -&gt; 3 (variance guard)</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="left">PRN_ADNP</td>
+<td align="left">linear</td>
+<td align="left">model 1 -&gt; 3 (variance guard)</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">FHA_Bmem</td>
+<td align="left">linear</td>
+<td align="left">model 2 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">PT_Bmem</td>
+<td align="left">linear</td>
+<td align="left">model 2 -&gt; 7 (variance guard, no fitted model
+passed)</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>## Which antigens are receiving no total-IgG adjustment, and how much of each.
+## A whole antigen coming back unadjusted is the signature of a selector
+## defaulting to no-trend rather than of a genuinely flat relationship.
+if (&quot;adjusted&quot; %in% names(ad)) {
+  ua &lt;- ad[is.finite(ad$resid_within), ]
+  tb &lt;- ua %&gt;%
+    dplyr::group_by(antigen, family) %&gt;%
+    dplyr::summarise(rows = dplyr::n(),
+                     pct_unadjusted = round(100 * mean(!adjusted), 1),
+                     features = dplyr::n_distinct(feature),
+                     features_unadjusted = dplyr::n_distinct(feature[!adjusted]),
+                     .groups = &quot;drop&quot;) %&gt;%
+    dplyr::arrange(-pct_unadjusted)
+  print(knitr::kable(tb, row.names = FALSE,
+    caption = paste0(&quot;Share of standardised rows receiving NO total-IgG &quot;,
+      &quot;adjustment, by antigen. An antigen at or near 100% has effectively not &quot;,
+      &quot;been standardised: check whether its relationship with total IgG is &quot;,
+      &quot;genuinely flat, or whether the selector is defaulting.&quot;)))
+  cat(sprintf(&quot;\nOverall: %.1f%% of standardised rows unadjusted.\n\n&quot;,
+              100 * mean(!ua$adjusted)))
+}</code></pre>
+<table>
+<caption>Share of standardised rows receiving NO total-IgG adjustment,
+by antigen. An antigen at or near 100% has effectively not been
+standardised: check whether its relationship with total IgG is genuinely
+flat, or whether the selector is defaulting.</caption>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="left">family</th>
+<th align="right">rows</th>
+<th align="right">pct_unadjusted</th>
+<th align="right">features</th>
+<th align="right">features_unadjusted</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DT</td>
+<td align="left">linear</td>
+<td align="right">12321</td>
+<td align="right">49.1</td>
+<td align="right">9</td>
+<td align="right">4</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">linear</td>
+<td align="right">10668</td>
+<td align="right">34.0</td>
+<td align="right">8</td>
+<td align="right">3</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM</td>
+<td align="left">linear</td>
+<td align="right">6753</td>
+<td align="right">28.6</td>
+<td align="right">7</td>
+<td align="right">2</td>
+</tr>
+<tr class="even">
+<td align="left">PRN</td>
+<td align="left">linear</td>
+<td align="right">12321</td>
+<td align="right">21.7</td>
+<td align="right">9</td>
+<td align="right">2</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">linear</td>
+<td align="right">12555</td>
+<td align="right">15.5</td>
+<td align="right">10</td>
+<td align="right">2</td>
+</tr>
+<tr class="even">
+<td align="left">PT</td>
+<td align="left">linear</td>
+<td align="right">12555</td>
+<td align="right">15.3</td>
+<td align="right">10</td>
+<td align="right">2</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV1</td>
+<td align="left">linear</td>
+<td align="right">5678</td>
+<td align="right">15.0</td>
+<td align="right">7</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">IPV2</td>
+<td align="left">linear</td>
+<td align="right">5971</td>
+<td align="right">14.3</td>
+<td align="right">7</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3</td>
+<td align="left">linear</td>
+<td align="right">5971</td>
+<td align="right">14.3</td>
+<td align="right">7</td>
+<td align="right">1</td>
+</tr>
+</tbody>
+</table>
+<p>Overall: 24.4% of standardised rows unadjusted.</p>
+<pre class="r"><code>## Per-feature explanation of any standardisation shortfall.
+cov &lt;- ad_diagnose_coverage(ad)
+if (nrow(cov)) {
+  inc &lt;- cov[cov$pct &lt; 100, , drop = FALSE]
+  if (nrow(inc)) {
+    print(knitr::kable(utils::head(inc, 25), row.names = FALSE,
+      caption = paste0(&quot;Features not fully standardised, with the reason. &quot;,
+        &quot;`reason` distinguishes a feature that could not be fitted (too few &quot;,
+        &quot;rows, too few distinct total-IgG values, too few uncensored rows) &quot;,
+        &quot;from one that was fitted but covers only some rows.&quot;)))
+    print(knitr::kable(as.data.frame(table(inc$reason)), row.names = FALSE,
+      col.names = c(&quot;reason&quot;, &quot;n_features&quot;),
+      caption = &quot;Shortfall reasons, counted.&quot;))
+  } else cat(&quot;Every standardisable feature is fully populated.\n\n&quot;)
+}</code></pre>
+<table>
+<caption>Features not fully standardised, with the reason.
+<code>reason</code> distinguishes a feature that could not be fitted
+(too few rows, too few distinct total-IgG values, too few uncensored
+rows) from one that was fitted but covers only some rows.</caption>
+<colgroup>
+<col width="8%" />
+<col width="12%" />
+<col width="9%" />
+<col width="3%" />
+<col width="15%" />
+<col width="9%" />
+<col width="40%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="right">n_standardisable</th>
+<th align="right">n_with_value</th>
+<th align="right">pct</th>
+<th align="right">n_distinct_total_igg</th>
+<th align="right">n_uncensored</th>
+<th align="left">reason</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">IPV1_IgG2</td>
+<td align="right">660</td>
+<td align="right">560</td>
+<td align="right">84.8</td>
+<td align="right">591</td>
+<td align="right">660</td>
+<td align="left">partial – some visits or rows missing a matched
+total</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_FcgR2a</td>
+<td align="right">965</td>
+<td align="right">964</td>
+<td align="right">99.9</td>
+<td align="right">965</td>
+<td align="right">965</td>
+<td align="left">partial – some visits or rows missing a matched
+total</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN_FcgR2a</td>
+<td align="right">965</td>
+<td align="right">964</td>
+<td align="right">99.9</td>
+<td align="right">962</td>
+<td align="right">965</td>
+<td align="left">partial – some visits or rows missing a matched
+total</td>
+</tr>
+<tr class="even">
+<td align="left">PT_FcgR2a</td>
+<td align="right">965</td>
+<td align="right">964</td>
+<td align="right">99.9</td>
+<td align="right">960</td>
+<td align="right">965</td>
+<td align="left">partial – some visits or rows missing a matched
+total</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_FcgR2a</td>
+<td align="right">965</td>
+<td align="right">964</td>
+<td align="right">99.9</td>
+<td align="right">965</td>
+<td align="right">965</td>
+<td align="left">partial – some visits or rows missing a matched
+total</td>
+</tr>
+<tr class="even">
+<td align="left">DT_ADNP</td>
+<td align="right">945</td>
+<td align="right">944</td>
+<td align="right">99.9</td>
+<td align="right">945</td>
+<td align="right">945</td>
+<td align="left">partial – some visits or rows missing a matched
+total</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Shortfall reasons, counted.</caption>
+<thead>
+<tr class="header">
+<th align="left">reason</th>
+<th align="right">n_features</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">partial – some visits or rows missing a matched
+total</td>
+<td align="right">6</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>## How many rows COULD be standardised, so the populated-fraction gate can be
+## read against the right denominator.
+ab &lt;- ad
+able &lt;- rep(TRUE, nrow(ab))
+if (&quot;analyte&quot; %in% names(ab)) able &lt;- able &amp; ab$analyte != &quot;IgG&quot;
+if (&quot;log_total_IgG_MFI&quot; %in% names(ab)) able &lt;- able &amp; is.finite(ab$log_total_IgG_MFI)
+tab &lt;- data.frame(
+  category = c(&quot;all rows&quot;, &quot;total-IgG rows (never standardised)&quot;,
+               &quot;no matched total IgG (whole-cell readouts etc.)&quot;,
+               &quot;standardisable&quot;, &quot;with finite resid_within&quot;),
+  n = c(nrow(ab),
+        if (&quot;analyte&quot; %in% names(ab)) sum(ab$analyte == &quot;IgG&quot;) else NA,
+        if (&quot;log_total_IgG_MFI&quot; %in% names(ab))
+          sum(!is.finite(ab$log_total_IgG_MFI)) else NA,
+        sum(able),
+        sum(is.finite(ab$resid_within[able]))),
+  stringsAsFactors = FALSE)
+print(knitr::kable(tab, row.names = FALSE,
+  caption = paste0(&quot;Standardisable rows. The populated-fraction gate divides by &quot;,
+    &quot;the standardisable count, not by all rows -- total-IgG rows are the &quot;,
+    &quot;denominators of the adjustment and whole-cell readouts have no matched &quot;,
+    &quot;antigen-specific total.&quot;)))</code></pre>
+<table>
+<caption>Standardisable rows. The populated-fraction gate divides by the
+standardisable count, not by all rows – total-IgG rows are the
+denominators of the adjustment and whole-cell readouts have no matched
+antigen-specific total.</caption>
+<thead>
+<tr class="header">
+<th align="left">category</th>
+<th align="right">n</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">all rows</td>
+<td align="right">115421</td>
+</tr>
+<tr class="even">
+<td align="left">total-IgG rows (never standardised)</td>
+<td align="right">14127</td>
+</tr>
+<tr class="odd">
+<td align="left">no matched total IgG (whole-cell readouts etc.)</td>
+<td align="right">16396</td>
+</tr>
+<tr class="even">
+<td align="left">standardisable</td>
+<td align="right">84898</td>
+</tr>
+<tr class="odd">
+<td align="left">with finite resid_within</td>
+<td align="right">84793</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>m0 &lt;- attr(ad, &quot;manifest&quot;)
+if (!is.null(m0$n_rows_dropped_na_visit) &amp;&amp; m0$n_rows_dropped_na_visit &gt; 0L)
+  cat(sprintf(paste0(&quot;**%d rows dropped** for having no visit label — the &quot;,
+    &quot;maternal draw ~15 months after delivery, whose code is absent from &quot;,
+    &quot;`VISIT_RECODE`. It lies outside the analysis window of every register, so &quot;,
+    &quot;dropping it changes no result. The upstream fix is still worth making: add &quot;,
+    &quot;the code to `VISIT_RECODE` so the visit is labelled and excluded &quot;,
+    &quot;deliberately rather than lost to a failed lookup.\n\n&quot;),
+    m0$n_rows_dropped_na_visit))</code></pre>
+<p><strong>12322 rows dropped</strong> for having no visit label — the
+maternal draw ~15 months after delivery, whose code is absent from
+<code>VISIT_RECODE</code>. It lies outside the analysis window of every
+register, so dropping it changes no result. The upstream fix is still
+worth making: add the code to <code>VISIT_RECODE</code> so the visit is
+labelled and excluded deliberately rather than lost to a failed
+lookup.</p>
+<pre class="r"><code>m &lt;- ad_manifest(ad)</code></pre>
+<p>Analysis dataset built: 2026-09-24 22:26:42 115421 rows | 312
+subjects | 87 features | visits:
+CordBlood/InfMon2/InfMon4/InfMon5/InfMon9/MatBirth/PregEarly
+standardised features: 74 | visit_term: TRUE validation: PASS visit
+labels canonical PASS no pre-recode visit labels PASS censored flag
+present, no NA PASS resid_within populated (&gt;50% of STANDARDISABLE
+rows) – 99.9% of 84898 standardisable rows (73.5% of all 115421) PASS
+var(resid_within|visit) &lt;= var(raw|visit) PASS family recorded for
+standardised rows – 84793 of 84793 PASS one family per antigen PASS
+censoring sub-flags present PASS no missing visit labels PASS unadjusted
+(no-trend) share below 50% – 24.4% of standardised rows received NO
+total-IgG adjustment</p>
+<pre class="r"><code>knitr::kable(attr(ad, &quot;manifest&quot;)$family_map, row.names = FALSE,
+  caption = paste0(&quot;Antigen-level family assignment. `promoted` marks antigens &quot;,
+    &quot;moved to cgam because at least one of their features preferred it. An &quot;,
+    &quot;antigen promoted on a single feature&#39;s vote is worth a second look.&quot;))</code></pre>
+<table>
+<caption>Antigen-level family assignment. <code>promoted</code> marks
+antigens moved to cgam because at least one of their features preferred
+it. An antigen promoted on a single feature’s vote is worth a second
+look.</caption>
+<colgroup>
+<col width="8%" />
+<col width="7%" />
+<col width="11%" />
+<col width="9%" />
+<col width="14%" />
+<col width="16%" />
+<col width="14%" />
+<col width="11%" />
+<col width="9%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="left">family</th>
+<th align="right">n_features</th>
+<th align="right">n_voting</th>
+<th align="right">n_prefer_cgam</th>
+<th align="right">n_prefer_linear</th>
+<th align="right">n_cgam_failed</th>
+<th align="right">n_no_trend</th>
+<th align="left">promoted</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">DT</td>
+<td align="left">linear</td>
+<td align="right">9</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">8</td>
+<td align="right">1</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">linear</td>
+<td align="right">8</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">7</td>
+<td align="right">1</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM</td>
+<td align="left">linear</td>
+<td align="right">7</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">7</td>
+<td align="right">0</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1</td>
+<td align="left">linear</td>
+<td align="right">7</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">6</td>
+<td align="right">1</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2</td>
+<td align="left">linear</td>
+<td align="right">7</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">7</td>
+<td align="right">0</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV3</td>
+<td align="left">linear</td>
+<td align="right">7</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">6</td>
+<td align="right">1</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="left">linear</td>
+<td align="right">9</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">9</td>
+<td align="right">0</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">PT</td>
+<td align="left">linear</td>
+<td align="right">10</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">10</td>
+<td align="right">0</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">linear</td>
+<td align="right">10</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">8</td>
+<td align="right">2</td>
+<td align="left">FALSE</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>ce &lt;- attr(ad, &quot;manifest&quot;)$censoring_evidence
+if (is.data.frame(ce) &amp;&amp; nrow(ce)) {
+  knitr::kable(utils::head(ce, 20), row.names = FALSE,
+    caption = paste0(&quot;Censoring evidence (inference path only). `frac_at_min` &quot;,
+      &quot;is the share at the feature minimum; `gap_ratio` is the gap above it &quot;,
+      &quot;relative to the median gap between later values. A high fraction with a &quot;,
+      &quot;large gap is a substituted constant.&quot;))
+} else {
+  cat(&quot;Censoring taken from oor_flag; no inference evidence to report.\n&quot;)
+  print(data.frame(
+    below_clamped = attr(ad, &quot;manifest&quot;)$n_censored_below,
+    above_clamped = attr(ad, &quot;manifest&quot;)$n_censored_above,
+    no_transfer   = attr(ad, &quot;manifest&quot;)$n_no_transfer))
+}</code></pre>
+<table>
+<caption>Censoring evidence (inference path only).
+<code>frac_at_min</code> is the share at the feature minimum;
+<code>gap_ratio</code> is the gap above it relative to the median gap
+between later values. A high fraction with a large gap is a substituted
+constant.</caption>
+<colgroup>
+<col width="12%" />
+<col width="5%" />
+<col width="10%" />
+<col width="12%" />
+<col width="11%" />
+<col width="14%" />
+<col width="11%" />
+<col width="10%" />
+<col width="15%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">feature</th>
+<th align="right">n</th>
+<th align="right">min_value</th>
+<th align="right">frac_at_min</th>
+<th align="right">n_distinct</th>
+<th align="right">gap_above_min</th>
+<th align="right">median_gap</th>
+<th align="right">gap_ratio</th>
+<th align="left">treated_as_lod</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">WHOLE_SBA</td>
+<td align="right">660</td>
+<td align="right">0.6021</td>
+<td align="right">0.3636</td>
+<td align="right">359</td>
+<td align="right">0.3438</td>
+<td align="right">0.0033</td>
+<td align="right">104.38</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">PT_Bmem</td>
+<td align="right">234</td>
+<td align="right">-1.0000</td>
+<td align="right">0.2735</td>
+<td align="right">58</td>
+<td align="right">0.3979</td>
+<td align="right">0.0290</td>
+<td align="right">13.72</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA_Bmem</td>
+<td align="right">237</td>
+<td align="right">-1.0000</td>
+<td align="right">0.1983</td>
+<td align="right">66</td>
+<td align="right">0.3979</td>
+<td align="right">0.0209</td>
+<td align="right">19.01</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">FHA_IgG2</td>
+<td align="right">1678</td>
+<td align="right">0.0004</td>
+<td align="right">0.1001</td>
+<td align="right">682</td>
+<td align="right">0.0001</td>
+<td align="right">0.0035</td>
+<td align="right">0.02</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG</td>
+<td align="right">1928</td>
+<td align="right">-1.2924</td>
+<td align="right">0.0711</td>
+<td align="right">1788</td>
+<td align="right">0.2173</td>
+<td align="right">0.0012</td>
+<td align="right">180.66</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">WHOLE_PTNA</td>
+<td align="right">709</td>
+<td align="right">0.6021</td>
+<td align="right">0.0592</td>
+<td align="right">11</td>
+<td align="right">0.3010</td>
+<td align="right">0.3010</td>
+<td align="right">1.00</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">TT_Bmem</td>
+<td align="right">234</td>
+<td align="right">-1.0000</td>
+<td align="right">0.0342</td>
+<td align="right">96</td>
+<td align="right">0.3979</td>
+<td align="right">0.0167</td>
+<td align="right">23.81</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">DT_ADNP</td>
+<td align="right">946</td>
+<td align="right">0.6021</td>
+<td align="right">0.0190</td>
+<td align="right">15</td>
+<td align="right">0.0969</td>
+<td align="right">0.0378</td>
+<td align="right">2.56</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV3_IgG4</td>
+<td align="right">1719</td>
+<td align="right">0.0004</td>
+<td align="right">0.0122</td>
+<td align="right">348</td>
+<td align="right">0.0482</td>
+<td align="right">0.0034</td>
+<td align="right">14.33</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_IgG4</td>
+<td align="right">1719</td>
+<td align="right">0.0004</td>
+<td align="right">0.0081</td>
+<td align="right">190</td>
+<td align="right">0.0644</td>
+<td align="right">0.0057</td>
+<td align="right">11.31</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG2</td>
+<td align="right">966</td>
+<td align="right">1.1761</td>
+<td align="right">0.0041</td>
+<td align="right">167</td>
+<td align="right">0.0280</td>
+<td align="right">0.0071</td>
+<td align="right">3.97</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">PT_IgG</td>
+<td align="right">1928</td>
+<td align="right">-0.9957</td>
+<td align="right">0.0036</td>
+<td align="right">1919</td>
+<td align="right">0.3363</td>
+<td align="right">0.0011</td>
+<td align="right">315.50</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">PT_IgG4</td>
+<td align="right">1719</td>
+<td align="right">0.9893</td>
+<td align="right">0.0035</td>
+<td align="right">353</td>
+<td align="right">0.0167</td>
+<td align="right">0.0038</td>
+<td align="right">4.44</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">FIM_IgG3</td>
+<td align="right">966</td>
+<td align="right">1.1461</td>
+<td align="right">0.0031</td>
+<td align="right">257</td>
+<td align="right">0.0300</td>
+<td align="right">0.0072</td>
+<td align="right">4.15</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_IgG4</td>
+<td align="right">966</td>
+<td align="right">1.1139</td>
+<td align="right">0.0031</td>
+<td align="right">62</td>
+<td align="right">0.0322</td>
+<td align="right">0.0267</td>
+<td align="right">1.20</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_IgG</td>
+<td align="right">853</td>
+<td align="right">1.2788</td>
+<td align="right">0.0023</td>
+<td align="right">736</td>
+<td align="right">0.0223</td>
+<td align="right">0.0021</td>
+<td align="right">10.75</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">IPV2_IgG</td>
+<td align="right">853</td>
+<td align="right">1.1761</td>
+<td align="right">0.0023</td>
+<td align="right">720</td>
+<td align="right">0.0280</td>
+<td align="right">0.0021</td>
+<td align="right">13.07</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">DT_FcgR3b</td>
+<td align="right">966</td>
+<td align="right">1.4914</td>
+<td align="right">0.0021</td>
+<td align="right">556</td>
+<td align="right">0.0138</td>
+<td align="right">0.0037</td>
+<td align="right">3.76</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="odd">
+<td align="left">FIM_ADCD</td>
+<td align="right">964</td>
+<td align="right">1.3010</td>
+<td align="right">0.0021</td>
+<td align="right">362</td>
+<td align="right">0.0212</td>
+<td align="right">0.0046</td>
+<td align="right">4.59</td>
+<td align="left">FALSE</td>
+</tr>
+<tr class="even">
+<td align="left">IPV1_FcgR2a</td>
+<td align="right">965</td>
+<td align="right">1.5911</td>
+<td align="right">0.0021</td>
+<td align="right">690</td>
+<td align="right">0.0110</td>
+<td align="right">0.0019</td>
+<td align="right">5.88</td>
+<td align="left">FALSE</td>
+</tr>
+</tbody>
+</table>
+<div id="sanity-checks-a-reader-should-be-able-to-see"
+class="section level2">
+<h2>Sanity checks a reader should be able to see</h2>
+<pre class="r"><code>chk &lt;- data.frame(
+  check = c(&quot;rows&quot;, &quot;subjects&quot;, &quot;features&quot;,
+            &quot;rows with finite raw value&quot;,
+            &quot;rows with finite adj_value&quot;,
+            &quot;rows with finite resid_within&quot;,
+            &quot;left-censored rows&quot;,
+            &quot;features with selmodel = 7 (no trend)&quot;),
+  value = c(
+    nrow(ad),
+    dplyr::n_distinct(ad$subject_accession),
+    dplyr::n_distinct(ad$feature),
+    sum(is.finite(ad$log_assay_value)),
+    if (&quot;adj_value&quot; %in% names(ad)) sum(is.finite(ad$adj_value)) else NA,
+    if (&quot;resid_within&quot; %in% names(ad)) sum(is.finite(ad$resid_within)) else NA,
+    if (&quot;censored&quot; %in% names(ad)) sum(ad$censored, na.rm = TRUE) else NA,
+    sum(attr(ad, &quot;manifest&quot;)$pass1$selmodel == 7, na.rm = TRUE)),
+  stringsAsFactors = FALSE)
+knitr::kable(chk, row.names = FALSE)</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left">check</th>
+<th align="right">value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">rows</td>
+<td align="right">115421</td>
+</tr>
+<tr class="even">
+<td align="left">subjects</td>
+<td align="right">312</td>
+</tr>
+<tr class="odd">
+<td align="left">features</td>
+<td align="right">87</td>
+</tr>
+<tr class="even">
+<td align="left">rows with finite raw value</td>
+<td align="right">115249</td>
+</tr>
+<tr class="odd">
+<td align="left">rows with finite adj_value</td>
+<td align="right">84793</td>
+</tr>
+<tr class="even">
+<td align="left">rows with finite resid_within</td>
+<td align="right">84793</td>
+</tr>
+<tr class="odd">
+<td align="left">left-censored rows</td>
+<td align="right">488</td>
+</tr>
+<tr class="even">
+<td align="left">features with selmodel = 7 (no trend)</td>
+<td align="right">6</td>
+</tr>
+</tbody>
+</table>
+<pre class="r"><code>## The whole downstream interface, demonstrated.
+W_within &lt;- ad_wide(ad, &quot;within&quot;, visit = &quot;InfMon2&quot;, arms = c(&quot;TdaP&quot;, &quot;TT&quot;))</code></pre>
+<pre><code>## Warning: Values from `resid_within` are not uniquely identified; output will contain
+## list-cols.
+## • Use `values_fn = list` to suppress this warning.
+## • Use `values_fn = {summary_fun}` to summarise duplicates.
+## • Use the following dplyr code to identify duplicates.
+##   {data} |&gt;
+##   dplyr::summarise(n = dplyr::n(), .by = c(subject_accession, arm_name,
+##   infant_arm)) |&gt;
+##   dplyr::filter(n &gt; 1L)</code></pre>
+<pre class="r"><code>W_adj    &lt;- ad_wide(ad, &quot;adj&quot;,    visit = c(&quot;PregEarly&quot;, &quot;MatBirth&quot;))</code></pre>
+<pre><code>## Warning: Values from `adj_value` are not uniquely identified; output will contain
+## list-cols.
+## • Use `values_fn = list` to suppress this warning.
+## • Use `values_fn = {summary_fun}` to summarise duplicates.
+## • Use the following dplyr code to identify duplicates.
+##   {data} |&gt;
+##   dplyr::summarise(n = dplyr::n(), .by = c(subject_accession, arm_name,
+##   infant_arm)) |&gt;
+##   dplyr::filter(n &gt; 1L)</code></pre>
+<pre class="r"><code>cat(sprintf(&quot;ad_wide(within, InfMon2): %d x %d\n&quot;, nrow(W_within), ncol(W_within)))</code></pre>
+<pre><code>## ad_wide(within, InfMon2): 287 x 89</code></pre>
+<pre class="r"><code>cat(sprintf(&quot;ad_wide(adj, maternal visits): %d x %d\n&quot;, nrow(W_adj), ncol(W_adj)))</code></pre>
+<pre><code>## ad_wide(adj, maternal visits): 312 x 97</code></pre>
+</div>
+<div id="specification-actually-used-for-methods"
+class="section level2">
+<h2>Specification actually used — for Methods</h2>
+<pre class="r"><code>ss &lt;- attr(ad, &quot;manifest&quot;)$std_stats
+n_feat &lt;- dplyr::n_distinct(ad$feature[is.finite(ad$resid_within)])
+cg &lt;- if (is.data.frame(ss) &amp;&amp; nrow(ss))
+  dplyr::n_distinct(ss$feature[ss$modeln %in% 4:6]) else 0L
+ln &lt;- if (is.data.frame(ss) &amp;&amp; nrow(ss))
+  dplyr::n_distinct(ss$feature[ss$modeln %in% 1:3]) else 0L
+unadj &lt;- if (&quot;adjusted&quot; %in% names(ad))
+  mean(!ad$adjusted[is.finite(ad$resid_within)]) else NA_real_
+
+cat(sprintf(paste0(&quot;Features standardised: **%d**. Monotone (cgam) fits &quot;,
+  &quot;available for **%d**; linear fits available for **%d**. Unadjusted &quot;,
+  &quot;(no-trend) share: **%.1f%%**.\n\n&quot;), n_feat, cg, ln, 100 * unadj))</code></pre>
+<p>Features standardised: <strong>74</strong>. Monotone (cgam) fits
+available for <strong>0</strong>; linear fits available for
+<strong>74</strong>. Unadjusted (no-trend) share:
+<strong>24.4%</strong>.</p>
+<pre class="r"><code>if (cg == 0L) {
+  cat(&quot;&gt; **The monotone specification could not be fitted and the linear &quot;,
+      &quot;specification was used throughout.** This is a defensible fallback: a &quot;,
+      &quot;monotone smooth approximates a straight line closely where the &quot;,
+      &quot;relationship is linear, so the reverse substitution costs curvature &quot;,
+      &quot;only where curvature is real, and a linear adjustment is far closer to &quot;,
+      &quot;correct than no adjustment. Methods wording:\n\n&quot;, sep = &quot;&quot;)
+  cat(&quot;&gt; *Antigen-specific measurements were expressed net of matched &quot;,
+      &quot;antigen-specific total IgG using a linear model with a visit factor, so &quot;,
+      &quot;that the adjustment coefficient is the common within-visit relationship. &quot;,
+      &quot;A monotone constrained alternative was specified but could not be fitted &quot;,
+      &quot;for these data, and the linear adjustment was therefore applied &quot;,
+      &quot;throughout.*\n\n&quot;, sep = &quot;&quot;)
+} else if (cg &lt; n_feat) {
+  cat(sprintf(paste0(&quot;&gt; **Mixed specification: %d of %d features carry a &quot;,
+    &quot;monotone fit, the remainder linear.** Cross-feature comparisons within an &quot;,
+    &quot;affected antigen are then on mixed functional forms -- the `family_mismatch` &quot;,
+    &quot;table above lists them, and any subclass ranking drawn from those antigens &quot;,
+    &quot;needs a limitation sentence saying so.\n\n&quot;), cg, n_feat))
+} else {
+  cat(&quot;&gt; **Monotone fits available for every feature.** The antigen-level &quot;,
+      &quot;family rule applies as designed and no mixed-form caveat is needed.\n\n&quot;,
+      sep = &quot;&quot;)
+}</code></pre>
+<blockquote>
+<p><strong>The monotone specification could not be fitted and the linear
+specification was used throughout.</strong> This is a defensible
+fallback: a monotone smooth approximates a straight line closely where
+the relationship is linear, so the reverse substitution costs curvature
+only where curvature is real, and a linear adjustment is far closer to
+correct than no adjustment. Methods wording:</p>
+</blockquote>
+<blockquote>
+<p><em>Antigen-specific measurements were expressed net of matched
+antigen-specific total IgG using a linear model with a visit factor, so
+that the adjustment coefficient is the common within-visit relationship.
+A monotone constrained alternative was specified but could not be fitted
+for these data, and the linear adjustment was therefore applied
+throughout.</em></p>
+</blockquote>
+<hr />
+</div>
+</div>
+<div id="part-4-write" class="section level1">
+<h1>Part 4 — Write</h1>
+<pre class="r"><code>if (!isTRUE(params$write_output)) {
+  cat(&quot;`write_output = FALSE`: nothing written. Review Part 3, then re-knit &quot;,
+      &quot;with `write_output: true`.\n\n&quot;, sep = &quot;&quot;)
+} else if (!GATES_PASS) {
+  cat(&quot;&gt; **Not writing.** One or more gates failed; see Part 3. Resolve the &quot;,
+      &quot;cause rather than overriding it.\n\n&quot;, sep = &quot;&quot;)
+} else {
+  out &lt;- tryCatch(pf(params$out_file, optional = TRUE), error = function(e) NULL)
+  if (is.null(out)) out &lt;- file.path(dirname(pf(params$data_file)),
+                                     basename(params$out_file))
+  ad_save(ad, out)
+  cat(sprintf(&quot;Written: `%s` (%s)\n\n&quot;, out,
+              format(structure(file.size(out), class = &quot;object_size&quot;),
+                     units = &quot;auto&quot;)))
+  cat(&quot;The existing residual files are untouched, so v24 remains reproducible.\n\n&quot;)
+}</code></pre>
+<p>Written:
+<code>C:/Users/d78039e/Documents/R-git/gaps_system_serology/data/analysis_serology_v2.RData</code>
+(2.9 Mb)</p>
+<p>The existing residual files are untouched, so v24 remains
+reproducible.</p>
+<hr />
+</div>
+<div id="part-5-next" class="section level1">
+<h1>Part 5 — Next</h1>
+<ol style="list-style-type: decimal">
+<li><strong>If Part 0 showed no <code>oor_flag</code></strong>,
+propagate it from <code>mat_baa_norm</code> into
+<code>d_set.RData</code> and rebuild. The inference works, but the flag
+is better and the difference is plumbing.</li>
+<li><strong>If Part 1 showed widespread slope heterogeneity</strong>,
+implement the reference-standardised fallback before relying on
+cross-visit comparisons.</li>
+<li><strong>Migrate consumers</strong> using
+<code>MIGRATION_runbook.md</code>, which pairs each migration with a
+numerical parity check against its previous output.</li>
+<li><strong>Re-run A4, A6 and A7</strong> standardised arms once the
+consumers are migrated.</li>
+</ol>
+</div>
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,476 @@
+# Step 17 — Censoring in the outcome, and what it does to the results {#step17}
+
+```{r step17-setup, include=FALSE}
+.stage("17", "censoring diagnostics and censoring-aware refits")
+
+CENS_MIN_N <- if (exists("CENS_MIN_N")) CENS_MIN_N else 40L
+have_surv  <- requireNamespace("survival", quietly = TRUE)
+
+if (!exists(".mc_node", mode = "function")) {
+  .mc_node <- function(d, A, suffix) {
+    f <- paste0(A, suffix); f <- f[f %in% names(d)]
+    if (length(f)) f[1] else NA_character_
+  }
+}
+
+# Is a value at the lower detection limit? Defined as equality with the
+# observed minimum, which is what a substituted non-detect looks like.
+.at_floor <- function(x) { x <- as.numeric(x); m <- min(x, na.rm = TRUE)
+  is.finite(x) & abs(x - m) < 1e-9 }
+.floor_pct <- function(x) { ok <- is.finite(as.numeric(x))
+  if (!any(ok)) return(NA_real_); 100 * mean(.at_floor(x)[ok]) }
+
+# Local AUC. auc_binary() lives in R/C3_responder_helpers.R, which the pathway
+# parent does not source -- calling it here failed with "could not find
+# function". Implemented via the Mann-Whitney identity so this fragment has no
+# cross-module dependency.
+.auc01 <- function(score, y01) {
+  ok <- is.finite(score) & !is.na(y01)
+  s <- score[ok]; y <- as.integer(y01[ok])
+  n1 <- sum(y == 1L); n0 <- sum(y == 0L)
+  if (n1 < 2L || n0 < 2L) return(NA_real_)
+  r <- rank(s)
+  (sum(r[y == 1L]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+}
+```
+
+## 17.0 Why this step exists
+
+Step 16 set out to explain why no path model fits. The answer is in Table F3 and
+it is not structural:
+
+| Variable | max │skew│ | max excess kurtosis | max % at floor |
+|---|---|---|---|
+| IgG1 | 4.52 | 32.92 | 1.0 |
+| IgG3 | 4.64 | 29.12 | 3.9 |
+| FcγR3b | 3.22 | 18.13 | 1.0 |
+| FcγR2a | 2.84 | 14.14 | 1.0 |
+| **SBA** | 2.43 | 5.18 | **83.8** |
+| ADCD | 1.56 | 3.69 | 1.7 |
+
+The outcome is a **point mass**, and Table G2 shows the censoring is strongly
+**arm-differential**:
+
+| Maternal arm | Infant arm | n | % at floor | distinct values |
+|---|---|---|---|---|
+| Tdap-IPV | aP | 51 | 31.4 | 37 |
+| Tdap-IPV | wP | 54 | 29.6 | 39 |
+| **Tetanus toxoid** | aP | 62 | **82.3** | **13** |
+| **Tetanus toxoid** | wP | 55 | **85.5** | **10** |
+
+Cohort-wide 58.6%, with the floor at 0.6021 = log10(4), i.e. a titre of 4 — the
+starting dilution. So the 84% figure quoted from Table F3 was the **TT arm
+specifically**, not the cohort. Tdap-IPV sits near 30% censoring with ~38
+distinct values, which is workable with the right estimator. TT sits near 83%
+with 10–13 distinct values, which is close to binary.
+
+This also explains why the robust estimator did not help. MLR corrects
+chi-square and CFI for excess kurtosis in *continuous* data; it has no
+mechanism for a spike at a detection limit. Mardia's z of 19–28 was real, but
+treating it as kurtosis to be down-weighted was the wrong remedy.
+
+And it rules the alternatives out cleanly. Infant-arm heterogeneity changed
+almost nothing (pooled/covariate/multi-group CFI 0.789/0.805/0.757,
+0.947/0.944/0.946, 0.914/0.927/0.912), so candidate 5 is dead.
+
+**A retraction, and then a partial withdrawal of the retraction.** I said
+earlier that the regression ΔR² results in Part 2 were unaffected by the SEM's
+problems because they make no distributional assumption. That was wrong: they do
+assume a conditionally normal, homoscedastic, *continuous* outcome. But my
+follow-up claim — that the headline PRN result therefore has to be discarded —
+over-corrected, because the censoring is not uniform:
+
+- **The PRN result sits in Tdap-IPV** (subclass R² = 0.803 against 0.116 for PT
+  and 0.102 for FHA), where the outcome is ~30% censored with ~38 distinct
+  values. That needs re-deriving under a censored model, and its magnitude will
+  move, but it is not a detectability artefact.
+- **The C41 anomaly sits in TT**, where the outcome is ~83% censored. The
+  FcγR-adds-to-SBA signal was strongest exactly there — PT ΔR² = 0.091
+  (p = 0.0015) and FHA ΔR² = 0.073 (p = 0.0061) in TT, against 0.004
+  (p = 0.78) and 0.004 (p = 0.82) in Tdap-IPV. A predictor that separates the
+  ~17% detectable subjects from the floor will produce exactly this pattern.
+  **The most likely explanation for the FcγRIIIb-to-SBA association is now
+  censoring in the arm where it appears.**
+
+That is a considerably cleaner answer to C41 than either the branch
+respecification or the glycan argument, and it is testable: if the association
+disappears under a censored-normal or detectability model, it was never a
+pathway question.
+
+**A further limitation to carry.** `WHOLE_PTNA`, the Fc-independent negative
+control, has only **8 distinct values**. It is effectively an ordinal variable,
+so the negative-control tests in step 15 are coarser than their p-values imply.
+
+This step establishes the extent of the censoring and re-runs the key results
+in forms that respect it.
+
+## 17.1 Censoring inventory
+
+```{r step17-inventory, results='asis'}
+.cens_tab <- data_raw %>%
+  dplyr::filter(visit_name == CONC_VISIT, arm_name %in% cfg$maternal_arms) %>%
+  dplyr::group_by(feature) %>%
+  dplyr::summarise(n = sum(is.finite(log_assay_value)),
+                   min_value = round(min(log_assay_value, na.rm = TRUE), 4),
+                   pct_at_floor = round(.floor_pct(log_assay_value), 1),
+                   n_distinct = dplyr::n_distinct(round(log_assay_value, 6)),
+                   .groups = "drop") %>%
+  dplyr::arrange(-pct_at_floor)
+print(knitr::kable(utils::head(.cens_tab, 25), row.names = FALSE,
+  caption = paste0("Table G1. Share of observations at each feature's own minimum, at ",
+    CONC_VISIT, ". `n_distinct` is the number of distinct values: a low count beside a high ",
+    "`pct_at_floor` confirms a substituted non-detect rather than a genuinely continuous ",
+    "measurement that happens to be low. Features above ~20% cannot be treated as continuous.")))
+
+.bad <- .cens_tab[.cens_tab$pct_at_floor >= 20, ]
+if (nrow(.bad))
+  cat(sprintf("\n**%d feature(s) are at least 20%% censored**: `%s`.\n\n",
+              nrow(.bad), paste(.bad$feature, collapse = "`, `")))
+```
+
+```{r step17-outcome-detail, results='asis'}
+.oc <- data_raw %>%
+  dplyr::filter(feature == OUTCOME, visit_name == CONC_VISIT,
+                arm_name %in% cfg$maternal_arms) %>%
+  dplyr::group_by(arm_name, infant_arm) %>%
+  dplyr::summarise(n = sum(is.finite(log_assay_value)),
+                   pct_at_floor = round(.floor_pct(log_assay_value), 1),
+                   n_distinct = dplyr::n_distinct(round(log_assay_value, 6)),
+                   median = round(stats::median(log_assay_value, na.rm = TRUE), 3),
+                   max = round(max(log_assay_value, na.rm = TRUE), 3),
+                   .groups = "drop")
+print(knitr::kable(.oc, row.names = FALSE,
+  caption = sprintf(paste0("Table G2. Censoring in the outcome (%s) by maternal and infant arm. ",
+    "If the censored share differs by arm, then any arm comparison on this outcome is partly a ",
+    "comparison of detectability, which needs saying explicitly."), OUTCOME)))
+```
+
+## 17.2 Does the headline PRN result survive censoring-aware modelling?
+
+🧭 *Three specifications of the same question. Linear is the published form and
+is shown only as the reference. Logistic asks whether the antigen predicts
+being detectable at all. Censored-normal (Tobit) uses the level where observed
+and the detection limit where not, which is the specification the data call
+for.*
+
+```{r step17-refit, results='asis'}
+.cens_refit <- function(mode) {
+  W <- wide_for(mode); if (is.null(W) || !OUTCOME %in% names(W)) return(NULL)
+  out <- list()
+  for (A in PATHWAY_ANTIGENS) {
+    cf <- as.character(stats::na.omit(c(.mc_node(W, A, "_IgG1"),
+                                        .mc_node(W, A, "_IgG3"))))
+    if (!length(cf)) next
+    for (m in cfg$maternal_arms) {
+      d <- as.data.frame(W[W$arm_name == m, , drop = FALSE])
+      keep <- c(OUTCOME, cf)
+      dd <- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+      if (nrow(dd) < CENS_MIN_N) next
+      y <- dd[[OUTCOME]]
+      fl <- .at_floor(y); lim <- min(y, na.rm = TRUE)
+
+      r2_lin <- summary(stats::lm(stats::reformulate(cf, response = OUTCOME),
+                                  data = dd))$r.squared
+      # logistic: detectable vs at the limit
+      auc_det <- NA_real_; p_det <- NA_real_
+      if (sum(!fl) >= 5 && sum(fl) >= 5) {
+        dd$.det <- as.integer(!fl)
+        g <- tryCatch(stats::glm(stats::reformulate(cf, response = ".det"),
+                                 data = dd, family = stats::binomial()),
+                      error = function(e) NULL)
+        if (!is.null(g)) {
+          pr <- tryCatch(stats::predict(g, type = "response"), error = function(e) NULL)
+          if (!is.null(pr)) auc_det <- .auc01(pr, dd$.det)
+          g0 <- stats::glm(.det ~ 1, data = dd, family = stats::binomial())
+          p_det <- tryCatch(stats::anova(g0, g, test = "LRT")[["Pr(>Chi)"]][2],
+                            error = function(e) NA_real_)
+        }
+      }
+      # censored normal (Tobit), left-censored at the detection limit
+      tob_p <- NA_real_; tob_r2 <- NA_real_
+      if (have_surv && any(fl)) {
+        # Left-censored gaussian. event = 1 observed, 0 censored at `lim`.
+        # The Surv() call goes INSIDE the formula: reformulate(response = "sv")
+        # referred to a local object survreg could not find in `data`.
+        dd$.y  <- y
+        dd$.ev <- as.integer(!fl)
+        fml1 <- stats::as.formula(paste0(
+          "survival::Surv(.y, .ev, type = 'left') ~ ", paste(cf, collapse = " + ")))
+        fml0 <- stats::as.formula("survival::Surv(.y, .ev, type = 'left') ~ 1")
+        {
+          f1 <- tryCatch(survival::survreg(fml1, data = dd, dist = "gaussian"),
+                         error = function(e) NULL)
+          f0 <- tryCatch(survival::survreg(fml0, data = dd, dist = "gaussian"),
+                         error = function(e) NULL)
+          if (!is.null(f1) && !is.null(f0)) {
+            ll1 <- as.numeric(stats::logLik(f1)); ll0 <- as.numeric(stats::logLik(f0))
+            tob_p  <- stats::pchisq(2 * (ll1 - ll0), df = length(cf), lower.tail = FALSE)
+            tob_r2 <- 1 - exp(-2 * (ll1 - ll0) / nrow(dd))   # Cox-Snell pseudo-R2
+          }
+        }
+      }
+      out[[length(out) + 1]] <- data.frame(
+        mode = mode, antigen = A, arm = m, n = nrow(dd),
+        pct_censored = round(100 * mean(fl), 1),
+        R2_linear_PUBLISHED = round(r2_lin, 3),
+        AUC_detectable = round(auc_det, 3), p_detectable = signif(p_det, 3),
+        pseudoR2_tobit = round(tob_r2, 3), p_tobit = signif(tob_p, 3),
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (!length(out)) return(NULL)
+  do.call(rbind, out)
+}
+
+cr <- dplyr::bind_rows(lapply(intersect(c("raw"), MODES), .cens_refit))
+if (is.null(cr) || !nrow(cr)) {
+  cat("*No estimable cells.*\n\n")
+} else {
+  print(knitr::kable(cr, row.names = FALSE,
+    caption = paste0("Table G3. The complement-fixing subclass block predicting the outcome, ",
+      "under three specifications. `R2_linear_PUBLISHED` is the form behind the reported PRN ",
+      "result and is shown for comparison only. `AUC_detectable` asks whether the block ",
+      "separates detectable from undetectable subjects. `pseudoR2_tobit` is a left-censored ",
+      "normal model using the detection limit properly. If the linear R2 is high while the ",
+      "Tobit signal is weak, the published figure was largely detectability.")))
+  if (!have_surv)
+    cat("\n> `survival` is not installed, so the Tobit column is empty. Install it: this is the ",
+        "specification the data actually require.\n\n", sep = "")
+  cat(paste0("\n**How to read this.** For each cell compare the three columns. A high linear R2 ",
+             "with a high detectable-AUC and a weak Tobit signal means the model is separating ",
+             "detectable from undetectable rather than explaining the level of bactericidal ",
+             "activity -- a real finding, but a different and weaker one than the manuscript ",
+             "currently claims. A Tobit signal that holds up means the published R2 was ",
+             "optimistic in magnitude but right in direction.\n\n",
+             "**Scale caveat.** `pseudoR2_tobit` is Cox-Snell, bounded above by ",
+             "1 - exp(2*ll0/n), so it is NOT on the same scale as an OLS R-squared. Compare the ",
+             "two columns for direction and rough magnitude, never as a difference.\n\n"))
+}
+```
+
+## 17.2b The C41 test: does the FcγR contribution survive censoring?
+
+🧭 *Table G3 tests the subclass block only. The C41 claim is about what
+Fc-receptor binding adds BEYOND subclass — and that signal was strongest in TT,
+the arm where the outcome is 84% censored. This is the test that decides whether
+the FcγRIIIb-to-SBA association is a pathway question or a censoring artefact.*
+
+```{r step17-fcgr-incremental, results='asis'}
+.cens_incr <- function(mode) {
+  W <- wide_for(mode); if (is.null(W) || !OUTCOME %in% names(W)) return(NULL)
+  out <- list()
+  for (A in PATHWAY_ANTIGENS) {
+    cf <- as.character(stats::na.omit(c(.mc_node(W, A, "_IgG1"),
+                                        .mc_node(W, A, "_IgG3"))))
+    fg <- as.character(stats::na.omit(c(.mc_node(W, A, "_FcgR2a"),
+                                        .mc_node(W, A, "_FcgR3b"))))
+    if (!length(cf) || !length(fg)) next
+    for (m in cfg$maternal_arms) {
+      d <- as.data.frame(W[W$arm_name == m, , drop = FALSE])
+      keep <- unique(c(OUTCOME, cf, fg))
+      dd <- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+      if (nrow(dd) < CENS_MIN_N) next
+      y <- dd[[OUTCOME]]; fl <- .at_floor(y)
+
+      # (1) linear increment -- the published specification
+      m0 <- stats::lm(stats::reformulate(cf, response = OUTCOME), data = dd)
+      m1 <- stats::lm(stats::reformulate(c(cf, fg), response = OUTCOME), data = dd)
+      dr2_lin <- summary(m1)$r.squared - summary(m0)$r.squared
+      p_lin <- tryCatch(stats::anova(m0, m1)$`Pr(>F)`[2], error = function(e) NA_real_)
+
+      # (2) detectability increment
+      p_det <- NA_real_; dauc <- NA_real_
+      if (sum(!fl) >= 5 && sum(fl) >= 5) {
+        dd$.det <- as.integer(!fl)
+        g0 <- tryCatch(stats::glm(stats::reformulate(cf, response = ".det"),
+                                  data = dd, family = stats::binomial()),
+                       error = function(e) NULL)
+        g1 <- tryCatch(stats::glm(stats::reformulate(c(cf, fg), response = ".det"),
+                                  data = dd, family = stats::binomial()),
+                       error = function(e) NULL)
+        if (!is.null(g0) && !is.null(g1)) {
+          p_det <- tryCatch(stats::anova(g0, g1, test = "LRT")[["Pr(>Chi)"]][2],
+                            error = function(e) NA_real_)
+          a0 <- .auc01(stats::predict(g0, type = "response"), dd$.det)
+          a1 <- .auc01(stats::predict(g1, type = "response"), dd$.det)
+          dauc <- a1 - a0
+        }
+      }
+
+      # (3) censored-normal increment -- the specification the data require
+      p_tob <- NA_real_; dll <- NA_real_
+      if (have_surv && any(fl)) {
+        dd$.y <- y; dd$.ev <- as.integer(!fl)
+        f0 <- tryCatch(survival::survreg(stats::as.formula(paste0(
+                "survival::Surv(.y, .ev, type = 'left') ~ ", paste(cf, collapse = " + "))),
+                data = dd, dist = "gaussian"), error = function(e) NULL)
+        f1 <- tryCatch(survival::survreg(stats::as.formula(paste0(
+                "survival::Surv(.y, .ev, type = 'left') ~ ",
+                paste(c(cf, fg), collapse = " + "))),
+                data = dd, dist = "gaussian"), error = function(e) NULL)
+        if (!is.null(f0) && !is.null(f1)) {
+          l0 <- as.numeric(stats::logLik(f0)); l1 <- as.numeric(stats::logLik(f1))
+          dll <- l1 - l0
+          p_tob <- stats::pchisq(2 * dll, df = length(fg), lower.tail = FALSE)
+        }
+      }
+      out[[length(out) + 1]] <- data.frame(
+        mode = mode, antigen = A, arm = m, n = nrow(dd),
+        pct_censored = round(100 * mean(fl), 1),
+        dR2_linear_PUBLISHED = round(dr2_lin, 3), p_linear = signif(p_lin, 3),
+        dAUC_detectability = round(dauc, 3), p_detectability = signif(p_det, 3),
+        p_tobit = signif(p_tob, 3),
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (!length(out)) return(NULL)
+  do.call(rbind, out)
+}
+
+ci <- dplyr::bind_rows(lapply(intersect(c("raw"), MODES), .cens_incr))
+if (is.null(ci) || !nrow(ci)) cat("*No estimable cells.*\n\n") else {
+  # Harmonised BH correction across the antigen x arm family, per A1.
+  ci$q_tobit <- signif(stats::p.adjust(ci$p_tobit, method = "BH"), 3)
+  print(knitr::kable(ci, row.names = FALSE,
+    caption = paste0("Table G4. What the Fc-receptor block adds BEYOND the complement-fixing ",
+      "subclasses, under three specifications. `dR2_linear_PUBLISHED` is the form in which the ",
+      "C41 anomaly was observed. `p_tobit` is the same increment under a left-censored normal ",
+      "model. If the linear increment is significant only where censoring is high, and the Tobit ",
+      "increment is not, the FcgR-to-SBA association is an artefact of the detection limit and ",
+      "not a mechanistic claim to defend.")))
+  cat(paste0("\n**The decisive comparison** is the TT rows against the Tdap-IPV rows. The C41 ",
+             "signal appeared at 84% censoring and was absent at 30%. If `p_tobit` removes it, ",
+             "C41 is answered on measurement grounds and neither the branch respecification nor ",
+             "the glycan common-cause argument is needed to explain it.\n\n"))
+}
+```
+
+## 17.2c Decomposing the surviving FcγR signal
+
+🧭 *Table G4 shows the FcγR increment is real, so it needs a mechanism. This
+splits it in two. FcγR2a carries what FcγR binding shares with antibody
+quantity, subclass and galactosylation — all of which DO reach complement.
+The residual of FcγR3b on FcγR2a approximates the afucosylation-specific
+component, which raises FcγRIII binding ~17-fold and does NOT raise C1q
+binding. If the signal lives in the shared part, a common Fc-quality cause
+explains it. If it lives in the 3b-specific residual, there is no complement
+route and the association must be confounded.*
+
+```{r step17-decompose, results='asis'}
+.cens_decomp <- function(mode) {
+  W <- wide_for(mode); if (is.null(W) || !OUTCOME %in% names(W)) return(NULL)
+  out <- list()
+  .tob_lrt <- function(dd, base, add) {
+    if (!have_surv || !length(add)) return(NA_real_)
+    f0 <- tryCatch(survival::survreg(stats::as.formula(paste0(
+            "survival::Surv(.y, .ev, type = 'left') ~ ",
+            if (length(base)) paste(base, collapse = " + ") else "1")),
+            data = dd, dist = "gaussian"), error = function(e) NULL)
+    f1 <- tryCatch(survival::survreg(stats::as.formula(paste0(
+            "survival::Surv(.y, .ev, type = 'left') ~ ",
+            paste(c(base, add), collapse = " + "))),
+            data = dd, dist = "gaussian"), error = function(e) NULL)
+    if (is.null(f0) || is.null(f1)) return(NA_real_)
+    stats::pchisq(2 * (as.numeric(stats::logLik(f1)) - as.numeric(stats::logLik(f0))),
+                  df = length(add), lower.tail = FALSE)
+  }
+  for (A in PATHWAY_ANTIGENS) {
+    cf <- as.character(stats::na.omit(c(.mc_node(W, A, "_IgG1"), .mc_node(W, A, "_IgG3"))))
+    f2 <- .mc_node(W, A, "_FcgR2a"); f3 <- .mc_node(W, A, "_FcgR3b")
+    if (!length(cf) || is.na(f2) || is.na(f3)) next
+    for (m in cfg$maternal_arms) {
+      d <- as.data.frame(W[W$arm_name == m, , drop = FALSE])
+      keep <- unique(c(OUTCOME, cf, f2, f3))
+      dd <- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+      if (nrow(dd) < CENS_MIN_N) next
+      y <- dd[[OUTCOME]]; fl <- .at_floor(y)
+      dd$.y <- y; dd$.ev <- as.integer(!fl)
+      # afucosylation-specific component: FcgR3b orthogonalised on FcgR2a
+      rr <- stats::lm(stats::reformulate(f2, response = f3), data = dd)
+      dd$.r3b <- as.numeric(stats::residuals(rr))
+      r2_3b <- summary(rr)$r.squared
+      out[[length(out) + 1]] <- data.frame(
+        mode = mode, antigen = A, arm = m, n = nrow(dd),
+        pct_censored = round(100 * mean(fl), 1),
+        cor_2a_3b = round(suppressWarnings(stats::cor(dd[[f2]], dd[[f3]],
+                                                      use = "complete.obs")), 3),
+        R2_3b_on_2a = round(r2_3b, 3),
+        p_shared_FcgR2a  = signif(.tob_lrt(dd, cf, f2), 3),
+        p_3b_specific    = signif(.tob_lrt(dd, c(cf, f2), ".r3b"), 3),
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (!length(out)) return(NULL)
+  do.call(rbind, out)
+}
+
+cd5 <- dplyr::bind_rows(lapply(intersect(c("raw"), MODES), .cens_decomp))
+if (is.null(cd5) || !nrow(cd5)) cat("*No estimable cells.*\n\n") else {
+  # Each component is its own family of 6 tests (3 antigens x 2 arms).
+  cd5$q_shared      <- signif(stats::p.adjust(cd5$p_shared_FcgR2a, method = "BH"), 3)
+  cd5$q_3b_specific <- signif(stats::p.adjust(cd5$p_3b_specific,   method = "BH"), 3)
+  print(knitr::kable(cd5, row.names = FALSE,
+    caption = paste0("Table G5. The FcgR increment split into its shared and FcgR3b-specific ",
+      "parts, both tested under the left-censored normal model. `p_shared_FcgR2a` is what FcgR2a ",
+      "adds beyond the complement-fixing subclasses -- the component that tracks quantity, ",
+      "subclass and galactosylation, all of which have routes to complement. `p_3b_specific` is ",
+      "what the FcgR3b residual adds on top, approximating the afucosylation-specific component, ",
+      "which enhances FcgRIII binding but not C1q. `R2_3b_on_2a` shows how much of FcgR3b the ",
+      "orthogonalisation removes; a value near 1 leaves little residual and the test is ",
+      "correspondingly weak. `q_` columns are Benjamini-Hochberg adjusted across the six ",
+      "antigen-by-arm cells within each component, per the harmonised correction adopted ",
+      "elsewhere in the chapter.")))
+  cat(paste0("\n**Reading G5.** Shared significant with 3b-specific null is the coherent ",
+             "result: FcgR binding is informative because it indexes Fc properties that also ",
+             "drive complement activation, exactly as the galactosylation literature predicts, ",
+             "and no Fc-receptor pathway to bacterial killing needs to be invoked. ",
+             "3b-specific significant is the problematic result: afucosylation has no complement ",
+             "route, so such an association points to residual confounding or to something the ",
+             "orthogonalisation has not isolated -- and it should be reported as unexplained ",
+             "rather than mechanistic.\n\n",
+             "**Read the q columns, not the p columns, for the 3b-specific test.** It is one ",
+             "test per cell across six cells, and a single nominal hit is close to the number ",
+             "expected by chance. Note also that the orthogonalisation leaves MORE residual ",
+             "variance in the TT cells (R2_3b_on_2a 0.13-0.26) than in Tdap-IPV (0.56), so the ",
+             "3b-specific test is better powered in TT -- a null there is informative rather ",
+             "than merely underpowered.\n\n"))
+}
+```
+
+## 17.3 What to do about it
+
+```{r step17-recommend, results='asis'}
+cat(paste0(
+"**For the outcome.** With this much censoring, ", OUTCOME, " should not be an ",
+"outcome in an ordinary linear model anywhere in the chapter. Three defensible ",
+"options, in descending preference:\n\n",
+"1. **Left-censored (Tobit) regression** throughout, which uses the level where ",
+"observed and the limit where not. Table G3 shows whether conclusions change.\n",
+"2. **Dichotomise explicitly** into detectable versus undetectable and report ",
+"logistic models, stating plainly that the analysis is of detectability. Honest, ",
+"and with 84% at the floor it is close to all the information there is.\n",
+"3. **Restrict to detectable subjects** for a level analysis, reported as a ",
+"conditional result with its own reduced n, alongside option 2.\n\n",
+"**For the structural models.** lavaan can treat a censored outcome as ordered ",
+"categorical with the WLSMV estimator (`ordered = \"", OUTCOME, "\"`). That is ",
+"the principled route to a path model here, and it is worth one run before ",
+"concluding that no structure fits -- the current verdict of 2 admissible cells ",
+"in 14 was reached with an outcome that violates the estimator's assumptions.\n\n",
+"**On the arm asymmetry specifically.** Because censoring differs so sharply ",
+"between arms (30% against 83%), any cross-arm comparison on this outcome is ",
+"partly a comparison of detectability, and any within-TT model is close to a ",
+"logistic model on detectability whatever estimator is nominally used. Report ",
+"TT-arm SBA findings as detectability, or restrict level analyses to Tdap-IPV ",
+"and say so.\n\n",
+"**For the chapter beyond this section.** Any analysis using this outcome ",
+"inherits the problem, including the responder-score work in the maternal ",
+"analysis and the forward-prediction models. The censoring inventory in Table ",
+"G1 flags every affected feature, not only the outcome.\n\n",
+"**One thing to check in the data rather than the model.** Table G1's ",
+"`n_distinct` column tells you whether the floor is a substituted constant or a ",
+"genuine assay limit with measurement noise around it. If the minimum is a ",
+"round number shared by hundreds of rows, it was imputed, and the imputation ",
+"rule matters: substituting the limit, half the limit, or zero gives different ",
+"coefficients. Whoever built the assay pipeline will know which was used; it ",
+"belongs in the methods either way.\n\n"))
+```

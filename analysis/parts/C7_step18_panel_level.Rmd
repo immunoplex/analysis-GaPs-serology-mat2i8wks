@@ -1,0 +1,441 @@
+# Step 18 — Panel-level cross-antigen structure (A7) {#step18}
+
+```{r step18-setup, include=FALSE}
+.stage("18", "panel-level cross-antigen coupling (A7)")
+
+PANEL_MIN_N   <- if (exists("PANEL_MIN_N"))   PANEL_MIN_N   else 40L
+PANEL_MIN_ANT <- if (exists("PANEL_MIN_ANT")) PANEL_MIN_ANT else 3L   # antigens needed to pool
+
+# A7 needs IgG1 for EVERY panel antigen, not only PATHWAY_ANTIGENS, so this
+# fragment builds its own wide frame rather than reusing path_wide (which
+# carries subclasses for the three pathway antigens only).
+.panel_analytes <- c("IgG", "IgG1", "FcgR2a", "FcgR3b", "ADCD", "ADCP", "ADNP")
+.panel_feats <- keep_present(as.vector(t(outer(ALL_ANTIGENS, .panel_analytes,
+                                               paste, sep = "_"))))
+PANEL_W <- data_raw %>%
+  dplyr::filter(feature %in% c(.panel_feats, OUTCOME),
+                visit_name == CONC_VISIT, arm_name %in% cfg$maternal_arms) %>%
+  dplyr::distinct(subject_accession, feature, .keep_all = TRUE) %>%
+  dplyr::select(subject_accession, arm_name, infant_arm, feature, log_assay_value) %>%
+  tidyr::pivot_wider(id_cols = c(subject_accession, arm_name, infant_arm),
+                     names_from = feature, values_from = log_assay_value) %>%
+  as.data.frame()
+
+# which antigens actually carry each analyte at this visit
+.ant_with <- function(an) ALL_ANTIGENS[paste0(ALL_ANTIGENS, "_", an) %in% names(PANEL_W)]
+RECEPTORS <- intersect(c("FcgR2a", "FcgR3b"), .panel_analytes)
+EFFECTORS7 <- c("ADCD", "ADCP", "ADNP")
+
+# ---- partial correlation of x and y given z, on complete cases -------------
+.pcor <- function(d, x, y, z = character()) {
+  v <- c(x, y, z); if (!all(v %in% names(d))) return(NULL)
+  dd <- d[stats::complete.cases(d[, v, drop = FALSE]), v, drop = FALSE]
+  n <- nrow(dd); if (n < PANEL_MIN_N) return(NULL)
+  if (!length(z)) {
+    r <- suppressWarnings(stats::cor(dd[[x]], dd[[y]]))
+  } else {
+    rx <- stats::residuals(stats::lm(stats::reformulate(z, response = x), data = dd))
+    ry <- stats::residuals(stats::lm(stats::reformulate(z, response = y), data = dd))
+    r <- suppressWarnings(stats::cor(rx, ry))
+  }
+  if (!is.finite(r)) return(NULL)
+  r <- max(min(r, 0.999), -0.999)
+  list(r = r, n = n, z_fisher = atanh(r), var_z = 1 / (n - 3 - length(z)))
+}
+
+# ---- DerSimonian-Laird random-effects pooling on Fisher z ------------------
+# Implemented directly rather than via metafor so the fragment carries no extra
+# dependency. Antigens are the units being pooled: the panel-level estimate is
+# the average coupling across antigens, and tau2/I2 say whether the antigens
+# agree -- which is precisely the question C43 raises.
+.pool_z <- function(zs, vs) {
+  k <- length(zs); if (k < 2) return(NULL)
+  w <- 1 / vs
+  fe <- sum(w * zs) / sum(w)
+  Q  <- sum(w * (zs - fe)^2)
+  C  <- sum(w) - sum(w^2) / sum(w)
+  tau2 <- max(0, (Q - (k - 1)) / C)
+  ws <- 1 / (vs + tau2)
+  mu <- sum(ws * zs) / sum(ws)
+  se <- sqrt(1 / sum(ws))
+  list(k = k, r_pooled = tanh(mu), lo = tanh(mu - 1.96 * se), hi = tanh(mu + 1.96 * se),
+       p = 2 * stats::pnorm(abs(mu / se), lower.tail = FALSE),
+       Q = Q, Q_p = stats::pchisq(Q, df = k - 1, lower.tail = FALSE),
+       tau2 = tau2, I2 = if (Q > 0) max(0, (Q - (k - 1)) / Q) else 0)
+}
+```
+
+## 18.0 What C43 asks, and why it matters beyond presentation
+
+> *"It may be useful to consider overall patterns here across different antigens
+> rather than looking at the individual antigen-specific endpoints."*
+
+Attached to: *"ADCD aligned mainly with FcγRIIa, whereas phagocytic functions,
+particularly ADNP, aligned with FcγRIIIb."*
+
+That sentence is a claim about **which receptor pairs with which effector
+function**, and v24 supports it from single-antigen models. The reviewer is
+asking whether it holds as a property of the panel. Treating antigens as
+replicates converts an informal impression into an estimate with a heterogeneity
+statistic attached, which is a stronger form of the same claim if it holds and
+an honest retraction if it does not.
+
+It also bears directly on **A6**. A6 concluded that Fc-receptor binding predicts
+bactericidal activity only through the component it shares with antibody
+quantity, subclass and Fc galactosylation — a *host-level* Fc property rather
+than a receptor-specific pathway. A host-level property should be
+**antigen-general**: a mother whose IgG engages FcγRIIIb well for pertactin
+should do so for tetanus toxoid too. If instead each antigen's coupling is
+idiosyncratic, the shared-Fc-quality reading is much weaker. Part 18.1 tests
+exactly this, so A7 is a check on A6's mechanism and not only a presentational
+change.
+
+Three questions, in order:
+
+1. **Are the analytes antigen-general at subject level?** (18.1)
+2. **Does the receptor–effector alignment hold across the panel?** (18.2–18.3)
+3. **Does a panel-level Fc-quality score predict function, and does it add to
+   the antigen-matched measure?** (18.4)
+
+---
+
+## 18.1 Is each analyte an antigen-general subject property?
+
+🧭 *For each analyte, the average correlation across antigen pairs within
+subject — first raw, then after removing the subject's own matched total IgG for
+each antigen. The raw version conflates "this subject has a lot of antibody"
+with "this subject's antibody engages well"; the adjusted version isolates the
+latter, which is what a host-level Fc-quality trait would look like.*
+
+```{r step18-general, results='asis'}
+.pairwise_general <- function(analyte) {
+  ants <- .ant_with(analyte)
+  if (length(ants) < 2) return(NULL)
+  out <- list()
+  for (m in cfg$maternal_arms) {
+    d <- PANEL_W[PANEL_W$arm_name == m, , drop = FALSE]
+    rr <- list(); ra <- list()
+    for (i in seq_along(ants)) for (j in seq_along(ants)) {
+      if (j <= i) next
+      x <- paste0(ants[i], "_", analyte); y <- paste0(ants[j], "_", analyte)
+      p1 <- .pcor(d, x, y)
+      if (!is.null(p1)) rr[[length(rr) + 1]] <- p1$r
+      # adjust each analyte for ITS OWN antigen's total IgG
+      z <- intersect(c(paste0(ants[i], "_IgG"), paste0(ants[j], "_IgG")), names(d))
+      if (length(z) == 2) {
+        p2 <- .pcor(d, x, y, z)
+        if (!is.null(p2)) ra[[length(ra) + 1]] <- p2$r
+      }
+    }
+    if (!length(rr)) next
+    out[[length(out) + 1]] <- data.frame(
+      analyte = analyte, arm = m, n_antigens = length(ants),
+      n_pairs = length(rr),
+      median_r_raw = round(stats::median(unlist(rr)), 3),
+      median_r_adj_for_total_IgG =
+        if (length(ra)) round(stats::median(unlist(ra)), 3) else NA_real_,
+      stringsAsFactors = FALSE)
+  }
+  if (!length(out)) return(NULL)
+  do.call(rbind, out)
+}
+gen <- dplyr::bind_rows(lapply(c("IgG1", RECEPTORS, EFFECTORS7), .pairwise_general))
+if (is.null(gen) || !nrow(gen)) cat("*No analyte had two or more antigens.*\n\n") else {
+  print(knitr::kable(gen, row.names = FALSE,
+    caption = paste0("Table P1. Cross-antigen concordance per analyte. `median_r_raw` is the ",
+      "median correlation between the same analyte measured against different antigens, within ",
+      "subject. `median_r_adj_for_total_IgG` removes each antigen's own total IgG first, so it ",
+      "asks whether a subject's Fc engagement is consistent across antigens ONCE antibody ",
+      "quantity is accounted for. A high adjusted value is the signature of a host-level ",
+      "property; a value near zero means the analyte is antigen-specific and a panel-level ",
+      "summary would be averaging unlike things.")))
+  cat(paste0("\n**Read the adjusted column for A6's hypothesis.** A6 attributed the ",
+             "Fc-receptor contribution to a shared Fc-quality determinant. That predicts ",
+             "substantial antigen-general structure in `FcgR2a` and `FcgR3b` after removing ",
+             "matched total IgG. If the adjusted concordance is near zero, the shared-quality ",
+             "reading needs weakening even though A6's decomposition stands on its own.\n\n"))
+}
+```
+
+---
+
+## 18.2 Receptor–effector alignment, pooled across antigens
+
+🧭 *The v24 claim tested directly. For each antigen, the partial correlation
+between a receptor and an effector function, adjusted for matched IgG1 so the
+association is not simply shared antibody quantity. Antigens are then pooled
+with random effects. `I2` says whether the antigens agree.*
+
+```{r step18-alignment, results='asis'}
+align_rows <- list(); align_detail <- list()
+for (mode in (if (RUN_STD_RERUNS) MODES else "raw")) {
+  W <- if (mode == "raw") PANEL_W else {
+    Wm <- wide_for(mode)
+    if (is.null(Wm)) NULL else as.data.frame(Wm)
+  }
+  if (is.null(W) || !nrow(W)) next
+  for (m in cfg$maternal_arms) {
+    d <- W[W$arm_name == m, , drop = FALSE]
+    for (rc in RECEPTORS) for (ef in EFFECTORS7) {
+      ants <- ALL_ANTIGENS[
+        paste0(ALL_ANTIGENS, "_", rc) %in% names(d) &
+        paste0(ALL_ANTIGENS, "_", ef) %in% names(d)]
+      zs <- c(); vs <- c(); used <- c()
+      for (A in ants) {
+        z <- intersect(paste0(A, "_IgG1"), names(d))
+        p <- .pcor(d, paste0(A, "_", rc), paste0(A, "_", ef), z)
+        if (is.null(p)) next
+        zs <- c(zs, p$z_fisher); vs <- c(vs, p$var_z); used <- c(used, A)
+        align_detail[[length(align_detail) + 1]] <- data.frame(
+          mode = mode, arm = m, receptor = rc, effector = ef, antigen = A,
+          n = p$n, r_partial = round(p$r, 3), stringsAsFactors = FALSE)
+      }
+      if (length(zs) < PANEL_MIN_ANT) next
+      pl <- .pool_z(zs, vs); if (is.null(pl)) next
+      align_rows[[length(align_rows) + 1]] <- data.frame(
+        mode = mode, arm = m, receptor = rc, effector = ef,
+        n_antigens = pl$k, antigens = paste(used, collapse = "/"),
+        r_pooled = round(pl$r_pooled, 3),
+        CI = sprintf("%.2f to %.2f", pl$lo, pl$hi),
+        p = signif(pl$p, 3), I2 = round(100 * pl$I2, 1),
+        Q_p = signif(pl$Q_p, 3), stringsAsFactors = FALSE)
+    }
+  }
+}
+if (!length(align_rows)) cat("*Not enough antigens to pool any receptor-effector pair.*\n\n") else {
+  at <- do.call(rbind, align_rows)
+  at$q <- signif(stats::p.adjust(at$p, method = "BH"), 3)
+  print(knitr::kable(at, row.names = FALSE,
+    caption = paste0("Table P2. Receptor-effector coupling pooled across antigens, adjusted for ",
+      "matched IgG1, within arm. `r_pooled` is the panel-level partial correlation with antigens ",
+      "as units; `I2` is the share of variation between antigens rather than within. High I2 ",
+      "means the coupling is antigen-specific and the panel average is not a good summary -- ",
+      "which would itself answer C43, in the negative. q is BH-adjusted across this table.")))
+  cat("\n")
+  # the specific v24 claim, as a contrast
+  w <- at %>%
+    dplyr::select(mode, arm, receptor, effector, r_pooled) %>%
+    tidyr::pivot_wider(names_from = c(receptor, effector), values_from = r_pooled)
+  print(knitr::kable(w, row.names = FALSE,
+    caption = paste0("Table P2b. The same pooled estimates laid out for the v24 claim. That ",
+      "claim requires FcgR2a-ADCD to exceed FcgR3b-ADCD, AND FcgR3b-ADNP to exceed ",
+      "FcgR2a-ADNP. Both contrasts must hold for the sentence as written to be supported.")))
+}
+```
+
+```{r step18-alignment-detail, results='asis'}
+if (length(align_detail)) {
+  ad <- do.call(rbind, align_detail)
+  ad <- ad[ad$mode == "raw", ]
+  if (nrow(ad)) {
+    wide <- ad %>%
+      dplyr::mutate(pair = paste(receptor, effector, sep = "-")) %>%
+      dplyr::select(arm, antigen, pair, r_partial) %>%
+      tidyr::pivot_wider(names_from = pair, values_from = r_partial)
+    print(knitr::kable(wide, row.names = FALSE,
+      caption = paste0("Table P3. Per-antigen partial correlations behind Table P2 (raw mode). ",
+        "Inspect this before trusting a pooled estimate: one antigen driving the panel average ",
+        "is a different finding from a consistent pattern across all of them.")))
+  }
+}
+```
+
+---
+
+## 18.3 IgG1 → receptor coupling across the panel, and the arm contrast
+
+🧭 *v24 reported stronger IgG1–FcγRIIIb coupling after Tdap-IPV
+(interaction p < 0.001) from the pertactin model. Pooled across antigens, does
+that arm difference hold panel-wide?*
+
+```{r step18-igg1-coupling, results='asis'}
+cp_rows <- list()
+for (rc in RECEPTORS) for (m in cfg$maternal_arms) {
+  d <- PANEL_W[PANEL_W$arm_name == m, , drop = FALSE]
+  ants <- ALL_ANTIGENS[
+    paste0(ALL_ANTIGENS, "_", rc) %in% names(d) &
+    paste0(ALL_ANTIGENS, "_IgG1") %in% names(d)]
+  zs <- c(); vs <- c(); used <- c()
+  for (A in ants) {
+    p <- .pcor(d, paste0(A, "_IgG1"), paste0(A, "_", rc))
+    if (is.null(p)) next
+    zs <- c(zs, p$z_fisher); vs <- c(vs, p$var_z); used <- c(used, A)
+  }
+  if (length(zs) < PANEL_MIN_ANT) next
+  pl <- .pool_z(zs, vs); if (is.null(pl)) next
+  cp_rows[[length(cp_rows) + 1]] <- data.frame(
+    receptor = rc, arm = m, n_antigens = pl$k, antigens = paste(used, collapse = "/"),
+    r_pooled = round(pl$r_pooled, 3),
+    CI = sprintf("%.2f to %.2f", pl$lo, pl$hi),
+    I2 = round(100 * pl$I2, 1), stringsAsFactors = FALSE)
+}
+if (!length(cp_rows)) cat("*Not enough antigens to pool.*\n\n") else {
+  ct <- do.call(rbind, cp_rows)
+  print(knitr::kable(ct, row.names = FALSE,
+    caption = paste0("Table P4. IgG1-to-receptor coupling pooled across antigens, by arm. ",
+      "Comparing the two arms within a receptor is the panel-level version of the v24 ",
+      "interaction claim; overlapping intervals would mean the arm difference does not ",
+      "generalise beyond the antigen it was found in.")))
+  cat(paste0("\n**Caution on the arm comparison.** These are separate pooled estimates, not an ",
+             "interaction test, so overlapping confidence intervals are suggestive rather than ",
+             "conclusive. A formal panel-level interaction needs the subject-level data in long ",
+             "form with antigen as a random effect, which is beyond what this fragment fits.\n\n"))
+}
+```
+
+---
+
+## 18.4 A panel-level Fc-quality score
+
+🧭 *The direct test of A6's mechanism. If Fc engagement is a host-level property,
+then averaging each subject's receptor-binding residual across all panel
+antigens should give a cleaner measure of it than any single antigen — and that
+panel score should predict function. If the panel score adds nothing beyond the
+antigen-matched measure, the property is antigen-specific after all.*
+
+```{r step18-panel-score, results='asis'}
+#' `exclude` drops antigens from the score. Passing the focal antigen gives a
+#' LEAVE-FOCAL-OUT score.
+#'
+#' NOTE, so this is not "fixed" again: `p_lofo_beyond_matched` comes out
+#' IDENTICAL to `p_panel_beyond_matched`, and that is an algebraic identity
+#' rather than a fault. The all-antigen score is
+#'     .panel = (5/6) * .panel_lofo + (1/6) * PRN_z,
+#' and the comparator .matched already spans PRN_z. Conditioning on .matched
+#' therefore makes "add .panel" and "add .panel_lofo" the same model, so the
+#' likelihood-ratio tests coincide. The identity is a PROOF that the original
+#' panel-versus-matched comparison was already independent of the focal antigen.
+#' The leave-one-out columns remain worth printing because the reverse tests do
+#' differ: `p_matched_beyond_panel` and `p_matched_beyond_lofo` have different
+#' baselines (one containing the focal antigen, one not).
+.panel_score <- function(d, rc, exclude = character()) {
+  ants <- ALL_ANTIGENS[
+    paste0(ALL_ANTIGENS, "_", rc) %in% names(d) &
+    paste0(ALL_ANTIGENS, "_IgG1") %in% names(d)]
+  ants <- setdiff(ants, exclude)
+  if (length(ants) < PANEL_MIN_ANT) return(NULL)
+  M <- matrix(NA_real_, nrow = nrow(d), ncol = length(ants),
+              dimnames = list(NULL, ants))
+  for (A in ants) {
+    x <- d[[paste0(A, "_IgG1")]]; y <- d[[paste0(A, "_", rc)]]
+    ok <- is.finite(x) & is.finite(y)
+    if (sum(ok) < PANEL_MIN_N) next
+    fit <- tryCatch(stats::lm(y[ok] ~ x[ok]), error = function(e) NULL)
+    if (is.null(fit)) next
+    r <- rep(NA_real_, nrow(d)); r[ok] <- as.numeric(stats::residuals(fit))
+    M[, A] <- as.numeric(scale(r))
+  }
+  keep <- colSums(is.finite(M)) >= PANEL_MIN_N
+  if (sum(keep) < PANEL_MIN_ANT) return(NULL)
+  M <- M[, keep, drop = FALSE]
+  list(score = rowMeans(M, na.rm = TRUE), antigens = colnames(M),
+       n_used = rowSums(is.finite(M)))
+}
+
+.cens_lrt7 <- function(dd, ycol, base, add) {
+  add <- intersect(add, names(dd)); base <- intersect(base, names(dd))
+  if (!length(add) || !requireNamespace("survival", quietly = TRUE))
+    return(NA_real_)
+  y <- dd[[ycol]]; m <- min(y, na.rm = TRUE); fl <- abs(y - m) < 1e-9
+  dd$.y <- y; dd$.ev <- as.integer(!fl)
+  rhs0 <- if (length(base)) paste(base, collapse = " + ") else "1"
+  f0 <- tryCatch(survival::survreg(stats::as.formula(paste0(
+          "survival::Surv(.y, .ev, type = 'left') ~ ", rhs0)), data = dd,
+          dist = "gaussian"), error = function(e) NULL)
+  f1 <- tryCatch(survival::survreg(stats::as.formula(paste0(
+          "survival::Surv(.y, .ev, type = 'left') ~ ",
+          paste(c(base, add), collapse = " + "))), data = dd,
+          dist = "gaussian"), error = function(e) NULL)
+  if (is.null(f0) || is.null(f1)) return(NA_real_)
+  stats::pchisq(2 * (as.numeric(stats::logLik(f1)) - as.numeric(stats::logLik(f0))),
+                df = length(add), lower.tail = FALSE)
+}
+
+ps_rows <- list()
+for (rc in RECEPTORS) for (m in cfg$maternal_arms) {
+  d <- PANEL_W[PANEL_W$arm_name == m, , drop = FALSE]
+  sc <- .panel_score(d, rc); if (is.null(sc)) next
+  d$.panel <- sc$score
+  sc_lo <- .panel_score(d, rc, exclude = FOCAL_ANTIGEN)
+  d$.panel_lofo <- if (!is.null(sc_lo)) sc_lo$score else NA_real_
+  # antigen-matched comparator: the focal antigen's own receptor residual
+  fa <- FOCAL_ANTIGEN
+  mx <- paste0(fa, "_IgG1"); my <- paste0(fa, "_", rc)
+  if (!all(c(mx, my) %in% names(d))) next
+  ok <- is.finite(d[[mx]]) & is.finite(d[[my]])
+  d$.matched <- NA_real_
+  if (sum(ok) >= PANEL_MIN_N) {
+    f <- stats::lm(d[[my]][ok] ~ d[[mx]][ok])
+    d$.matched[ok] <- as.numeric(stats::residuals(f))
+  }
+  cf <- intersect(paste0(fa, c("_IgG1", "_IgG3")), names(d))
+  keep <- c(OUTCOME, ".panel", ".panel_lofo", ".matched", cf)
+  keep <- keep[vapply(keep, function(k) any(is.finite(d[[k]])), logical(1))]
+  dd <- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+  if (nrow(dd) < PANEL_MIN_N) next
+  ps_rows[[length(ps_rows) + 1]] <- data.frame(
+    receptor = rc, arm = m, n = nrow(dd),
+    n_antigens_in_score = length(sc$antigens),
+    antigens = paste(sc$antigens, collapse = "/"),
+    p_panel_beyond_subclass   = signif(.cens_lrt7(dd, OUTCOME, cf, ".panel"), 3),
+    p_matched_beyond_subclass = signif(.cens_lrt7(dd, OUTCOME, cf, ".matched"), 3),
+    p_panel_beyond_matched    = signif(.cens_lrt7(dd, OUTCOME, c(cf, ".matched"), ".panel"), 3),
+    p_matched_beyond_panel    = signif(.cens_lrt7(dd, OUTCOME, c(cf, ".panel"), ".matched"), 3),
+    n_antigens_lofo = if (is.null(sc_lo)) NA_integer_ else length(sc_lo$antigens),
+    p_lofo_beyond_matched     = if (".panel_lofo" %in% names(dd))
+      signif(.cens_lrt7(dd, OUTCOME, c(cf, ".matched"), ".panel_lofo"), 3) else NA_real_,
+    p_matched_beyond_lofo     = if (".panel_lofo" %in% names(dd))
+      signif(.cens_lrt7(dd, OUTCOME, c(cf, ".panel_lofo"), ".matched"), 3) else NA_real_,
+    stringsAsFactors = FALSE)
+}
+if (!length(ps_rows)) cat("*Panel score not estimable.*\n\n") else {
+  pt <- do.call(rbind, ps_rows)
+  print(knitr::kable(pt, row.names = FALSE,
+    caption = sprintf(paste0("Table P5. A panel-level Fc-engagement score (mean across antigens ",
+      "of each subject's receptor-binding residual on matched IgG1) predicting %s, within arm, ",
+      "under a left-censored model. The comparator is the same residual for %s alone. ",
+      "`p_panel_beyond_matched` is the question C43 raises: does the cross-antigen summary carry ",
+      "information the single antigen does not? The `_lofo_` columns repeat that test with the ",
+      "focal antigen REMOVED from the score, so the two predictors share no measurement -- read ",
+      "`p_lofo_beyond_matched` is expected to EQUAL `p_panel_beyond_matched`: once the matched ",
+      "residual is in the model, the full and leave-one-out scores span the same space, so the ",
+      "identity confirms the panel-versus-matched test is independent of the focal antigen ",
+      "rather than indicating an error. The reverse columns do differ, because their baselines ",
+      "differ."), OUTCOME, FOCAL_ANTIGEN)))
+  cat(paste0("\n**How this bears on A6.** A6 concluded the Fc-receptor contribution to ",
+             "bactericidal activity is carried by a determinant shared with quantity, subclass ",
+             "and galactosylation. If the panel score outperforms the antigen-matched residual, ",
+             "that determinant is a host-level Fc property and A6's reading is strengthened. If ",
+             "the antigen-matched residual wins, the contribution is antigen-specific and A6's ",
+             "shared-quality language should be narrowed to 'shared with the matched antibody' ",
+             "rather than 'a host Fc property'.\n\n"))
+}
+```
+
+---
+
+## 18.5 How to read this step
+
+1. **Table P1, adjusted column, first.** It decides whether a panel-level
+   summary is meaningful at all. Near-zero adjusted concordance means the
+   analytes are antigen-specific and any pooled estimate averages unlike things
+   — which answers C43 in the negative and is a legitimate answer.
+2. **Table P2b for the v24 sentence.** It requires *both* FcγR2a–ADCD to exceed
+   FcγR3b–ADCD *and* FcγR3b–ADNP to exceed FcγR2a–ADNP. One contrast holding is
+   not the claim as written.
+3. **Table P2's `I2` before its `r_pooled`.** A pooled correlation with I² near
+   90% is not a panel property; check Table P3 for whether one antigen is
+   carrying it.
+4. **Table P4 cautiously.** Two separate pooled estimates are not an interaction
+   test, and the caveat is stated in the output.
+5. **Table P5 for the A6 link.** Whether the panel score beats the
+   antigen-matched residual determines how broadly A6's "shared Fc quality" can
+   be phrased. `p_lofo_beyond_matched` equalling `p_panel_beyond_matched` is
+   expected algebra, not a defect, and confirms the test does not depend on the
+   focal antigen being inside the score.
+6. **Cross-reference A4.** A4 found IgG1 the operative subclass for every
+   endpoint, and A7 adjusts every coupling here for matched IgG1. If the
+   couplings survive that adjustment, they are not restatements of the IgG1
+   result; if they vanish, then IgG1 quantity explains the receptor-effector
+   alignment too, and the v24 sentence is about antibody amount rather than
+   receptor specialisation.

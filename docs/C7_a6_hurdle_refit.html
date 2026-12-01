@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+<meta name="author" content="Scot Zens and Anja Saso" />
+
+<meta name="date" content="2026-09-27" />
+
+<title>A6 refit — SBA and PTNA in their correct response form</title>
+
+<script src="site_libs/header-attrs-2.31/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/readable.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<link href="site_libs/highlightjs-9.12.0/default.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">GaPs Mat→Infant Serology</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        <li>
+  <a href="index.html">Overview</a>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Data &amp; Methods
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="C0_data_harmonisation.html">C0 · Data Harmonisation &amp; IgG Standardisation</a>
+    </li>
+  </ul>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Results
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="C1_arm_contrast.html">C1 · Arm Contrast (Results A)</a>
+    </li>
+    <li>
+      <a href="C2_antibody_chain.html">C2 · Antibody Chain (Results B)</a>
+    </li>
+    <li>
+      <a href="C3_responder_phenotype.html">C3 · Responder Phenotype (Results C)</a>
+    </li>
+    <li>
+      <a href="#">─── Forward Prediction (Results D–E) ───</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_PTNA.html">C4 · PTNA prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_SBA.html">C4 · SBA prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction_WTIgG.html">C4 · WT IgG prediction</a>
+    </li>
+    <li>
+      <a href="C4_forward_prediction.html">C4 · Interaction &amp; Deming</a>
+    </li>
+    <li>
+      <a href="C5_concurrent_models.html">C5 · Concurrent Models (Results F)</a>
+    </li>
+    <li>
+      <a href="C6_responder_in_model.html">C6 · Responder in Model (Results J)</a>
+    </li>
+    <li>
+      <a href="C7_effector_pathway.html">C7 · Effector Pathway (Results H)</a>
+    </li>
+    <li>
+      <a href="C8_subclass_balance.html">C8 · Subclass Balance (Results I)</a>
+    </li>
+    <li>
+      <a href="CK_block_ladder.html">CK · Block Ladder (Results K)</a>
+    </li>
+  </ul>
+</li>
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+
+
+<h1 class="title toc-ignore">A6 refit — SBA and PTNA in their correct
+response form</h1>
+<h3 class="subtitle"><p>Rebuilds the A6 pathway tests after the C7
+diagnostic rejected linearity and rejected the censored-normal
+likelihood. Every model here uses EVERY observation: the floor is
+treated as a real state of the system, not as missing data and not as a
+latent value we failed to read.</p></h3>
+<h4 class="author">Scot Zens and Anja Saso</h4>
+<h4 class="date">2026-09-27</h4>
+
+</div>
+
+
+<div id="what-changed-and-what-every-model-here-uses"
+class="section level1">
+<h1>1. What changed, and what every model here uses</h1>
+<p>The C7 diagnostic rejected two things the previous A6 analyses relied
+on.</p>
+<p><strong>Linearity.</strong> Function is not linear in antibody
+quantity. For bactericidal activity a flexible smooth beat a straight
+line at p&lt;10^-16, and a four-parameter logistic beat the linear
+censored model by 144 AIC units, with an EC50 of 1.69 log10 sitting
+inside the observed antibody range. For toxin neutralisation the same
+held (p=5.7x10^-5, 84 AIC units). A threshold is crossed within this
+cohort, which is precisely what comment C7 proposed.</p>
+<p><strong>The censored likelihood.</strong> A censored-normal model
+assumes a graded response exists below the detection limit and that ONE
+linear predictor governs both whether a value sits at the floor and how
+large it is above. Neither holds: the detectability slope is 3.57
+against a magnitude slope of 0.65, and the censored model
+under-predicted the floor by 0.201 in the third antibody quartile while
+being near-exact in the fourth. The floor is a state of the system, not
+an unread value.</p>
+<table>
+<caption>Which observations each model uses. The ordinal model and
+hurdle part 1 use EVERY observation, floor included. Hurdle part 2 uses
+only detectable subjects because a subject with no killing has no
+magnitude to explain – it is not excluded, it has already contributed
+everything it can say, in part 1. Nothing anywhere is dropped.</caption>
+<colgroup>
+<col width="36%" />
+<col width="8%" />
+<col width="13%" />
+<col width="41%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">model</th>
+<th align="right">rows_used</th>
+<th align="right">floor_rows_used</th>
+<th align="left">treats_the_floor_as</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Ordinal proportional odds (PRIMARY)</td>
+<td align="right">222</td>
+<td align="right">130</td>
+<td align="left">the lowest ordered category — a real state</td>
+</tr>
+<tr class="even">
+<td align="left">Hurdle part 1 — detectability</td>
+<td align="right">222</td>
+<td align="right">130</td>
+<td align="left">the outcome itself — a real state</td>
+</tr>
+<tr class="odd">
+<td align="left">Hurdle part 2 — magnitude given detectable</td>
+<td align="right">92</td>
+<td align="right">0</td>
+<td align="left">not applicable; no magnitude exists to explain</td>
+</tr>
+<tr class="even">
+<td align="left">Censored normal (PREVIOUS, now rejected)</td>
+<td align="right">222</td>
+<td align="right">130</td>
+<td align="left">a latent unread value — rejected by calibration</td>
+</tr>
+<tr class="odd">
+<td align="left">Drop-the-floor (never used)</td>
+<td align="right">92</td>
+<td align="right">0</td>
+<td align="left">missing — discards data</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why the ordinal model is primary.</strong> It puts all 222
+observations in ONE equation with a graded response, makes no assumption
+about a latent value below the limit, and respects the fact that the
+assay is a dilution series rather than a continuous scale. The hurdle is
+retained alongside because its two parts answer a mechanistically
+distinct question – whether a predictor governs CROSSING the threshold
+or SCALING above it – which the ordinal model blends into a single odds
+ratio.</p>
+<table>
+<caption>SBA distributed over the 2-fold titre ladder, step 0 being the
+assay floor. This is the outcome the ordinal model uses.</caption>
+<thead>
+<tr class="header">
+<th align="left">titre.step</th>
+<th align="left">arm</th>
+<th align="right">Freq</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">0</td>
+<td align="left">TT</td>
+<td align="right">98</td>
+</tr>
+<tr class="even">
+<td align="left">1</td>
+<td align="left">TT</td>
+<td align="right">2</td>
+</tr>
+<tr class="odd">
+<td align="left">2</td>
+<td align="left">TT</td>
+<td align="right">9</td>
+</tr>
+<tr class="even">
+<td align="left">3</td>
+<td align="left">TT</td>
+<td align="right">4</td>
+</tr>
+<tr class="odd">
+<td align="left">4</td>
+<td align="left">TT</td>
+<td align="right">2</td>
+</tr>
+<tr class="even">
+<td align="left">5</td>
+<td align="left">TT</td>
+<td align="right">1</td>
+</tr>
+<tr class="odd">
+<td align="left">6</td>
+<td align="left">TT</td>
+<td align="right">1</td>
+</tr>
+<tr class="even">
+<td align="left">7</td>
+<td align="left">TT</td>
+<td align="right">0</td>
+</tr>
+<tr class="odd">
+<td align="left">8</td>
+<td align="left">TT</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">0</td>
+<td align="left">TdaP</td>
+<td align="right">32</td>
+</tr>
+<tr class="odd">
+<td align="left">1</td>
+<td align="left">TdaP</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">2</td>
+<td align="left">TdaP</td>
+<td align="right">7</td>
+</tr>
+<tr class="odd">
+<td align="left">3</td>
+<td align="left">TdaP</td>
+<td align="right">10</td>
+</tr>
+<tr class="even">
+<td align="left">4</td>
+<td align="left">TdaP</td>
+<td align="right">15</td>
+</tr>
+<tr class="odd">
+<td align="left">5</td>
+<td align="left">TdaP</td>
+<td align="right">13</td>
+</tr>
+<tr class="even">
+<td align="left">6</td>
+<td align="left">TdaP</td>
+<td align="right">16</td>
+</tr>
+<tr class="odd">
+<td align="left">7</td>
+<td align="left">TdaP</td>
+<td align="right">8</td>
+</tr>
+<tr class="even">
+<td align="left">8</td>
+<td align="left">TdaP</td>
+<td align="right">4</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="antigen-accessibility-re-expressed" class="section level1">
+<h1>2. Antigen accessibility, re-expressed</h1>
+<p>🧭 <em>A6’s strongest result was that pertactin subclass explains
+bactericidal activity far better than PT or FHA subclass (censored
+pseudo-R² 0.766 against 0.119 and 0.106). That was estimated under the
+rejected likelihood. Here it is re-estimated in both correct forms, and
+the hurdle additionally says whether subclass governs crossing the
+threshold, scaling above it, or both.</em></p>
+<table style="width:100%;">
+<caption>Complement-fixing subclass (IgG1, IgG3) predicting bactericidal
+activity, by antigen and maternal arm. <code>ordinal_*</code> uses every
+observation in one equation; <code>detect_*</code> is whether any
+killing occurs; <code>magnitude_*</code> is how much among those in whom
+it does. q-values are Benjamini-Hochberg within each part, the three
+parts being separate families because they ask separate questions (A1
+convention).</caption>
+<colgroup>
+<col width="5%" />
+<col width="3%" />
+<col width="2%" />
+<col width="6%" />
+<col width="6%" />
+<col width="6%" />
+<col width="8%" />
+<col width="6%" />
+<col width="7%" />
+<col width="8%" />
+<col width="8%" />
+<col width="8%" />
+<col width="6%" />
+<col width="6%" />
+<col width="8%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="left">arm</th>
+<th align="right">n</th>
+<th align="right">n_detect</th>
+<th align="right">pct_floor</th>
+<th align="right">ordinal_p</th>
+<th align="right">ordinal_R2N</th>
+<th align="right">detect_p</th>
+<th align="right">detect_R2N</th>
+<th align="right">magnitude_n</th>
+<th align="right">magnitude_R2</th>
+<th align="right">magnitude_p</th>
+<th align="right">ordinal_q</th>
+<th align="right">detect_q</th>
+<th align="right">magnitude_q</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="right">73</td>
+<td align="right">29.8</td>
+<td align="right">0.000628</td>
+<td align="right">0.132</td>
+<td align="right">6.15e-03</td>
+<td align="right">0.093</td>
+<td align="right">73</td>
+<td align="right">0.041</td>
+<td align="right">1.11e-01</td>
+<td align="right">0.000785</td>
+<td align="right">0.006990</td>
+<td align="right">0.222000</td>
+</tr>
+<tr class="even">
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">19</td>
+<td align="right">83.8</td>
+<td align="right">0.000118</td>
+<td align="right">0.143</td>
+<td align="right">7.38e-05</td>
+<td align="right">0.150</td>
+<td align="right">19</td>
+<td align="right">0.012</td>
+<td align="right">8.03e-01</td>
+<td align="right">0.000197</td>
+<td align="right">0.000111</td>
+<td align="right">0.803000</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="right">73</td>
+<td align="right">29.8</td>
+<td align="right">0.002790</td>
+<td align="right">0.107</td>
+<td align="right">6.99e-03</td>
+<td align="right">0.091</td>
+<td align="right">73</td>
+<td align="right">0.029</td>
+<td align="right">4.81e-01</td>
+<td align="right">0.002790</td>
+<td align="right">0.006990</td>
+<td align="right">0.694000</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">19</td>
+<td align="right">83.8</td>
+<td align="right">0.000026</td>
+<td align="right">0.165</td>
+<td align="right">4.40e-05</td>
+<td align="right">0.158</td>
+<td align="right">19</td>
+<td align="right">0.033</td>
+<td align="right">5.78e-01</td>
+<td align="right">0.000065</td>
+<td align="right">0.000088</td>
+<td align="right">0.694000</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="right">73</td>
+<td align="right">29.8</td>
+<td align="right">0.000000</td>
+<td align="right">0.800</td>
+<td align="right">0.00e+00</td>
+<td align="right">0.565</td>
+<td align="right">73</td>
+<td align="right">0.614</td>
+<td align="right">0.00e+00</td>
+<td align="right">0.000000</td>
+<td align="right">0.000000</td>
+<td align="right">0.000000</td>
+</tr>
+<tr class="even">
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">19</td>
+<td align="right">83.8</td>
+<td align="right">NA</td>
+<td align="right">NA</td>
+<td align="right">0.00e+00</td>
+<td align="right">0.349</td>
+<td align="right">19</td>
+<td align="right">0.662</td>
+<td align="right">4.06e-05</td>
+<td align="right">NA</td>
+<td align="right">0.000000</td>
+<td align="right">0.000122</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Read the two hurdle parts against each other.</strong> A
+predictor significant for detectability but not magnitude governs
+whether the threshold is crossed; one significant for both scales the
+response as well. The previous single pseudo-R2 could not distinguish
+these, and the distinction is the substance of what comment C7 was
+pointing at.</p>
+</div>
+<div id="where-does-fc-receptor-binding-act-crossing-or-scaling"
+class="section level1">
+<h1>3. Where does Fc-receptor binding act — crossing or scaling?</h1>
+<p>🧭 <em>A6 found the Fc-receptor block adds to bactericidal activity
+beyond subclass (q = 0.031 in three of six strata) and that the
+contribution sits entirely in the component shared with FcγRIIa. Both
+results came from the rejected likelihood. The hurdle asks the sharper
+question: does Fc-receptor engagement help cross the threshold, or scale
+the response above it? The detectability and magnitude slopes differ by
+a factor of 5.5, so these are not the same question.</em></p>
+<table style="width:100%;">
+<caption>What the Fc-receptor block adds BEYOND the complement-fixing
+subclasses, in each response form. q-values are BH within each part
+across the antigen-by-arm strata.</caption>
+<colgroup>
+<col width="8%" />
+<col width="5%" />
+<col width="4%" />
+<col width="9%" />
+<col width="10%" />
+<col width="9%" />
+<col width="12%" />
+<col width="12%" />
+<col width="10%" />
+<col width="9%" />
+<col width="12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="left">arm</th>
+<th align="right">n</th>
+<th align="right">n_detect</th>
+<th align="right">ordinal_p</th>
+<th align="right">detect_p</th>
+<th align="right">magnitude_n</th>
+<th align="right">magnitude_p</th>
+<th align="right">ordinal_q</th>
+<th align="right">detect_q</th>
+<th align="right">magnitude_q</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="right">73</td>
+<td align="right">0.8140</td>
+<td align="right">0.86600</td>
+<td align="right">73</td>
+<td align="right">8.33e-01</td>
+<td align="right">0.8140</td>
+<td align="right">0.9670</td>
+<td align="right">8.33e-01</td>
+</tr>
+<tr class="even">
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">19</td>
+<td align="right">0.0153</td>
+<td align="right">0.00491</td>
+<td align="right">19</td>
+<td align="right">7.05e-01</td>
+<td align="right">0.0382</td>
+<td align="right">0.0235</td>
+<td align="right">8.33e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="right">73</td>
+<td align="right">0.7490</td>
+<td align="right">0.96700</td>
+<td align="right">73</td>
+<td align="right">2.81e-01</td>
+<td align="right">0.8140</td>
+<td align="right">0.9670</td>
+<td align="right">8.33e-01</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">19</td>
+<td align="right">0.0115</td>
+<td align="right">0.02000</td>
+<td align="right">19</td>
+<td align="right">4.23e-01</td>
+<td align="right">0.0382</td>
+<td align="right">0.0400</td>
+<td align="right">8.33e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="right">73</td>
+<td align="right">0.0421</td>
+<td align="right">0.00784</td>
+<td align="right">73</td>
+<td align="right">1.32e-05</td>
+<td align="right">0.0702</td>
+<td align="right">0.0235</td>
+<td align="right">7.92e-05</td>
+</tr>
+<tr class="even">
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">19</td>
+<td align="right">NA</td>
+<td align="right">0.91900</td>
+<td align="right">19</td>
+<td align="right">7.16e-01</td>
+<td align="right">NA</td>
+<td align="right">0.9670</td>
+<td align="right">8.33e-01</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The interpretation now available.</strong> If Fc-receptor
+binding adds to DETECTABILITY but not MAGNITUDE, it governs whether
+complement killing is initiated rather than how vigorous it is once
+under way – which fits the C1q hexamerisation mechanism, where a
+surface-density threshold must be reached before complement engages at
+all, and which is a sharper and more mechanistic claim than A6 could
+previously make.</p>
+<table>
+<caption>The Fc-receptor contribution split into the component shared
+with FcgRIIa – quantity, subclass and galactosylation, all of which
+reach C1q – and the FcgRIIIb-specific residual approximating
+afucosylation, which does not. Tested in both hurdle parts. A6’s
+conclusion was that the contribution sits entirely in the shared
+component; this re-tests it in the correct response form.</caption>
+<colgroup>
+<col width="3%" />
+<col width="2%" />
+<col width="1%" />
+<col width="5%" />
+<col width="7%" />
+<col width="10%" />
+<col width="5%" />
+<col width="9%" />
+<col width="11%" />
+<col width="7%" />
+<col width="10%" />
+<col width="9%" />
+<col width="11%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="left">arm</th>
+<th align="right">n</th>
+<th align="right">R2_3b_on_2a</th>
+<th align="right">detect_shared_p</th>
+<th align="right">detect_3b_specific_p</th>
+<th align="right">magnitude_n</th>
+<th align="right">magnitude_shared_p</th>
+<th align="right">magnitude_3b_specific_p</th>
+<th align="right">detect_shared_q</th>
+<th align="right">detect_3b_specific_q</th>
+<th align="right">magnitude_shared_q</th>
+<th align="right">magnitude_3b_specific_q</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="right">0.563</td>
+<td align="right">0.90200</td>
+<td align="right">0.6020</td>
+<td align="right">73</td>
+<td align="right">0.692</td>
+<td align="right">6.48e-01</td>
+<td align="right">0.90200</td>
+<td align="right">0.862</td>
+<td align="right">0.882</td>
+<td align="right">6.48e-01</td>
+</tr>
+<tr class="even">
+<td align="left">PT</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">0.128</td>
+<td align="right">0.00121</td>
+<td align="right">0.6920</td>
+<td align="right">19</td>
+<td align="right">0.851</td>
+<td align="right">4.24e-01</td>
+<td align="right">0.00726</td>
+<td align="right">0.862</td>
+<td align="right">0.882</td>
+<td align="right">5.16e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">FHA</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="right">0.363</td>
+<td align="right">0.87300</td>
+<td align="right">0.8400</td>
+<td align="right">73</td>
+<td align="right">0.216</td>
+<td align="right">3.14e-01</td>
+<td align="right">0.90200</td>
+<td align="right">0.862</td>
+<td align="right">0.882</td>
+<td align="right">5.16e-01</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">0.261</td>
+<td align="right">0.05120</td>
+<td align="right">0.0449</td>
+<td align="right">19</td>
+<td align="right">0.641</td>
+<td align="right">2.27e-01</td>
+<td align="right">0.10200</td>
+<td align="right">0.220</td>
+<td align="right">0.882</td>
+<td align="right">5.16e-01</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="left">TdaP</td>
+<td align="right">104</td>
+<td align="right">0.559</td>
+<td align="right">0.01090</td>
+<td align="right">0.0733</td>
+<td align="right">73</td>
+<td align="right">0.839</td>
+<td align="right">2.40e-06</td>
+<td align="right">0.03270</td>
+<td align="right">0.220</td>
+<td align="right">0.882</td>
+<td align="right">1.42e-05</td>
+</tr>
+<tr class="even">
+<td align="left">PRN</td>
+<td align="left">TT</td>
+<td align="right">117</td>
+<td align="right">0.214</td>
+<td align="right">0.71000</td>
+<td align="right">0.8620</td>
+<td align="right">19</td>
+<td align="right">0.882</td>
+<td align="right">4.30e-01</td>
+<td align="right">0.90200</td>
+<td align="right">0.862</td>
+<td align="right">0.882</td>
+<td align="right">5.16e-01</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="do-the-arms-share-one-curve-quantity-versus-quality"
+class="section level1">
+<h1>4. Do the arms share one curve? (quantity versus quality)</h1>
+<p>🧭 <em>The sharp form of C7’s question, and the answer A6 should lead
+with. Quantity moves a subject along a dose-response curve; quality
+shifts the curve. The C7 diagnostic already found the arms do NOT share
+one curve for bactericidal activity — detectability interaction p =
+0.015, magnitude interaction p = 0.0006, and a main effect of −0.286 at
+equal antibody. Here that is estimated per antigen, and the sign is
+examined, because it runs opposite to the naive expectation.</em></p>
+<table>
+<caption>Does the antibody-to-SBA relationship differ between maternal
+arms? <code>*_interaction_p</code> tests a difference in curve SHAPE;
+<code>*_arm_*</code> is a vertical shift at equal antibody, i.e. the
+same antibody achieving different function. Effect sizes follow the A1
+convention: odds ratio for detectability, fold-change for
+magnitude.</caption>
+<colgroup>
+<col width="5%" />
+<col width="2%" />
+<col width="13%" />
+<col width="9%" />
+<col width="8%" />
+<col width="7%" />
+<col width="15%" />
+<col width="13%" />
+<col width="12%" />
+<col width="10%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="right">n</th>
+<th align="right">detect_interaction_p</th>
+<th align="right">detect_arm_OR</th>
+<th align="right">detect_arm_p</th>
+<th align="right">magnitude_n</th>
+<th align="right">magnitude_interaction_p</th>
+<th align="right">magnitude_arm_log10</th>
+<th align="left">magnitude_arm_fold</th>
+<th align="right">magnitude_arm_p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="right">222</td>
+<td align="right">0.8180</td>
+<td align="right">1.95</td>
+<td align="right">0.1610</td>
+<td align="right">92</td>
+<td align="right">0.177000</td>
+<td align="right">0.414</td>
+<td align="left">2.6-fold higher</td>
+<td align="right">0.01080</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="right">222</td>
+<td align="right">0.4330</td>
+<td align="right">0.75</td>
+<td align="right">0.6310</td>
+<td align="right">92</td>
+<td align="right">0.421000</td>
+<td align="right">0.430</td>
+<td align="left">2.7-fold higher</td>
+<td align="right">0.03080</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="right">222</td>
+<td align="right">0.0153</td>
+<td align="right">0.20</td>
+<td align="right">0.0164</td>
+<td align="right">92</td>
+<td align="right">0.000607</td>
+<td align="right">-0.286</td>
+<td align="left">1.9-fold lower</td>
+<td align="right">0.00351</td>
+</tr>
+</tbody>
+</table>
+<p><strong>On the direction, which needs care in the write-up.</strong>
+The C7 diagnostic found the magnitude shift to be NEGATIVE: at equal
+pertussis-specific antibody, infants of Tdap-IPV-vaccinated mothers had
+LOWER bactericidal activity. That is the same direction as the blunting
+visible in the InfMon5 and InfMon9 panels, and it is a claim about
+efficiency per unit antibody rather than about absolute protection –
+those infants still have far more antibody and higher absolute SBA. Both
+statements must appear together or the result will be misread.</p>
+<p><img src="figs_a6_refit/20260927-212152/a6r-curvefig-1.png" alt="" width="1350" /></p>
+<div id="b.-is-the-arm-contrast-estimable-overlap-in-antibody"
+class="section level2">
+<h2>4b. Is the arm contrast estimable? Overlap in antibody</h2>
+<p>🧭 <em>“At equal antibody” is only estimable where the arms’ antibody
+distributions overlap. Maternal vaccination raises pertactin-specific
+IgG about 36-fold, so the common support may be a thin tail — vaccinated
+infants at the bottom of their range against unvaccinated infants at the
+top of theirs. An arm coefficient fitted mostly outside that region is
+extrapolation rather than contrast, and its sign can reverse for that
+reason alone. The pertactin result below reverses relative to PT and
+FHA, so this check decides whether it can be reported.</em></p>
+<table style="width:100%;">
+<caption>Common support in antigen-specific antibody between the
+maternal arms. <code>median_gap_fold</code> is how far apart the arms
+sit. An arm contrast is interpretable only over the overlap; where one
+arm has few subjects inside it, the coefficient is
+extrapolating.</caption>
+<colgroup>
+<col width="5%" />
+<col width="10%" />
+<col width="10%" />
+<col width="10%" />
+<col width="13%" />
+<col width="14%" />
+<col width="9%" />
+<col width="12%" />
+<col width="11%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="left">TT_range</th>
+<th align="left">TdaP_range</th>
+<th align="left">overlap</th>
+<th align="right">pct_TT_in_overlap</th>
+<th align="right">pct_TdaP_in_overlap</th>
+<th align="right">n_in_overlap</th>
+<th align="right">median_gap_log10</th>
+<th align="left">median_gap_fold</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="left">-1.00 to 1.79</td>
+<td align="left">-1.00 to 2.62</td>
+<td align="left">-1.00 to 1.79</td>
+<td align="right">100.0</td>
+<td align="right">68.1</td>
+<td align="right">242</td>
+<td align="right">1.21</td>
+<td align="left">16-fold</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="left">-0.21 to 2.63</td>
+<td align="left">0.43 to 2.99</td>
+<td align="left">0.43 to 2.63</td>
+<td align="right">69.2</td>
+<td align="right">93.6</td>
+<td align="right">233</td>
+<td align="right">1.34</td>
+<td align="left">22-fold</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="left">-1.51 to 1.96</td>
+<td align="left">-0.15 to 3.04</td>
+<td align="left">-0.15 to 1.96</td>
+<td align="right">56.8</td>
+<td align="right">59.6</td>
+<td align="right">167</td>
+<td align="right">1.77</td>
+<td align="left">59-fold</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Overlap is adequate in every antigen; the arm contrasts are estimable
+over the common support.</p>
+</blockquote>
+<table>
+<caption>Arm contrast re-fitted over the overlap region only. Compare
+with the unrestricted estimates above: a sign change or a loss of
+significance means the unrestricted coefficient was extrapolating beyond
+the common support, and only the restricted one should be
+reported.</caption>
+<colgroup>
+<col width="6%" />
+<col width="5%" />
+<col width="8%" />
+<col width="18%" />
+<col width="17%" />
+<col width="22%" />
+<col width="20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">antigen</th>
+<th align="right">n_full</th>
+<th align="right">n_overlap</th>
+<th align="right">detect_arm_OR_overlap</th>
+<th align="right">detect_arm_p_overlap</th>
+<th align="left">magnitude_arm_fold_overlap</th>
+<th align="right">magnitude_arm_p_overlap</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">PT</td>
+<td align="right">222</td>
+<td align="right">193</td>
+<td align="right">1.90</td>
+<td align="right">0.1780</td>
+<td align="left">3-fold higher</td>
+<td align="right">0.00488</td>
+</tr>
+<tr class="even">
+<td align="left">FHA</td>
+<td align="right">222</td>
+<td align="right">184</td>
+<td align="right">0.66</td>
+<td align="right">0.5220</td>
+<td align="left">2.6-fold higher</td>
+<td align="right">0.06290</td>
+</tr>
+<tr class="odd">
+<td align="left">PRN</td>
+<td align="right">222</td>
+<td align="right">130</td>
+<td align="right">0.18</td>
+<td align="right">0.0156</td>
+<td align="left">1.7-fold lower</td>
+<td align="right">0.00875</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div id="ptna-as-an-ordinal-outcome-including-its-negative-control-role"
+class="section level1">
+<h1>5. PTNA as an ordinal outcome, including its negative-control
+role</h1>
+<p>🧭 <em>PTNA takes eight distinct values — a dilution ladder, ordinal
+by construction. A6 used it as an Fc-independent negative control: toxin
+neutralisation is Fab-mediated, so no Fc feature should predict it once
+PT-specific IgG is held. That test is now run in the correct
+form.</em></p>
+<table>
+<caption>PTNA as a proportional-odds outcome over its eight-level titre
+ladder. <code>OR_IgG1_per_log10</code> is the odds of a higher
+neutralisation titre per log10 of PT-specific IgG1. <code>p_added</code>
+tests whether each Fc feature adds beyond the subclass block – the
+Fc-independence check, since Fab-mediated neutralisation should not
+require Fc engagement. q is BH across this table.</caption>
+<thead>
+<tr class="header">
+<th align="left">arm</th>
+<th align="left">added</th>
+<th align="right">n</th>
+<th align="right">OR_IgG1_per_log10</th>
+<th align="right">p_added</th>
+<th align="right">q_added</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="left">FcgR2a</td>
+<td align="right">116</td>
+<td align="right">47.49</td>
+<td align="right">0.1290</td>
+<td align="right">0.387</td>
+</tr>
+<tr class="even">
+<td align="left">TdaP</td>
+<td align="left">FcgR3b</td>
+<td align="right">116</td>
+<td align="right">47.49</td>
+<td align="right">0.2860</td>
+<td align="right">0.572</td>
+</tr>
+<tr class="odd">
+<td align="left">TdaP</td>
+<td align="left">ADCD</td>
+<td align="right">114</td>
+<td align="right">47.49</td>
+<td align="right">0.0264</td>
+<td align="right">0.158</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">FcgR2a</td>
+<td align="right">121</td>
+<td align="right">93.82</td>
+<td align="right">0.5520</td>
+<td align="right">0.794</td>
+</tr>
+<tr class="odd">
+<td align="left">TT</td>
+<td align="left">FcgR3b</td>
+<td align="right">121</td>
+<td align="right">93.82</td>
+<td align="right">0.6620</td>
+<td align="right">0.794</td>
+</tr>
+<tr class="even">
+<td align="left">TT</td>
+<td align="left">ADCD</td>
+<td align="right">121</td>
+<td align="right">93.82</td>
+<td align="right">0.8900</td>
+<td align="right">0.890</td>
+</tr>
+</tbody>
+</table>
+<p><strong>If an Fc feature still predicts PTNA</strong>, it is acting
+as a proxy for antibody quantity or quality rather than through Fc
+engagement, and any Fc-receptor association with the complement
+endpoints must be discounted accordingly. This was A6’s argument; the
+ordinal form makes it on the correct scale.</p>
+</div>
+<div id="what-this-changes-in-a6" class="section level1">
+<h1>6. What this changes in A6</h1>
+<p><strong>The framing changes, and it improves.</strong> A6 currently
+reports that Fc-receptor binding contributes to bactericidal activity
+through a shared Fc-quality component. In hurdle geometry the claim
+becomes specific about WHERE it contributes – initiating complement
+killing, or scaling it once begun – and the detectability and magnitude
+slopes differ by a factor of 5.5, so that distinction is real rather
+than decorative.</p>
+<p><strong>Two numbers must be replaced wherever they appear.</strong>
+The censored pseudo-R2 values (0.766 / 0.119 / 0.106 for the
+accessibility result) and the FcgR-increment q-values were estimated
+under a rejected likelihood. Section 2 and section 3 above supply their
+replacements.</p>
+<p><strong>One conclusion should survive and be stated more
+strongly.</strong> Pertactin remains the antigen that carries
+bactericidal activity, and the reason is unchanged: it is the only
+defining antigen retained on the bacterial surface. If anything a
+threshold model supports this better than a linear one, because surface
+retention is exactly what determines whether antibody accumulates to the
+density C1q requires.</p>
+<p><strong>The structural-equation work should be retired rather than
+refitted.</strong> Those models assumed multivariate normality of a
+response we now know is an ordered ladder with 59% of its mass at the
+floor. Only 2 of 14 strata admitted any structure, and the reason was
+always this. Report the serial chain’s rejection, which is robust, and
+drop the model comparison.</p>
+<p><strong>A1 needs one added sentence.</strong> The effect-size
+convention is fold-change, but this document reports odds ratios for
+detectability and for the ordinal models. Neither is a fold-change, and
+the convention should say that ordinal and binary parts are reported as
+odds ratios per log10 of antibody.</p>
+</div>
+
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

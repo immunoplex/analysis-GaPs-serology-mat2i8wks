@@ -1,0 +1,877 @@
+---
+title: "Subclass-Resolved Models of Infant Function (A4)"
+subtitle: |
+  Reviewer comments C24 and C36. Which antigen-specific IgG SUBCLASS drives
+  each functional endpoint: PTNA on PT subclasses, and SBA and whole-cell IgG
+  binding on PRN subclasses — fitted with and without total-IgG
+  standardisation, then circled back to total IgG. Carries the measurement
+  constraints established in A3 and A6: censored outcomes are modelled as
+  censored, standardised features are validity-screened before use, and
+  everything is within-arm with BH correction.
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+params:
+  data_file: "data/d_set.RData"
+  data_object: "ebaa_extra2"
+  maternal_visit: "MatBirth"       # C24: maternal pool available for transfer
+  infant_visit: "InfMon2"          # C36: concurrent infant measurement
+  subclasses: "IgG1,IgG2,IgG3,IgG4"
+  primary_endpoints: "SBA,PTNA"        # A8 (C37): primary functional endpoints
+  supporting_endpoints: "WT_IgG"       # demoted to a supporting readout
+  min_n: 40
+  alpha: 0.05
+  std_validity_max: 1.05           # var(residual)/var(raw) ceiling
+  run_maternal: true
+  run_infant: true
+  run_standardised: true
+  run_unique_variance: true
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    df_print: kable
+    theme: readable
+  word_document:
+    toc: true
+    toc_depth: 3
+---
+
+```{r global-opts, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, echo = TRUE)
+```
+
+```{r bootstrap, include=FALSE}
+library(here); library(dplyr); library(tidyr); library(ggplot2)
+
+.load_resolver <- function() {
+  for (rel in c("R/shared_utils.R", "R/find_proj_file.R")) {
+    cand <- c(rel, file.path("..", rel), file.path("analysis", rel))
+    if (requireNamespace("here", quietly = TRUE))
+      cand <- c(here::here(rel), here::here(file.path("analysis", rel)), cand)
+    rmd <- tryCatch(dirname(knitr::current_input(dir = TRUE)),
+                    error = function(e) NA_character_)
+    if (!is.na(rmd)) cand <- c(file.path(rmd, rel), file.path(dirname(rmd), rel), cand)
+    hit <- cand[file.exists(cand)]
+    if (length(hit)) source(hit[1], local = FALSE)
+  }
+  if (exists("shared_utils", mode = "function")) return(get("shared_utils"))
+  if (exists("find_proj_file", mode = "function")) return(get("find_proj_file"))
+  stop("Cannot locate R/shared_utils.R or R/find_proj_file.R.", call. = FALSE)
+}
+pf <- .load_resolver()
+source(pf("config/endpoints.R"), local = FALSE, encoding = "UTF-8")
+for (h in c("R/C1_serology_helpers.R", "R/serology_helpers.R")) {
+  p <- tryCatch(pf(h), error = function(e) NULL)
+  if (!is.null(p) && file.exists(p)) { source(p, local = FALSE, encoding = "UTF-8"); break }
+}
+
+data_raw <- load_serology_data(pf(params$data_file), object_name = params$data_object)
+
+MAT_VISIT <- params$maternal_visit
+INF_VISIT <- params$infant_visit
+SUBCLASSES <- trimws(strsplit(params$subclasses, "[,]+")[[1]])
+MIN_N <- as.integer(params$min_n)
+ALPHA <- params$alpha
+
+have_surv    <- requireNamespace("survival", quietly = TRUE)
+have_relimp  <- requireNamespace("relaimpo", quietly = TRUE)
+have_dt      <- isTRUE(suppressWarnings(
+  requireNamespace("data.table", quietly = TRUE) &&
+  require("data.table", quietly = TRUE, character.only = TRUE)))
+
+present_feats <- unique(as.character(data_raw$feature))
+kp <- function(v) v[v %in% present_feats]
+
+# ---- the three endpoint / antigen pairings the comments specify -------------
+.ep <- function(nm) tryCatch(get_endpoint_config(nm)$outcome_feature,
+                             error = function(e) NA_character_)
+# Endpoint tiers per A8 (C37): SBA and PTNA are the primary functional
+# endpoints; whole-cell IgG binding is retained as a SUPPORTING readout. The
+# tier is carried on each pairing so every table can be ordered and labelled by
+# it, and so the multiplicity correction can be applied within the primary set
+# rather than diluted across all three (correcting a primary endpoint against a
+# supporting one costs power for no inferential gain).
+PRIMARY_EP    <- trimws(strsplit(params$primary_endpoints,    "[,]+")[[1]])
+SUPPORTING_EP <- trimws(strsplit(params$supporting_endpoints, "[,]+")[[1]])
+.mk_pair <- function(key, antigen, comment) {
+  list(label = sprintf("%s on %s subclasses", key, antigen),
+       key = key, outcome = .ep(key), antigen = antigen, comment = comment,
+       tier = if (key %in% PRIMARY_EP) "primary"
+              else if (key %in% SUPPORTING_EP) "supporting" else "excluded")
+}
+PAIRINGS <- list(
+  .mk_pair("PTNA",   "PT",  "C36"),
+  .mk_pair("SBA",    "PRN", "C24"),
+  .mk_pair("WT_IgG", "PRN", "C24"))
+PAIRINGS <- PAIRINGS[vapply(PAIRINGS, function(z)
+  !is.na(z$outcome) && z$outcome %in% present_feats &&
+  z$tier != "excluded", logical(1))]
+# primary first in every loop, so tables read in tier order
+PAIRINGS <- PAIRINGS[order(match(vapply(PAIRINGS, function(z) z$tier, ""),
+                                 c("primary", "supporting")))]
+TIER_OF <- stats::setNames(vapply(PAIRINGS, function(z) z$tier, ""),
+                           vapply(PAIRINGS, function(z) z$outcome, ""))
+
+MAT_ARMS <- tryCatch(get_endpoint_config("SBA")$maternal_arms,
+                     error = function(e) c("TdaP", "TT"))
+
+# ---- censoring utilities (same definitions as A6 step 17) ------------------
+.at_floor <- function(x) { x <- as.numeric(x); m <- min(x, na.rm = TRUE)
+  is.finite(x) & abs(x - m) < 1e-9 }
+.floor_pct <- function(x) { ok <- is.finite(as.numeric(x))
+  if (!any(ok)) return(NA_real_); 100 * mean(.at_floor(x)[ok]) }
+
+# ---- one wide frame per (predictor visit, mode) ----------------------------
+.wide <- function(visit, feats, outcome_feats, outcome_visit) {
+  pr <- data_raw %>%
+    dplyr::filter(feature %in% feats, visit_name == visit,
+                  arm_name %in% MAT_ARMS) %>%
+    dplyr::distinct(subject_accession, feature, .keep_all = TRUE) %>%
+    dplyr::select(subject_accession, arm_name, infant_arm, feature, log_assay_value) %>%
+    tidyr::pivot_wider(id_cols = c(subject_accession, arm_name, infant_arm),
+                       names_from = feature, values_from = log_assay_value)
+  oc <- data_raw %>%
+    dplyr::filter(feature %in% outcome_feats, visit_name == outcome_visit) %>%
+    dplyr::distinct(subject_accession, feature, .keep_all = TRUE) %>%
+    dplyr::select(subject_accession, feature, log_assay_value) %>%
+    tidyr::pivot_wider(id_cols = subject_accession,
+                       names_from = feature, values_from = log_assay_value)
+  dplyr::left_join(pr, oc, by = "subject_accession")
+}
+
+ANTIGENS_USED <- unique(vapply(PAIRINGS, function(z) z$antigen, character(1)))
+SUB_FEATS <- kp(as.vector(t(outer(ANTIGENS_USED, SUBCLASSES, paste, sep = "_"))))
+TOT_FEATS <- kp(paste0(ANTIGENS_USED, "_IgG"))
+OUT_FEATS <- unique(vapply(PAIRINGS, function(z) z$outcome, character(1)))
+
+W_MAT <- .wide(MAT_VISIT, c(SUB_FEATS, TOT_FEATS), OUT_FEATS, INF_VISIT)
+W_INF <- .wide(INF_VISIT, c(SUB_FEATS, TOT_FEATS), OUT_FEATS, INF_VISIT)
+```
+
+```{r dplyr-guards, include=FALSE}
+select <- dplyr::select; filter <- dplyr::filter; mutate <- dplyr::mutate
+```
+
+```{r std-build, include=FALSE}
+## MIGRATED to the canonical analysis dataset (register A1/A0 rebuild).
+##
+## This chunk used to construct the standardised frames itself: locate the
+## residual files, recode their visit labels, call standardized_set() per infant
+## arm, bind and pivot. Every one of those steps was a place to get it wrong,
+## and two of them were: the include-lists had to be passed explicitly or the
+## merge came back empty, and the stored residual files carried pre-VISIT_RECODE
+## visit labels so the join returned NA without erroring.
+##
+## All of that is settled once, upstream, in C0_analysis_dataset.Rmd. Here we
+## just read it.
+##
+## WHICH QUANTITY. A4's models are cross-sectional within a visit -- maternal
+## predictors at MatBirth, infant predictors at InfMon2 -- so the per-antibody
+## scale is `resid_within`, the visit-centred residual. `adj_value` is for
+## between-visit work (A3's response score) and is not used here.
+source(pf("R/C0_build_analysis_dataset.R"), local = FALSE, encoding = "UTF-8")
+AD <- load_analysis_dataset()
+
+.std_ok <- "resid_within" %in% names(AD) && any(is.finite(AD$resid_within))
+STD_NOTE <- if (.std_ok) "canonical dataset" else "resid_within absent or empty"
+
+## Wide frames: predictors on the per-antibody scale at the stated visit, with
+## the outcomes joined RAW -- an outcome is never standardised, it is the thing
+## being explained.
+.ad_predictors <- function(visit) {
+  if (!.std_ok) return(NULL)
+  W <- ad_wide(AD, "within", visit = visit, arms = MAT_ARMS,
+               features = intersect(c(SUB_FEATS, TOT_FEATS), unique(AD$feature)))
+  if (is.null(W) || !nrow(W)) return(NULL)
+  W
+}
+.ad_outcomes <- function() {
+  O <- ad_wide(AD, "raw", visit = INF_VISIT, arms = MAT_ARMS,
+               features = OUT_FEATS, id_cols = "subject_accession",
+               drop_censored = FALSE)   # outcomes keep their censored values: the censored likelihood needs them
+  O
+}
+
+W_MAT_STD <- NULL; W_INF_STD <- NULL
+if (.std_ok) {
+  .oc <- .ad_outcomes()
+  .pm <- .ad_predictors(MAT_VISIT)
+  .pi <- .ad_predictors(INF_VISIT)
+  ## Join on subject only, and assert one row per subject on both sides first.
+  ## A many-to-many join here would duplicate rows and, downstream, produce the
+  ## list-columns that surfaced as
+  ##     complete.cases(): invalid 'type' (list)
+  .assert_1pp <- function(d, what) {
+    if (is.null(d)) return(invisible(NULL))
+    n <- sum(duplicated(d$subject_accession))
+    if (n > 0L)
+      stop(sprintf("%s has %d duplicated subject_accession row(s); the join ",
+                   "would multiply rows.", what, n), call. = FALSE)
+    invisible(NULL)
+  }
+  .assert_1pp(.oc, "outcome frame")
+  .assert_1pp(.pm, "maternal predictor frame")
+  .assert_1pp(.pi, "infant predictor frame")
+  if (!is.null(.pm)) W_MAT_STD <- dplyr::left_join(.pm, .oc, by = "subject_accession")
+  if (!is.null(.pi)) W_INF_STD <- dplyr::left_join(.pi, .oc, by = "subject_accession")
+}
+```
+
+```{r fit-helpers, include=FALSE}
+# Left-censored normal fit. Every functional outcome here is censored at a
+# detection limit (A6 established SBA at 30% in Tdap-IPV and 83% in TT, and
+# PTNA takes only 8 distinct values), so an ordinary linear model overstates
+# associations. Linear is retained alongside purely as the published reference.
+.cens_lrt <- function(dd, ycol, base, add) {
+  add <- intersect(add, names(dd)); base <- intersect(base, names(dd))
+  if (!length(add) || !have_surv) return(list(p = NA_real_, dll = NA_real_))
+  y <- dd[[ycol]]; fl <- .at_floor(y)
+  dd$.y <- y; dd$.ev <- as.integer(!fl)
+  rhs0 <- if (length(base)) paste(base, collapse = " + ") else "1"
+  f0 <- tryCatch(survival::survreg(stats::as.formula(paste0(
+          "survival::Surv(.y, .ev, type = 'left') ~ ", rhs0)),
+          data = dd, dist = "gaussian"), error = function(e) NULL)
+  f1 <- tryCatch(survival::survreg(stats::as.formula(paste0(
+          "survival::Surv(.y, .ev, type = 'left') ~ ",
+          paste(c(base, add), collapse = " + "))),
+          data = dd, dist = "gaussian"), error = function(e) NULL)
+  if (is.null(f0) || is.null(f1)) return(list(p = NA_real_, dll = NA_real_))
+  dll <- as.numeric(stats::logLik(f1)) - as.numeric(stats::logLik(f0))
+  list(p = stats::pchisq(2 * dll, df = length(add), lower.tail = FALSE), dll = dll)
+}
+
+# Standardised coefficients from the censored model (predictors scaled to SD 1).
+.cens_coefs <- function(dd, ycol, preds) {
+  preds <- intersect(preds, names(dd))
+  if (!length(preds) || !have_surv) return(NULL)
+  d2 <- dd
+  d2[preds] <- lapply(d2[preds], function(z) as.numeric(scale(z)))
+  y <- d2[[ycol]]; fl <- .at_floor(y)
+  d2$.y <- y; d2$.ev <- as.integer(!fl)
+  f <- tryCatch(survival::survreg(stats::as.formula(paste0(
+         "survival::Surv(.y, .ev, type = 'left') ~ ", paste(preds, collapse = " + "))),
+         data = d2, dist = "gaussian"), error = function(e) NULL)
+  if (is.null(f)) return(NULL)
+  cf <- summary(f)$table
+  keep <- rownames(cf) %in% preds
+  data.frame(term = rownames(cf)[keep],
+             beta = round(cf[keep, 1], 3), se = round(cf[keep, 2], 3),
+             p = cf[keep, ncol(cf)], stringsAsFactors = FALSE)
+}
+
+.cens_pseudoR2 <- function(dd, ycol, preds) {
+  r <- .cens_lrt(dd, ycol, character(0), preds)
+  if (is.na(r$dll)) return(NA_real_)
+  1 - exp(-2 * r$dll / nrow(dd))     # Cox-Snell
+}
+
+.vif <- function(dd, preds) {
+  preds <- intersect(preds, names(dd))
+  if (length(preds) < 2) return(NULL)
+  out <- vapply(preds, function(p) {
+    o <- setdiff(preds, p)
+    r2 <- tryCatch(summary(stats::lm(stats::reformulate(o, response = p),
+                                     data = dd))$r.squared,
+                   error = function(e) NA_real_)
+    if (is.na(r2) || r2 >= 1) return(NA_real_)
+    1 / (1 - r2)
+  }, numeric(1))
+  data.frame(term = preds, VIF = round(out, 2), stringsAsFactors = FALSE)
+}
+```
+
+---
+
+# Part 0 — Design, and what A3 and A6 constrain
+
+## 0.1 What the comments ask
+
+**C24** (Results 4): *"Did you happen to also look at the various Ag-specific
+subclass concentrations and their relation to functional endpoints? I would
+assume PTNA to be more dependent on IgG2 or IgG4 than on IgG3 or IgG1, simply
+because these antibodies are further along in the affinity maturation process.
+The opposite perhaps for SBA, where I would predict that Prn-IgG4 would be much
+less associated with SBA but Prn IgG3 and IgG1 more so."*
+
+**C36** (Results 6): *"Why not model PTNA with only the PT IgG subclasses and see
+which Ab contributes most to function (while correcting for concentration). In
+the end you can circle back to explain that total IgG binding to PT explains
+PTNA the most."*
+
+These are unusually tractable. The reviewer supplies **directional predictions**,
+which can be stated in advance and tested as such rather than discovered:
+
+| Endpoint | Predicted stronger | Predicted weaker | Rationale offered |
+|---|---|---|---|
+| PTNA | PT IgG2, PT IgG4 | PT IgG1, PT IgG3 | further through affinity maturation |
+| SBA | PRN IgG1, PRN IgG3 | PRN IgG4 | complement-fixing subclasses |
+
+The SBA prediction has independent mechanistic support: complement fixation
+requires IgG1 or IgG3, and galactosylation enhances C1q binding only for those
+two subclasses; IgG2 and IgG4 never acquire complement-fixing properties. The
+PTNA prediction is a different kind of claim — about affinity maturation rather
+than effector mechanism — and is the more exploratory of the two.
+
+**Endpoint tiers (A8 / C37).** SBA and PTNA are treated as the primary
+functional endpoints and whole-cell IgG binding as a supporting readout.
+Concretely this changes three things: primary endpoints are ordered first in
+every table and carry a `tier` column; Benjamini-Hochberg correction is applied
+*within* tier, so a primary result is not penalised against a supporting one;
+and the reviewer's directional predictions are evaluated only on the endpoints
+they were stated for, with the supporting endpoint reported descriptively. The
+whole-cell binding analysis is retained in full — demotion is about inferential
+weight, not exclusion, and dropping it would lose the contrast that makes the
+SBA result interpretable (subclass resolution adds for binding and
+neutralisation but not for bactericidal activity).
+
+**Two analyses, not one.** C24 concerns the *maternal* pool at delivery
+predicting infant function; C36 concerns *infant* subclasses predicting
+concurrent infant function. Both are run.
+
+## 0.2 Constraints inherited from A3 and A6
+
+This analysis would give wrong answers if run naively, for reasons the earlier
+work established:
+
+1. **The outcomes are censored.** SBA sits at its detection limit (titre 4) for
+   ~30% of infants of Tdap-IPV mothers and ~83% of infants of tetanus-toxoid
+   mothers; PTNA takes only 8 distinct values. All models here use a
+   left-censored normal likelihood, with the linear fit shown only as the
+   published reference. A6 showed this matters: the same estimate halved for
+   PRN in the TT arm on switching. **PTNA deserves a further caveat**: with only
+   8 distinct values it is closer to ordinal than continuous, and a proportional-
+   odds model would be the better specification. The censored-normal fit is used
+   here for comparability across the three endpoints, and the PTNA results
+   should be read as resolution-limited rather than precise.
+2. **Standardised features must be validity-screened.** A6 found several
+   standardised values with *more* variance than their raw counterparts —
+   impossible for a residual — concentrated in the low-variance features. The
+   affected set includes most subclasses other than IgG1. Part 1 screens them
+   here rather than assuming, but see §0.3.
+3. **Standardisation biases between-subclass comparison.** Total IgG explains
+   83–90% of IgG1 because IgG1 is the dominant subclass, so standardised IgG1
+   retains ~0.14 of its variance while other features retain more. Comparing
+   standardised subclasses to each other therefore has a built-in handicap
+   against IgG1 — the same artefact that inflated FcγRIIIb over IgG1 in A6.
+   Any standardised ranking must be read with the retention figures beside it.
+4. **Within-arm, BH-corrected.** As in A3 and A6: no pooled arm term, and
+   Benjamini-Hochberg across the subclass family.
+5. **Collinearity.** Subclasses correlate with each other and with total IgG.
+   v24 already attributed a negative FHA coefficient to collinearity rather than
+   biology; the same trap applies between subclasses. VIFs and an
+   order-independent decomposition are reported alongside the coefficients.
+
+## 0.3 A constraint that may block half of the request
+
+The "with IgG standardisation" arm of A4 is exactly the arm most exposed to
+issue 2 above, and the features it needs are the ones that failed. On the A6
+run, the standardised values that failed validity included **PT IgG2, PT IgG3,
+PT IgG4 and PRN IgG3** — which is to say, most of the subclasses the reviewer's
+predictions are about.
+
+If that reproduces here, the standardised analysis cannot test the hypothesis as
+posed, and the honest response to C36's "while correcting for concentration" is
+that the concentration-corrected values are not currently fit for the purpose,
+with the raw-scale analysis carrying the answer. Part 1 determines this
+empirically; Part 6 proceeds with whatever survives and states what does not.
+
+---
+
+# Part 1 — Feature inventory: availability, censoring, validity
+
+```{r part1-availability, results='asis'}
+av <- data_raw %>%
+  dplyr::filter(visit_name %in% c(MAT_VISIT, INF_VISIT),
+                feature %in% c(SUB_FEATS, TOT_FEATS, OUT_FEATS)) %>%
+  dplyr::group_by(visit_name, feature) %>%
+  dplyr::summarise(n = sum(is.finite(log_assay_value)), .groups = "drop") %>%
+  tidyr::pivot_wider(names_from = visit_name, values_from = n, values_fill = 0L)
+print(knitr::kable(av, row.names = FALSE,
+  caption = sprintf(paste0("Table A1. Observations per feature at the maternal (%s) and infant ",
+    "(%s) visits. A subclass absent at a visit cannot enter that arm of the analysis."),
+    MAT_VISIT, INF_VISIT)))
+```
+
+```{r part1-censoring, results='asis'}
+cens <- data_raw %>%
+  dplyr::filter(feature %in% OUT_FEATS, visit_name == INF_VISIT,
+                arm_name %in% MAT_ARMS) %>%
+  dplyr::group_by(feature, arm_name) %>%
+  dplyr::summarise(n = sum(is.finite(log_assay_value)),
+                   pct_at_floor = round(.floor_pct(log_assay_value), 1),
+                   n_distinct = dplyr::n_distinct(round(log_assay_value, 6)),
+                   floor_value = round(min(log_assay_value, na.rm = TRUE), 4),
+                   .groups = "drop")
+print(knitr::kable(cens, row.names = FALSE,
+  caption = paste0("Table A2. Censoring in each functional outcome, by maternal arm. This is why ",
+    "every model below is fitted with a left-censored likelihood. A `n_distinct` in single ",
+    "figures means the outcome is closer to ordinal than continuous, and its effective ",
+    "resolution limits what any model can recover.")))
+```
+
+```{r part1-validity, results='asis'}
+## The validity screen has MOVED UPSTREAM. The canonical build refuses to write
+## a dataset in which a within-visit residual has more variance than its raw
+## feature -- that is one of its ten gates -- so the check that used to live
+## here cannot fail by the time this document runs. What remains useful is the
+## RETENTION figure, because it is not a validity question but an
+## interpretability one: standardised IgG1 keeps far less of its variance than
+## other subclasses, since total IgG is predominantly IgG1, and any
+## between-subclass ranking on the per-antibody scale has to be read against
+## that handicap.
+if (!.std_ok) {
+  cat(sprintf("*Per-antibody scale unavailable (%s). Parts 6 and the ",
+              "standardised columns elsewhere are skipped; the raw-scale ",
+              "analysis is unaffected.*\n\n", STD_NOTE))
+  STD_VALID <- character(); STD_INVALID <- character(); STD_RETAIN <- NULL
+} else {
+  .m <- attr(AD, "manifest")
+  if (!is.null(.m$validation))
+    print(knitr::kable(.m$validation, row.names = FALSE,
+      caption = paste0("Gates the canonical dataset passed when it was built. ",
+        "The variance gate below is the one that used to be re-checked here.")))
+
+  ## retention per subclass, on matched rows, from the dataset itself
+  .rt <- AD %>%
+    dplyr::filter(visit_name == INF_VISIT, arm_name %in% MAT_ARMS,
+                  feature %in% SUB_FEATS,
+                  is.finite(log_assay_value), is.finite(resid_within)) %>%
+    dplyr::group_by(feature) %>%
+    dplyr::summarise(n = dplyr::n(),
+                     var_raw = round(stats::var(log_assay_value), 4),
+                     var_within = round(stats::var(resid_within), 4),
+                     var_retained = round(stats::var(resid_within) /
+                                          stats::var(log_assay_value), 3),
+                     .groups = "drop") %>%
+    dplyr::arrange(dplyr::desc(var_retained))
+  STD_RETAIN <- as.data.frame(.rt)
+  names(STD_RETAIN)[names(STD_RETAIN) == "var_within"] <- "var_std"
+  STD_VALID <- STD_RETAIN$feature
+  STD_INVALID <- character()
+  print(knitr::kable(STD_RETAIN, row.names = FALSE,
+    caption = paste0("Variance retained by each subclass after standardisation, ",
+      "on matched rows. Not a validity check -- the build already guarantees ",
+      "the ratio is at most 1 -- but an interpretability one: a subclass ",
+      "retaining little variance is handicapped in any per-antibody comparison ",
+      "irrespective of its biology, which is the artefact that inflated ",
+      "FcgRIIIb over IgG1 in the v24 pathway analysis.")))
+  .ig1 <- STD_RETAIN$var_retained[grepl("_IgG1$", STD_RETAIN$feature)]
+  if (length(.ig1))
+    cat(sprintf(paste0("\nIgG1 retains a median of **%.3f** of its variance, ",
+      "against **%.3f** across the other subclasses -- a %.1f-fold handicap ",
+      "before any biology. Report per-antibody rankings with these figures ",
+      "beside them.\n\n"),
+      stats::median(.ig1),
+      stats::median(STD_RETAIN$var_retained[!grepl("_IgG1$", STD_RETAIN$feature)]),
+      stats::median(STD_RETAIN$var_retained[!grepl("_IgG1$", STD_RETAIN$feature)]) /
+        max(stats::median(.ig1), 1e-9)))
+}
+```
+
+---
+
+# Part 2 — Maternal subclasses at delivery predicting infant function (C24)
+
+```{r part2, results='asis'}
+.run_block <- function(W, label, mode = "raw", allow = NULL) {
+  rows <- list(); coefs <- list(); vifs <- list(); skips <- list()
+  for (pg in PAIRINGS) {
+    subs <- kp(paste0(pg$antigen, "_", SUBCLASSES))
+    subs <- intersect(subs, names(W))
+    if (!is.null(allow)) subs <- intersect(subs, allow)
+    # A pairing needs at least two subclasses to be a subclass-resolved model.
+    # Record the drop rather than skipping silently: on the first run this
+    # removed PTNA from the standardised block entirely (PT retains only IgG1
+    # after the validity screen), which is a reportable consequence of the
+    # data, not an absence of result.
+    if (length(subs) < 2 || !pg$outcome %in% names(W)) {
+      skips[[length(skips) + 1]] <- data.frame(
+        block = label, mode = mode, endpoint = pg$outcome, antigen = pg$antigen,
+        reason = if (!pg$outcome %in% names(W)) "outcome column absent" else
+          sprintf("only %d usable subclass(es): %s", length(subs),
+                  if (length(subs)) paste(sub("^[^_]*_", "", subs), collapse = "+") else "none"),
+        stringsAsFactors = FALSE)
+      next
+    }
+    for (m in MAT_ARMS) {
+      d <- as.data.frame(W[W$arm_name == m, , drop = FALSE])
+      keep <- c(pg$outcome, subs)
+      ## Guard before complete.cases(): a list-column gives
+      ##     invalid 'type' (list)
+      ## with no indication of which column or where it came from.
+      .lc <- keep[vapply(d[, keep, drop = FALSE], is.list, logical(1))]
+      if (length(.lc))
+        stop("list-column(s) in the model frame: ", paste(.lc, collapse = ", "),
+             " -- a wide frame was built from duplicated rows.", call. = FALSE)
+      dd <- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+      if (nrow(dd) < MIN_N) next
+      y <- dd[[pg$outcome]]
+      r2lin <- summary(stats::lm(stats::reformulate(subs, response = pg$outcome),
+                                 data = dd))$r.squared
+      rows[[length(rows) + 1]] <- data.frame(
+        block = label, mode = mode, tier = pg$tier,
+        endpoint = pg$outcome, antigen = pg$antigen,
+        arm = m, n = nrow(dd), pct_censored = round(100 * mean(.at_floor(y)), 1),
+        subclasses = paste(sub("^[^_]*_", "", subs), collapse = "+"),
+        R2_linear_ref = round(r2lin, 3),
+        pseudoR2_censored = round(.cens_pseudoR2(dd, pg$outcome, subs), 3),
+        stringsAsFactors = FALSE)
+      cf <- .cens_coefs(dd, pg$outcome, subs)
+      if (!is.null(cf)) {
+        cf$block <- label; cf$mode <- mode; cf$endpoint <- pg$outcome
+        cf$tier <- pg$tier
+        cf$antigen <- pg$antigen; cf$arm <- m; cf$n <- nrow(dd)
+        # each-subclass-last increment, the collinearity-robust statement
+        cf$p_added_last <- vapply(cf$term, function(t)
+          .cens_lrt(dd, pg$outcome, setdiff(subs, t), t)$p, numeric(1))
+        coefs[[length(coefs) + 1]] <- cf
+      }
+      v <- .vif(dd, subs)
+      if (!is.null(v)) { v$block <- label; v$mode <- mode; v$endpoint <- pg$outcome
+                         v$arm <- m; vifs[[length(vifs) + 1]] <- v }
+    }
+  }
+  list(model = if (length(rows)) do.call(rbind, rows) else NULL,
+       coefs = if (length(coefs)) do.call(rbind, coefs) else NULL,
+       vif   = if (length(vifs)) do.call(rbind, vifs) else NULL,
+       skips = if (length(skips)) do.call(rbind, skips) else NULL)
+}
+
+MAT_RAW <- if (isTRUE(params$run_maternal)) .run_block(W_MAT, "maternal", "raw") else NULL
+if (is.null(MAT_RAW) || is.null(MAT_RAW$model)) cat("*No estimable maternal cells.*\n\n") else {
+  print(knitr::kable(MAT_RAW$model, row.names = FALSE,
+    caption = sprintf(paste0("Table B1. Maternal (%s) subclass block predicting infant function ",
+      "at %s, within arm. `R2_linear_ref` is the published specification; ",
+      "`pseudoR2_censored` is Cox-Snell from the left-censored model and is NOT on the same ",
+      "scale -- compare direction and rough magnitude only."), MAT_VISIT, INF_VISIT)))
+  cc <- MAT_RAW$coefs
+  # Correct WITHIN tier: the primary endpoints form the inferential family, and
+  # including a supporting readout in the same correction would cost power on
+  # the primary questions without adding an inferential claim.
+  cc$q_added_last <- NA_real_
+  for (tt in unique(cc$tier)) {
+    ix <- cc$tier == tt
+    cc$q_added_last[ix] <- signif(stats::p.adjust(cc$p_added_last[ix], method = "BH"), 3)
+  }
+  cc$subclass <- sub("^[^_]*_", "", cc$term)
+  print(knitr::kable(cc[order(cc$endpoint, cc$arm, -abs(cc$beta)),
+                        c("tier","endpoint","antigen","arm","subclass","n","beta","se",
+                          "p_added_last","q_added_last")], row.names = FALSE,
+    caption = paste0("Table B2. Standardised censored-model coefficients per subclass, with the ",
+      "added-last test. `beta` is per SD of that subclass, conditional on the others; ",
+      "`p_added_last` asks what that subclass adds with all others already in the model, which ",
+      "is the statement robust to their collinearity. `q` is BH-adjusted across this table.")))
+}
+```
+
+```{r part2-vif, results='asis'}
+if (!is.null(MAT_RAW) && !is.null(MAT_RAW$skips))
+  print(knitr::kable(MAT_RAW$skips, row.names = FALSE,
+    caption = "Table B0. Pairings not fitted in the maternal raw block, with the reason."))
+if (!is.null(MAT_RAW) && !is.null(MAT_RAW$vif)) {
+  v <- MAT_RAW$vif
+  print(knitr::kable(v[order(-v$VIF), ][seq_len(min(12, nrow(v))), ], row.names = FALSE,
+    caption = paste0("Table B3. Highest variance-inflation factors among the subclass ",
+      "predictors. VIF above ~5 means the individual coefficients are unstable and only the ",
+      "added-last tests and the block-level fit should be interpreted -- the same caution v24 ",
+      "applied to the negative FHA coefficient.")))
+}
+```
+
+---
+
+# Part 3 — Infant subclasses predicting concurrent function (C36)
+
+```{r part3, results='asis'}
+INF_RAW <- if (isTRUE(params$run_infant)) .run_block(W_INF, "infant", "raw") else NULL
+if (is.null(INF_RAW) || is.null(INF_RAW$model)) cat("*No estimable infant cells.*\n\n") else {
+  print(knitr::kable(INF_RAW$model, row.names = FALSE,
+    caption = sprintf(paste0("Table C1. Infant (%s) subclass block predicting concurrent infant ",
+      "function, within arm. This is the specification C36 asks for."), INF_VISIT)))
+  cc <- INF_RAW$coefs
+  cc$q_added_last <- NA_real_
+  for (tt in unique(cc$tier)) {
+    ix <- cc$tier == tt
+    cc$q_added_last[ix] <- signif(stats::p.adjust(cc$p_added_last[ix], method = "BH"), 3)
+  }
+  cc$subclass <- sub("^[^_]*_", "", cc$term)
+  print(knitr::kable(cc[order(cc$endpoint, cc$arm, -abs(cc$beta)),
+                        c("tier","endpoint","antigen","arm","subclass","n","beta","se",
+                          "p_added_last","q_added_last")], row.names = FALSE,
+    caption = "Table C2. Standardised censored-model coefficients per subclass, infant block."))
+}
+```
+
+---
+
+# Part 4 — The reviewer's directional predictions, tested as stated
+
+🧭 *Stated in advance in §0.1, so this is a test rather than a description. The
+verdict column compares the observed ranking against the prediction; it does not
+ask whether each subclass is individually significant, because with collinear
+predictors the ranking is the claim that can actually be evaluated.*
+
+```{r part4, results='asis'}
+PRED <- dplyr::bind_rows(
+  data.frame(endpoint_kind = "PTNA", antigen = "PT",
+             stronger = "IgG2+IgG4", weaker = "IgG1+IgG3",
+             basis = "affinity maturation", stringsAsFactors = FALSE),
+  data.frame(endpoint_kind = "SBA", antigen = "PRN",
+             stronger = "IgG1+IgG3", weaker = "IgG4",
+             basis = "complement fixation requires IgG1/IgG3",
+             stringsAsFactors = FALSE))
+print(knitr::kable(PRED, row.names = FALSE,
+  caption = "Table D1. Predictions as stated by the reviewer, recorded before the results below."))
+
+.verdict <- function(cc, kind, antigen, strong, weak) {
+  out <- list()
+  eps <- unique(cc$endpoint[cc$antigen == antigen])
+  for (ep in eps) for (m in MAT_ARMS) {
+    sub <- cc[cc$endpoint == ep & cc$antigen == antigen & cc$arm == m, ]
+    if (!nrow(sub)) next
+    sub$sc <- sub("^[^_]*_", "", sub$term)
+    sv <- mean(abs(sub$beta[sub$sc %in% strong]), na.rm = TRUE)
+    wv <- mean(abs(sub$beta[sub$sc %in% weak]), na.rm = TRUE)
+    if (!is.finite(sv) || !is.finite(wv)) next
+    top <- sub$sc[which.max(abs(sub$beta))]
+    out[[length(out) + 1]] <- data.frame(
+      endpoint = ep, antigen = antigen, arm = m,
+      prediction_scope = if (grepl(kind, ep, ignore.case = TRUE)) "as stated" else
+                         "extended by us",
+      tier = if (ep %in% names(TIER_OF)) TIER_OF[[ep]] else NA_character_,
+      mean_abs_beta_predicted_stronger = round(sv, 3),
+      mean_abs_beta_predicted_weaker = round(wv, 3),
+      largest_coefficient = top,
+      direction_as_predicted = sv > wv,
+      stringsAsFactors = FALSE)
+  }
+  if (!length(out)) return(NULL)
+  do.call(rbind, out)
+}
+
+vd <- list()
+for (src in list(list(cc = if (!is.null(MAT_RAW)) MAT_RAW$coefs else NULL, lab = "maternal"),
+                 list(cc = if (!is.null(INF_RAW)) INF_RAW$coefs else NULL, lab = "infant"))) {
+  if (is.null(src$cc)) next
+  a <- .verdict(src$cc, "PTNA", "PT",  c("IgG2","IgG4"), c("IgG1","IgG3"))
+  b <- .verdict(src$cc, "SBA",  "PRN", c("IgG1","IgG3"), c("IgG4"))
+  for (z in list(a, b)) if (!is.null(z)) { z$block <- src$lab; vd[[length(vd)+1]] <- z }
+}
+if (!length(vd)) cat("*Not enough coefficients to evaluate the predictions.*\n\n") else {
+  vdt <- do.call(rbind, vd)
+  print(knitr::kable(vdt[, c("block","tier","endpoint","antigen","arm","prediction_scope",
+                             "mean_abs_beta_predicted_stronger",
+                             "mean_abs_beta_predicted_weaker",
+                             "largest_coefficient","direction_as_predicted")],
+        row.names = FALSE,
+    caption = paste0("Table D2. Observed against predicted. The PT/PTNA rows test the affinity-",
+      "maturation prediction (IgG2/IgG4 stronger); the PRN/SBA rows test the complement-fixation ",
+      "prediction (IgG1/IgG3 stronger than IgG4). Note the two predictions do not carry equal ",
+      "prior support: complement fixation by IgG1 and IgG3 but not IgG2 or IgG4 is established ",
+      "biochemistry, whereas the PTNA prediction is a plausible inference about affinity ",
+      "maturation and is genuinely exploratory here. `prediction_scope` distinguishes the ",
+      "endpoints the reviewer named from those where we have applied the same prediction by ",
+      "extension -- whole-cell IgG binding was not part of either stated prediction, so its rows ",
+      "are exploratory and should not be counted as confirming or refuting the comment.")))
+}
+```
+
+---
+
+# Part 5 — Circling back to total IgG (C36)
+
+🧭 *C36's closing point: having found which subclass matters, show whether total
+IgG is nonetheless an adequate practical summary. Subclass set and total IgG are
+not nested, so they are compared on out-of-sample-style criteria, not by an
+F test.*
+
+```{r part5, results='asis'}
+.circle <- function(W, label) {
+  out <- list()
+  for (pg in PAIRINGS) {
+    subs <- intersect(kp(paste0(pg$antigen, "_", SUBCLASSES)), names(W))
+    tot  <- intersect(kp(paste0(pg$antigen, "_IgG")), names(W))
+    if (length(subs) < 2 || !length(tot) || !pg$outcome %in% names(W)) next
+    for (m in MAT_ARMS) {
+      d <- as.data.frame(W[W$arm_name == m, , drop = FALSE])
+      keep <- unique(c(pg$outcome, subs, tot))
+      dd <- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+      if (nrow(dd) < MIN_N) next
+      out[[length(out) + 1]] <- data.frame(
+        block = label, tier = pg$tier, endpoint = pg$outcome,
+        antigen = pg$antigen, arm = m, n = nrow(dd),
+        pseudoR2_total_only    = round(.cens_pseudoR2(dd, pg$outcome, tot), 3),
+        pseudoR2_subclasses    = round(.cens_pseudoR2(dd, pg$outcome, subs), 3),
+        pseudoR2_both          = round(.cens_pseudoR2(dd, pg$outcome, c(tot, subs)), 3),
+        p_subclasses_beyond_total = signif(.cens_lrt(dd, pg$outcome, tot, subs)$p, 3),
+        p_total_beyond_subclasses = signif(.cens_lrt(dd, pg$outcome, subs, tot)$p, 3),
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (!length(out)) return(NULL)
+  do.call(rbind, out)
+}
+cb <- dplyr::bind_rows(.circle(W_MAT, "maternal"), .circle(W_INF, "infant"))
+if (is.null(cb) || !nrow(cb)) cat("*No estimable cells.*\n\n") else {
+  cb$q_sub_beyond_total <- NA_real_
+  for (tt in unique(cb$tier)) {
+    ix <- cb$tier == tt
+    cb$q_sub_beyond_total[ix] <-
+      signif(stats::p.adjust(cb$p_subclasses_beyond_total[ix], method = "BH"), 3)
+  }
+  print(knitr::kable(cb, row.names = FALSE,
+    caption = paste0("Table E1. Total IgG against the subclass set. ",
+      "`p_subclasses_beyond_total` is the reviewer's question: do the subclasses add ",
+      "biological information once concentration is accounted for? ",
+      "`p_total_beyond_subclasses` is the practical counterpart: is total IgG carrying anything ",
+      "the subclasses miss? If the subclasses add and total IgG does not, the answer to C36 is ",
+      "that subclass resolution is informative and total IgG is a convenient summary; if neither ",
+      "adds over the other, they are redundant and the practical measure wins on simplicity.")))
+}
+```
+
+---
+
+# Part 6 — With IgG standardisation
+
+```{r part6, results='asis'}
+if (!isTRUE(params$run_standardised) || (is.null(W_MAT_STD) && is.null(W_INF_STD))) {
+  cat("*Standardised analysis not available; see Part 1.*\n\n")
+} else {
+  allow <- if (length(STD_VALID)) STD_VALID else NULL
+  if (is.null(allow)) cat("*No standardised subclass passed the validity screen.*\n\n") else {
+    for (blk in list(list(W = W_MAT_STD, lab = "maternal"),
+                     list(W = W_INF_STD, lab = "infant"))) {
+      if (is.null(blk$W)) next
+      r <- .run_block(blk$W, blk$lab, "igg_std", allow = allow)
+      if (is.null(r$model)) next
+      print(knitr::kable(r$model, row.names = FALSE,
+        caption = sprintf(paste0("Table F1-%s. Standardised (per-antibody) subclass block, %s. ",
+          "Restricted to subclasses passing Table A3. Read alongside their `var_retained` ",
+          "values: a subclass retaining little variance is handicapped in this comparison ",
+          "irrespective of its biology."), blk$lab, blk$lab)))
+      if (!is.null(r$coefs)) {
+        cc <- r$coefs
+        cc$q_added_last <- signif(stats::p.adjust(cc$p_added_last, method = "BH"), 3)
+        cc$subclass <- sub("^[^_]*_", "", cc$term)
+        # Attach the retention figure and the handicap relative to IgG1, so the
+        # ranking cannot be read without it. On the first run IgG2 outranked
+        # IgG1 for whole-cell binding while carrying 4.7x more residual
+        # variance -- the artefact A6 identified for FcgRIIIb over IgG1.
+        if (exists("STD_RETAIN") && !is.null(STD_RETAIN)) {
+          cc <- merge(cc, STD_RETAIN[, c("feature", "var_retained")],
+                      by.x = "term", by.y = "feature", all.x = TRUE)
+          cc$retention_vs_IgG1 <- NA_real_
+          for (ag in unique(cc$antigen)) {
+            b <- cc$var_retained[cc$antigen == ag & cc$subclass == "IgG1"][1]
+            if (is.finite(b) && b > 0)
+              cc$retention_vs_IgG1[cc$antigen == ag] <-
+                round(cc$var_retained[cc$antigen == ag] / b, 1)
+          }
+        }
+        cols <- intersect(c("endpoint","antigen","arm","subclass","n","beta",
+                            "p_added_last","q_added_last","var_retained",
+                            "retention_vs_IgG1"), names(cc))
+        print(knitr::kable(cc[order(cc$endpoint, cc$arm, -abs(cc$beta)), cols],
+          row.names = FALSE,
+          caption = sprintf(paste0("Table F2-%s. Standardised coefficients, %s block. ",
+            "`retention_vs_IgG1` is how much more residual variance each subclass carries than ",
+            "IgG1 after standardisation. A subclass outranking IgG1 while carrying several times ",
+            "its variance is not evidence of greater per-antibody importance, and this ranking ",
+            "should not be reported as one."), blk$lab, blk$lab)))
+      }
+      if (!is.null(r$skips))
+        print(knitr::kable(r$skips, row.names = FALSE,
+          caption = sprintf(paste0("Table F3-%s. Pairings that could NOT be fitted in the ",
+            "standardised block, with the reason. An endpoint listed here is unavailable, not ",
+            "unsupported."), blk$lab)))
+    }
+    if (length(STD_INVALID))
+      cat(sprintf(paste0("\n> The standardised analysis above omits `%s`. Where those include ",
+        "IgG2, IgG3 or IgG4, the concentration-corrected version of the reviewer's prediction ",
+        "cannot be tested and should be reported as unavailable rather than unsupported.\n\n"),
+        paste(STD_INVALID, collapse = "`, `")))
+  }
+}
+```
+
+---
+
+# Part 7 — Order-independent variance decomposition
+
+🧭 *With collinear subclasses, a single coefficient ordering is arbitrary. LMG
+shares average over all orderings. Reported on the linear scale because
+`relaimpo` has no censored implementation — so these shares describe the
+published specification and should be read against the censored fits above,
+not instead of them.*
+
+```{r part7, results='asis'}
+if (!isTRUE(params$run_unique_variance) || !have_relimp) {
+  cat("*`relaimpo` not installed; order-independent shares skipped. The added-last tests in ",
+      "Tables B2 and C2 are the collinearity-robust alternative already reported.*\n\n", sep = "")
+} else {
+  rows <- list()
+  for (blk in list(list(W = W_MAT, lab = "maternal"), list(W = W_INF, lab = "infant"))) {
+    for (pg in PAIRINGS) {
+      subs <- intersect(kp(paste0(pg$antigen, "_", SUBCLASSES)), names(blk$W))
+      if (length(subs) < 2 || !pg$outcome %in% names(blk$W)) next
+      for (m in MAT_ARMS) {
+        d <- as.data.frame(blk$W[blk$W$arm_name == m, , drop = FALSE])
+        keep <- c(pg$outcome, subs)
+        dd <- d[stats::complete.cases(d[, keep, drop = FALSE]), keep, drop = FALSE]
+        if (nrow(dd) < MIN_N) next
+        fit <- tryCatch(stats::lm(stats::reformulate(subs, response = pg$outcome), data = dd),
+                        error = function(e) NULL)
+        if (is.null(fit)) next
+        lm0 <- tryCatch(relaimpo::calc.relimp(fit, type = "lmg", rela = TRUE),
+                        error = function(e) NULL)
+        if (is.null(lm0)) next
+        sh <- lm0@lmg
+        rows[[length(rows) + 1]] <- data.frame(
+          block = blk$lab, endpoint = pg$outcome, antigen = pg$antigen, arm = m,
+          n = nrow(dd), subclass = sub("^[^_]*_", "", names(sh)),
+          lmg_share = round(as.numeric(sh), 3), stringsAsFactors = FALSE)
+      }
+    }
+  }
+  if (!length(rows)) cat("*No estimable cells.*\n\n") else
+    print(knitr::kable(do.call(rbind, rows), row.names = FALSE,
+      caption = paste0("Table G1. LMG relative shares of explained variance per subclass, ",
+        "averaged over all predictor orderings, on the linear scale. Shares sum to 1 within ",
+        "each cell.")))
+}
+```
+
+---
+
+# Part 8 — Synthesis
+
+1. **Which subclass drives each endpoint?** Tables B2, C2 — read `q_added_last`,
+   not `beta`, wherever Table B3 shows high VIFs.
+2. **Do the reviewer's predictions hold?** Table D2. The PRN/SBA prediction has
+   established biochemistry behind it; the PT/PTNA affinity-maturation
+   prediction does not, and a null there is a genuine result rather than a
+   failure.
+3. **Maternal or infant?** Compare Tables B and C. A subclass that matters in
+   the infant but not the maternal block indicates the relationship is
+   established after transfer; the reverse indicates selective transfer.
+4. **Is total IgG enough?** Table E1. This is the practical answer C36 asks for
+   and the one most likely to go in the abstract.
+5. **Does standardisation change the ranking?** Part 6 — but only over the
+   subclasses that survived Table A3, and always against their retention
+   figures.
+6. **Cross-check against A3 and A6.** A6 found that PRN carries SBA through the
+   complement-fixing block, and that Fc-receptor binding contributes only
+   through what it shares with subclass and galactosylation. If Table B2 shows
+   PRN IgG1 and IgG3 leading SBA here, the two analyses agree from different
+   directions. A3 found PRN the one antigen whose maternal response did not
+   converge with vaccination; if its subclass composition also behaves
+   distinctively, that is a third independent sighting of the same asymmetry.
+
+---
+
+*A4. Subclass-resolved models of infant function, within maternal arm, with
+left-censored outcomes, BH correction, validity-screened standardised features,
+and collinearity handled by added-last tests plus LMG shares. Knit with*
+`rmarkdown::render("C4_subclass_function_rev1.Rmd", output_format = "all")`.

@@ -1,0 +1,301 @@
+---
+title: "Supplementary Tables S.9.A–D (regenerated)"
+subtitle: |
+  Clinical and obstetric determinants of within-arm maternal responder status.
+  Regenerated for analysis A3 (reviewer comments C19–C22) with three corrections
+  to the v24 version: responder status derived within each vaccine arm; the
+  logistic null-model refit repaired; BH-adjusted q-values reported.
+author: "Scot Zens and Anja Saso"
+date: "`r Sys.Date()`"
+output:
+  word_document:
+    toc: false
+    fig_width: 6.5
+    fig_height: 4
+  html_document:
+    toc: true
+    toc_float: true
+    df_print: kable
+    theme: readable
+params:
+  responder_features: !r c("PT_IgG", "FHA_IgG", "PRN_IgG")
+  visit_from:         "PregEarly"
+  visit_to:           "MatBirth"
+  maternal_visits:    !r c("PregEarly", "MatBirth")
+  score_definition:   "rise"          # "rise" (rev2 primary) or "average" (rev1/v24-style)
+  alpha:              0.05
+  min_delta_features: 2
+  breadth_thresh:     0.6
+  seed:               1
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, echo = FALSE)
+library(here); library(dplyr); library(tidyr)
+
+if (!exists("shared_utils", mode = "function")) {
+  .ff_cand <- c("R/shared_utils.R", "../R/shared_utils.R", "analysis/R/shared_utils.R")
+  if (requireNamespace("here", quietly = TRUE))
+    .ff_cand <- c(here::here("R/shared_utils.R"), here::here("analysis/R/shared_utils.R"), .ff_cand)
+  .ff_rmd <- tryCatch(dirname(knitr::current_input(dir = TRUE)), error = function(e) NA_character_)
+  if (!is.na(.ff_rmd))
+    .ff_cand <- c(file.path(.ff_rmd, "R/shared_utils.R"),
+                  file.path(dirname(.ff_rmd), "R/shared_utils.R"), .ff_cand)
+  .ff_hit <- .ff_cand[file.exists(.ff_cand)]
+  if (!length(.ff_hit)) stop("Cannot locate R/shared_utils.R")
+  source(.ff_hit[1], local = FALSE); rm(.ff_cand, .ff_rmd, .ff_hit)
+}
+source(shared_utils("config/endpoints.R"),         local = FALSE, encoding = "UTF-8")
+source(shared_utils("R/C1_serology_helpers.R"),     local = FALSE, encoding = "UTF-8")
+source(shared_utils("R/C4_within_visit_helpers.R"), local = FALSE, encoding = "UTF-8")
+source(shared_utils("R/C3_responder_helpers.R"),    local = FALSE, encoding = "UTF-8")
+
+if (exists("require_c3_helpers", mode = "function")) {
+  require_c3_helpers(min_version = "2026-09-22c",
+                     needed = c("build_maternal_delta_responder_class",
+                                ".null_glm_same_rows"))
+} else {
+  stop("Stale R/C3_responder_helpers.R on the search path: it predates the ",
+       "version stamp. S.9.B would return NA p-values. Replace the copy in ",
+       "your project's R/ directory and restart the R session.", call. = FALSE)
+}
+
+data_raw <- load_serology_data(shared_utils("data/d_set.RData"))
+clin <- tryCatch(load_clinical_data(shared_utils("data/clin_assess.RData")),
+                 error = function(e) NULL)
+if (is.null(clin)) { .e <- new.env(); load(shared_utils("data/clin_assess.RData"), envir = .e)
+                     clin <- get("clin_assess", envir = .e) }
+has_cluster <- requireNamespace("cluster", quietly = TRUE)
+
+select <- dplyr::select; filter <- dplyr::filter; mutate <- dplyr::mutate
+
+covariates_named_list <- list(
+  "Maternal age at vaccination (years)"        = "maternal_age",
+  "Maternal BMI at vaccination (kg/m2)"        = "maternal_bmi",
+  "Parity"                                     = "parity",
+  "Maternal haemoglobin (g/dL)"                = "maternal_Hb",
+  "Gestational age at vaccination (weeks)"     = "gestational_age_vaccination",
+  "Gestational age at delivery (weeks)"        = "gestational_age_birth",
+  "Vaccination-to-delivery interval (days)"    = "vaccine_birth_interval_days",
+  "Delivery mode"                              = "delivery_mode",
+  "Birthweight (g)"                            = "birth_weight",
+  "Infant sex"                                 = "infant_sex")
+cat_vars  <- c("infant_sex", "delivery_mode", "parity")
+cont_vars <- setdiff(unname(unlist(covariates_named_list)), cat_vars)
+
+data_arms <- list(TdaP = dplyr::filter(data_raw, arm_name == "TdaP"),
+                  TT   = dplyr::filter(data_raw, arm_name == "TT"))
+ARM_LABEL <- c(TdaP = "Tdap-IPV", TT = "Tetanus toxoid")
+
+cls <- if (identical(params$score_definition, "rise")) {
+  lapply(data_arms, function(d)
+    build_maternal_delta_responder_class(d, params$visit_from, params$visit_to,
+      params$responder_features, min_features = params$min_delta_features,
+      has_cluster = has_cluster))
+} else {
+  lapply(data_arms, function(d)
+    build_maternal_responder_class(d, params$maternal_visits, params$responder_features,
+      breadth_thresh = params$breadth_thresh, has_cluster = has_cluster))
+}
+
+prep_covariates <- function(cls_a) {
+  d <- merge(cls_a, clin, by = "subject_accession", all.x = TRUE)
+  if ("infant_sex" %in% names(d)) d$infant_sex <- factor(d$infant_sex)
+  if ("delivery_mode" %in% names(d) && requireNamespace("forcats", quietly = TRUE)) {
+    dm <- factor(d$delivery_mode)
+    d$delivery_mode <- forcats::fct_collapse(dm,
+      vaginal  = grep("(?i)vag|normal|spontan|SVD", levels(dm), value = TRUE, perl = TRUE),
+      cesarean = grep("(?i)ces|csec|section|C/S",   levels(dm), value = TRUE, perl = TRUE))
+    d$delivery_mode <- tryCatch(stats::relevel(forcats::fct_drop(d$delivery_mode), ref = "vaginal"),
+                                error = function(e) d$delivery_mode)
+  }
+  if ("parity" %in% names(d))
+    d$parity <- factor(ifelse(d$parity == 0, "nulliparous", "parous"),
+                       levels = c("nulliparous", "parous"))
+  for (v in cont_vars) if (v %in% names(d)) d[[paste0(v, "_T")]] <- make_tertile(d[[v]])
+  d
+}
+dat <- lapply(cls, prep_covariates)
+
+scr_score <- lapply(dat, function(d) run_clinical_screen(d, "score", covariates_named_list,
+                     cat_vars, mode = "lm", alpha = params$alpha, select_on = "q"))
+scr_class <- lapply(dat, function(d) run_clinical_screen(d, "responder", covariates_named_list,
+                     cat_vars, mode = "logit", alpha = params$alpha, select_on = "q"))
+
+fmtn <- function(x, d = 3) ifelse(is.na(x), "\u2014", sprintf(paste0("%.", d, "f"), x))
+fmtg <- function(x) ifelse(is.na(x), "\u2014", sprintf("%.3g", x))
+SCORE_DESC <- if (identical(params$score_definition, "rise"))
+  sprintf("within-arm Blom-standardised mean log10 fold-rise in PT-, FHA- and PRN-specific total IgG from %s to %s",
+          params$visit_from, params$visit_to) else
+  sprintf("within-arm Blom-standardised mean of PT-, FHA- and PRN-specific total IgG across %s",
+          paste(params$maternal_visits, collapse = " and "))
+```
+
+## Note on this regenerated version
+
+These tables replace the S.9.A–D set in v24. Three things changed:
+
+1. **Responder status is derived within each vaccine arm.** In v24 the Low/High
+   classification was derived across the pooled cohort, so vaccine allocation
+   determined most of the class (arm alone recovered it at AUC 0.78) and the
+   covariate screen was run against a partly circular outcome. Each arm now
+   supplies its own rank distribution and its own tertile cut-points.
+2. **The logistic screen is repaired.** In v24 the null model for the
+   likelihood-ratio test was refit with `update(m, . ~ 1)`, which restored rows
+   that the covariate's missingness had dropped. The two models then had
+   different numbers of observations, `anova()` failed, and **every p-value in
+   the logistic screen returned as missing** — while the McFadden pseudo-R²
+   column was simultaneously inflated (values near 0.26 alongside AUCs of 0.50).
+   Any statement of the form "no covariate was significant" taken from the v24
+   logistic screen rested on missing values rather than on non-significant
+   tests. The null model is now refit on the fitted model's own rows.
+3. **BH-adjusted q-values are reported** alongside raw p, and covariate
+   selection uses q, consistent with the harmonised multiplicity approach
+   adopted elsewhere in the chapter.
+
+**If you are diffing against the v24 supplement:** expect the p-value column of
+S.9.B to change from blank/missing to populated, the pseudo-R² column of S.9.B
+to fall substantially, and all n values to change because the analysis is now
+within-arm on mothers with complete clinical assessment.
+
+Responder score definition used here: `r SCORE_DESC`.
+
+```{r cohort, results='asis'}
+ct <- dplyr::bind_rows(lapply(names(dat), function(a) data.frame(
+  Arm = ARM_LABEL[[a]],
+  `Mothers classified` = nrow(dat[[a]]),
+  Low = sum(dat[[a]]$responder == "Low"),
+  High = sum(dat[[a]]$responder == "High"),
+  `Complete clinical assessment` = sum(!is.na(dat[[a]]$maternal_age)),
+  `Classification method` = unique(as.character(cls[[a]]$method))[1],
+  check.names = FALSE, stringsAsFactors = FALSE)))
+knitr::kable(ct, row.names = FALSE,
+  caption = "Cohort available for the S.9 analyses, by arm.")
+```
+
+\newpage
+
+## Table S.9.A — Univariate association with the responder score (linear models), by arm
+
+```{r s9a}
+s9a <- dplyr::bind_rows(lapply(names(scr_score), function(a) {
+  tb <- scr_score[[a]]$univ_table
+  data.frame(Arm = ARM_LABEL[[a]], Covariate = tb$Label, Form = tb$Form, n = tb$n,
+             `R2` = fmtn(tb$R2), `Adjusted R2` = fmtn(tb$adj_R2),
+             `p (model)` = fmtg(tb$p_model), `q (BH)` = fmtg(tb$q_model),
+             check.names = FALSE, stringsAsFactors = FALSE)
+}))
+knitr::kable(s9a, row.names = FALSE,
+  caption = paste0("Table S.9.A. Univariate linear-model association between each clinical or ",
+    "obstetric covariate and the within-arm maternal responder score. Continuous covariates are ",
+    "tested in both continuous and tertile form; tertile cut-points are computed within arm. ",
+    "q values are Benjamini-Hochberg adjusted across the ten covariates within each arm ",
+    "(correction applied to each covariate's better-fitting form, so the two forms of one ",
+    "covariate count as one hypothesis)."))
+```
+
+\newpage
+
+## Table S.9.B — Univariate discrimination of the Low/High responder class (logistic models), by arm
+
+```{r s9b}
+s9b <- dplyr::bind_rows(lapply(names(scr_class), function(a) {
+  tb <- scr_class[[a]]$univ_table
+  data.frame(Arm = ARM_LABEL[[a]], Covariate = tb$Label, Form = tb$Form, n = tb$n,
+             `Pseudo-R2 (McFadden)` = fmtn(tb$R2), AUC = fmtn(tb$auc),
+             `p (LRT)` = fmtg(tb$p_model), `q (BH)` = fmtg(tb$q_model),
+             check.names = FALSE, stringsAsFactors = FALSE)
+}))
+knitr::kable(s9b, row.names = FALSE,
+  caption = paste0("Table S.9.B. Univariate logistic-model discrimination of within-arm Low versus ",
+    "High responder status by each clinical or obstetric covariate. p values are likelihood-ratio ",
+    "tests against an intercept-only model refitted on the same observations; q values are ",
+    "Benjamini-Hochberg adjusted within arm. The v24 version of this table reported missing ",
+    "p values throughout because the null model was refitted on a different number of ",
+    "observations; see the note above."))
+```
+
+```{r s9b-check, results='asis'}
+na_p <- vapply(scr_class, function(s) mean(is.na(s$univ_table$p_model)), numeric(1))
+if (any(na_p > 0.5)) {
+  cat("\n> **Warning: more than half of the logistic p values are still missing in at least one arm.** ",
+      "Do not read an absence of selected covariates as a null result. Check that the patched ",
+      "`R/C3_responder_helpers.R` is on the search path.\n\n")
+} else {
+  cat(sprintf("\nDiagnostic: missing p values in the logistic screen — %s. ",
+              paste(sprintf("%s %.0f%%", ARM_LABEL[names(na_p)], 100 * na_p), collapse = "; ")))
+  cat("Values near zero confirm the repaired null-model refit.\n\n")
+}
+```
+
+\newpage
+
+## Table S.9.C — Multivariable models among covariates surviving correction, by arm
+
+```{r s9c, results='asis'}
+any_multi <- FALSE
+for (a in names(scr_score)) {
+  for (nm in c("score", "class")) {
+    s <- if (nm == "score") scr_score[[a]] else scr_class[[a]]
+    if (is.null(s$multi_result)) next
+    any_multi <- TRUE
+    tt <- s$multi_result$tidy
+    out <- data.frame(Term = tt$Predictor,
+                      Estimate = fmtn(tt$est), SE = fmtn(tt$SE),
+                      `p` = fmtg(tt$p), check.names = FALSE, stringsAsFactors = FALSE)
+    if (!is.null(tt$OR)) {
+      out$`Odds ratio` <- fmtn(tt$OR, 2)
+      out$`95% CI` <- ifelse(is.na(tt$OR_lo), "\u2014",
+                             sprintf("%.2f\u2013%.2f", tt$OR_lo, tt$OR_hi))
+    }
+    print(knitr::kable(out, row.names = FALSE,
+      caption = sprintf("Table S.9.C. Multivariable %s model, %s arm, covariates selected at BH q < %g: %s.",
+        if (nm == "score") "linear (responder score)" else "logistic (Low/High class)",
+        ARM_LABEL[[a]], params$alpha, paste(names(s$selected), collapse = "; "))))
+    cat("\n\n")
+  }
+}
+if (!any_multi)
+  cat(sprintf(paste0("**No multivariable model is presented.** No clinical or obstetric covariate ",
+    "reached BH q < %g against either the responder score or the Low/High class in either arm, ",
+    "so there were no covariates to enter jointly. This is now a substantive null result rather ",
+    "than a consequence of missing p values (contrast the v24 version of Table S.9.B).\n\n"),
+    params$alpha))
+```
+
+\newpage
+
+## Table S.9.D — Form selection, coverage and missingness, by arm
+
+```{r s9d}
+s9d <- dplyr::bind_rows(lapply(names(dat), function(a) {
+  d <- dat[[a]]
+  dplyr::bind_rows(lapply(names(covariates_named_list), function(lbl) {
+    v <- covariates_named_list[[lbl]]
+    if (!v %in% names(d)) return(NULL)
+    sel_s <- if (!is.null(scr_score[[a]]$form_notes[[lbl]])) scr_score[[a]]$form_notes[[lbl]] else "not selected"
+    sel_c <- if (!is.null(scr_class[[a]]$form_notes[[lbl]])) scr_class[[a]]$form_notes[[lbl]] else "not selected"
+    data.frame(Arm = ARM_LABEL[[a]], Covariate = lbl, Variable = v,
+               Type = if (v %in% cat_vars) "categorical" else "continuous (+ within-arm tertile)",
+               `n observed` = sum(!is.na(d[[v]])),
+               `n missing` = sum(is.na(d[[v]])),
+               `% complete` = sprintf("%.0f%%", 100 * mean(!is.na(d[[v]]))),
+               `Form outcome (score)` = sel_s,
+               `Form outcome (class)` = sel_c,
+               check.names = FALSE, stringsAsFactors = FALSE)
+  }))
+}))
+knitr::kable(s9d, row.names = FALSE,
+  caption = paste0("Table S.9.D. Covariate coverage and form selection within each arm. Missingness ",
+    "is relative to the mothers classifiable for responder status in that arm. 'Form outcome' ",
+    "records whether the continuous or tertile form was carried forward and why; 'not selected' ",
+    "means the covariate did not reach BH q < ", params$alpha, "."))
+```
+
+---
+
+*Regenerated for analysis A3. Responder status: `r SCORE_DESC`. Tertile
+cut-points, ranks and clustering are all computed within arm. Logistic p values
+use a null model refitted on the same observations as the fitted model (repaired
+from v24). q values are Benjamini-Hochberg adjusted across the ten covariates
+within each arm.*

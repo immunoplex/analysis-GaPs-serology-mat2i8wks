@@ -2,6 +2,7 @@
 # Anchored to the repository root (/gaps_system_serology).
 analysis/docs/
 scratch/
+manuscript/
 analysis/site_libs/
 analysis/figures/
 analysis/*_files/
@@ -23,3 +24,19 @@ data/*.csv
 # OS artefacts
 .DS_Store
 Thumbs.db
+.Rproj.user
+
+# Session / scratch artefacts
+.RData
+.Rhistory
+Rplots.pdf
+audit.txt
+README.html
+*.bak_*
+
+# Participant-level and derived outputs, papers and manuscript drafts stay local.
+# (Files already tracked under output/ remain tracked; nothing new is added.)
+output/
+analysis/output/
+analysis/figs_*/
+docs/*.docx
